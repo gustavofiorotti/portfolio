@@ -52,6 +52,20 @@ describe("stable share image", () => {
   });
 });
 
+describe("share image per locale", () => {
+  // the card has text (eyebrow and role), so /en ships its own English image
+  it("PT pages and the fixed URL share one image; EN has its own", async () => {
+    const { readFileSync } = await import("node:fs");
+    const read = (p: string) => readFileSync(p);
+    const pt = read("src/app/(pt)/opengraph-image.jpg");
+    const en = read("src/app/(en)/en/opengraph-image.jpg");
+    expect(read("src/app/(pt)/twitter-image.jpg").equals(pt)).toBe(true);
+    expect(read("public/og.jpg").equals(pt)).toBe(true);
+    expect(read("src/app/(en)/en/twitter-image.jpg").equals(en)).toBe(true);
+    expect(en.equals(pt)).toBe(false);
+  });
+});
+
 describe("icons Safari asks for by fixed path", () => {
   // Safari (Favorites, frequently visited) and iOS request these at the root without reading the
   // page; with a 404 they showed a letter tile ("V" for vercel.app) instead of the logo

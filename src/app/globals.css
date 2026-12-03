@@ -41,32 +41,32 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #141416;
-  --surface: #1a1a1d;
+  --bg: #131211;
+  --surface: #1b1a18;
   --fg: #ececee;
   --muted: #a1a1aa;
   --line: rgb(236 236 238 / 0.09);
-  --chip: #26262a;
-  --card: #1b1b1e;
+  --chip: #282624;
+  --card: #1c1b19;
   --sheen: rgb(236 236 238 / 0.22);
   --course-from: rgb(236 236 238 / 0.42);
   --course-shimmer: rgb(250 250 249 / 0.85);
   --course-glow: rgb(250 250 249 / 0.55);
-  --shadow-lift: rgb(10 10 12 / 0.6);
-  --gh-0: #26262a;
+  --shadow-lift: rgb(9 8 7 / 0.6);
+  --gh-0: #282624;
   --gh-1: #0e4429;
   --gh-2: #006d32;
   --gh-3: #26a641;
   --gh-4: #39d353;
   color-scheme: dark;
   /* porcelain wall switch: graphite */
-  --sw-plate: linear-gradient(165deg, #34343a 0%, #26262b 45%, #1d1d21 100%);
+  --sw-plate: linear-gradient(165deg, #363431 0%, #282624 45%, #1f1d1b 100%);
   --sw-plate-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 -1px 2px rgb(0 0 0 / 0.35), 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 18px -8px rgb(0 0 0 / 0.7);
-  --sw-well: #121214;
+  --sw-well: #12110f;
   --sw-well-shadow: inset 0 2px 4px rgb(0 0 0 / 0.7), 0 1px 0 rgb(255 255 255 / 0.06);
-  --sw-up: linear-gradient(180deg, #5a5a62 0%, #4a4a51 70%, #3e3e44 100%);
+  --sw-up: linear-gradient(180deg, #5c5a56 0%, #4c4a46 70%, #403e3b 100%);
   --sw-up-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.22), 0 5px 9px -3px rgb(0 0 0 / 0.7);
-  --sw-down: linear-gradient(180deg, #232327 0%, #1d1d21 100%);
+  --sw-down: linear-gradient(180deg, #252321 0%, #1f1d1b 100%);
   --sw-down-shadow: inset 0 3px 6px rgb(0 0 0 / 0.75);
   /* the logo red reads too dark on graphite: a lighter step of it, for the band */
   --sw-band: #e0302a;
@@ -154,17 +154,17 @@ html { scroll-behavior: smooth; }
   --glyph-glow: rgb(24 24 27 / 0.28);
 }
 :root[data-theme="dark"] {
-  --glass: rgb(28 28 31 / 0.55);
+  --glass: rgb(29 27 25 / 0.55);
   --glass-border: rgb(236 236 238 / 0.1);
   --glass-hi: rgb(236 236 238 / 0.12);
   --pill: rgb(236 236 238 / 0.1);
   --pill-border: rgb(236 236 238 / 0.12);
-  --shadow: rgb(10 10 12 / 0.5);
+  --shadow: rgb(9 8 7 / 0.5);
   --dock-border: rgb(236 236 238 / 0.1);
   --glyph-fill: rgb(236 236 238 / 0.26);
   --glyph-rim: rgb(250 250 249 / 0.5);
   --glyph-light: #fafaf9;
-  --glyph-inner: #0a0a0c;
+  --glyph-inner: #0a0908;
   --glyph-inner-opacity: 0.38;
   --glyph-glow: rgb(250 250 249 / 0.35);
 }

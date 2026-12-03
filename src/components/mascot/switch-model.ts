@@ -13,7 +13,7 @@ export const PAD = 18;
 export type SwitchColors = { plate: string; well: string; up: string; down: string; band: string; shadow: number };
 export const COLORS: Record<"light" | "dark", SwitchColors> = {
   light: { plate: "#f7f6f3", well: "#e3e1dc", up: "#ffffff", down: "#cdc9c1", band: "#c41e1a", shadow: 0.34 },
-  dark: { plate: "#2b2b30", well: "#121214", up: "#55555c", down: "#1f1f23", band: "#e0302a", shadow: 0.7 },
+  dark: { plate: "#2d2b28", well: "#12110f", up: "#575551", down: "#211f1d", band: "#e0302a", shadow: 0.7 },
 };
 
 /** Rocker angle (deg, positive = top half raised = light theme) for a state. */

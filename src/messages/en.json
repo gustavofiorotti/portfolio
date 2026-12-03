@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Gustavo Fiorotti · Fullstack developer",
-    "description": "Fullstack developer working with TypeScript, React, Next.js, NestJS and PostgreSQL. Computer Science student at UVV.",
+    "title": "Gustavo Fiorotti · Full-Stack developer",
+    "description": "Full-Stack developer working with TypeScript, React, Next.js, NestJS and PostgreSQL. Computer Science student at UVV.",
     "shareTitle": "Gustavo Fiorotti"
   },
   "nav": {
@@ -16,7 +16,7 @@
     "contato": "Contact"
   },
   "hero": {
-    "lead": "Fullstack developer working with <stack>TypeScript, React, Next.js, NestJS and PostgreSQL</stack>. Computer Science student at UVV.",
+    "lead": "Full-Stack developer working with <stack>TypeScript, React, Next.js, NestJS and PostgreSQL</stack>. Computer Science student at UVV.",
     "seeProjects": "See projects",
     "seeResume": "See résumé"
   },
@@ -108,7 +108,7 @@
     "span": "Nov 2025 to Aug 2026 · 10 months",
     "jobs": {
       "fullstack": {
-        "role": "Fullstack Intern",
+        "role": "Full-Stack Intern",
         "period": "Jun 2026 to Aug 2026",
         "summary": "Worked on Gnexum, a platform to build and manage APIs and integrate databases and systems.",
         "items": {

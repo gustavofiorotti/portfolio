@@ -18,6 +18,7 @@
   }
   .gufi-still .gufi-body + .gufi-body {
     top: 36%;
+    transform: translateX(-2.675%) scaleX(1.0793);
   }
 }
 .gufi-body {
@@ -28,6 +29,12 @@
   width: 100%;
   aspect-ratio: 2 / 1;
   background: url(/gufi/still.webp) center / 100% 100% no-repeat;
+  /* the ball widens toward his middle, so each copy is widened to meet the layer above it where it
+     turns opaque (its row 80%): its fur edges land on the still's row 98% (the second copy's on the
+     first copy's), so the outline runs on with no step at the sides. Fitted on still.webp's alpha:
+     x' = 1.0389 x - 1.312% of the width */
+  transform-origin: 0 0;
+  transform: translateX(-1.312%) scaleX(1.0389);
   /* only the fur under the eyes, fading in over the still */
   mask-image: linear-gradient(to bottom, transparent 72%, #000 80%);
 }

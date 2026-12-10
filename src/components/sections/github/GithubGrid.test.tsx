@@ -31,7 +31,8 @@ function renderGrid(locale: "pt" | "en", now: Date, c: (number | null)[][] | nul
 }
 
 const cells = () => screen.getAllByRole("gridcell");
-const tip = (container: HTMLElement) => container.querySelector(".gh-tip-body");
+// the tooltip is portaled to <body> (DayTip)
+const tip = () => document.querySelector(".gh-tip-body");
 
 describe("GithubGrid", () => {
   it("ends on the visitor's today even with an older snapshot", () => {
@@ -73,46 +74,46 @@ describe("GithubGrid", () => {
   });
 
   it("hover shows the tooltip with the day, and leaving hides it", () => {
-    const { container } = renderGrid("pt", new Date(2026, 10, 14, 12));
+    renderGrid("pt", new Date(2026, 10, 14, 12));
     const day = screen.getByRole("gridcell", { name: /^2 contribuições/ });
     fireEvent.pointerMove(day, { pointerType: "mouse", clientX: 10, clientY: 10 });
-    expect(tip(container)?.textContent).toBe("2 contribuiçõesterça-feira, 3 de novembro de 2026");
-    expect(tip(container)?.hasAttribute("data-open")).toBe(true);
+    expect(tip()?.textContent).toBe("2 contribuiçõesterça-feira, 3 de novembro de 2026");
+    expect(tip()?.hasAttribute("data-open")).toBe(true);
     expect(day.hasAttribute("data-active")).toBe(true);
     fireEvent.pointerLeave(day.closest("[role=grid]")!);
-    expect(tip(container)?.hasAttribute("data-open")).toBe(false);
+    expect(tip()?.hasAttribute("data-open")).toBe(false);
   });
 
   it("like GitHub, scrolling under a resting mouse neither opens it nor keeps it open", () => {
-    const { container } = renderGrid("pt", new Date(2026, 10, 14, 12));
+    renderGrid("pt", new Date(2026, 10, 14, 12));
     const day = screen.getByRole("gridcell", { name: /^2 contribuições/ });
     fireEvent.pointerMove(document.body, { pointerType: "mouse", clientX: 40, clientY: 40 });
     fireEvent.pointerMove(day, { pointerType: "mouse", clientX: 40, clientY: 40 }); // page scrolled, mouse still
-    expect(tip(container)?.hasAttribute("data-open")).toBe(false);
+    expect(tip()?.hasAttribute("data-open")).toBe(false);
     fireEvent.pointerMove(day, { pointerType: "mouse", clientX: 41, clientY: 40 });
-    expect(tip(container)?.hasAttribute("data-open")).toBe(true);
+    expect(tip()?.hasAttribute("data-open")).toBe(true);
     fireEvent.scroll(window);
-    expect(tip(container)?.hasAttribute("data-open")).toBe(false);
+    expect(tip()?.hasAttribute("data-open")).toBe(false);
   });
 
   it("a tap opens the tooltip, a second tap or a tap outside closes it", () => {
-    const { container } = renderGrid("en", new Date(2026, 10, 14, 12));
+    renderGrid("en", new Date(2026, 10, 14, 12));
     const day = screen.getByRole("gridcell", { name: /^1 contribution,/ });
     fireEvent.pointerDown(day, { pointerType: "touch" });
     fireEvent.click(day);
-    expect(tip(container)?.textContent).toBe("1 contributionMonday, November 2, 2026");
-    expect(tip(container)?.hasAttribute("data-open")).toBe(true);
+    expect(tip()?.textContent).toBe("1 contributionMonday, November 2, 2026");
+    expect(tip()?.hasAttribute("data-open")).toBe(true);
     fireEvent.pointerDown(day, { pointerType: "touch" });
     fireEvent.click(day);
-    expect(tip(container)?.hasAttribute("data-open")).toBe(false);
+    expect(tip()?.hasAttribute("data-open")).toBe(false);
     fireEvent.pointerDown(day, { pointerType: "touch" });
     fireEvent.click(day);
     fireEvent.pointerDown(document.body, { pointerType: "touch" });
-    expect(tip(container)?.hasAttribute("data-open")).toBe(false);
+    expect(tip()?.hasAttribute("data-open")).toBe(false);
   });
 
   it("leaves browser shortcuts alone and Escape closes a hover tooltip", () => {
-    const { container } = renderGrid("pt", new Date(2026, 10, 14, 12));
+    renderGrid("pt", new Date(2026, 10, 14, 12));
     const today = cells().find((c) => c.tabIndex === 0)!;
     act(() => today.focus());
     const alt = fireEvent.keyDown(today, { key: "ArrowLeft", altKey: true });
@@ -121,20 +122,20 @@ describe("GithubGrid", () => {
     expect(document.activeElement).toBe(today);
     const day = screen.getByRole("gridcell", { name: /^2 contribuições/ });
     fireEvent.pointerMove(day, { pointerType: "mouse", clientX: 10, clientY: 10 });
-    expect(tip(container)?.hasAttribute("data-open")).toBe(true);
+    expect(tip()?.hasAttribute("data-open")).toBe(true);
     fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(tip(container)?.hasAttribute("data-open")).toBe(false);
+    expect(tip()?.hasAttribute("data-open")).toBe(false);
   });
 
   it("a pen opens on tap, not on hover; cells carry their column index", () => {
-    const { container } = renderGrid("pt", new Date(2026, 10, 14, 12));
+    renderGrid("pt", new Date(2026, 10, 14, 12));
     const day = screen.getByRole("gridcell", { name: /^2 contribuições/ });
     expect(day.getAttribute("aria-colindex")).toBe("1");
-    expect(tip(container)?.hasAttribute("data-open")).toBe(false); // mounted closed, so the first one fades in
+    expect(tip()?.hasAttribute("data-open")).toBe(false); // mounted closed, so the first one fades in
     fireEvent.pointerMove(day, { pointerType: "pen", clientX: 10, clientY: 10 });
-    expect(tip(container)?.hasAttribute("data-open")).toBe(false);
+    expect(tip()?.hasAttribute("data-open")).toBe(false);
     fireEvent.pointerDown(day, { pointerType: "pen" });
     fireEvent.click(day);
-    expect(tip(container)?.hasAttribute("data-open")).toBe(true);
+    expect(tip()?.hasAttribute("data-open")).toBe(true);
   });
 });

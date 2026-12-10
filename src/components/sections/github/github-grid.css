@@ -1,0 +1,35 @@
+/* GitHub grid: the cell under the pointer (or the keyboard cursor) gets a thin ring; the grid has
+   3px of padding so the ring is never clipped by the scroller. scroll-margin keeps a cell reached
+   by keyboard clear of the faded edges. */
+.gh-cell {
+  scroll-margin-inline: 40px;
+  outline: 0 solid transparent;
+  outline-offset: 1px;
+}
+.gh-cell[data-active] {
+  outline: 1px solid color-mix(in srgb, var(--fg) 55%, transparent);
+}
+.gh-cell:focus-visible {
+  outline: 2px solid var(--fg);
+}
+
+/* the day tooltip: the outer box is placed by JS (no transition, so moving between days is
+   instant); the body fades and rises a little from the cell it points at */
+.gh-tip-body {
+  opacity: 0;
+  transform: translateY(3px) scale(0.97);
+  transform-origin: var(--tip-origin, 50%) 100%;
+  transition:
+    opacity 120ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.gh-tip-body[data-open] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-tip-body {
+    transform: none;
+    transition: opacity 120ms ease;
+  }
+}

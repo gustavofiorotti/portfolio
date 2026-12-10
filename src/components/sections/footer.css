@@ -106,14 +106,22 @@
   left: 0;
   top: 0;
   width: 100%;
-  height: 100%;
+  height: auto;
 }
-/* phones and tablets (the still Gufi, under 1024 px): the cut under his eyes fades into the
-   background instead of ending dry, from just under his eyes (they end at 39.4% of the ball) to
-   the stage's end, on an eased curve so it reads as no line. Desktop keeps its stage as it is */
+/* the render goes on below the 2:1 box (his upper half) down his body: 4:3, the same camera with
+   its view extended downward, so the box's rows (and the blink's boxes, in % of it) are the 2:1
+   framing's own. The stage shows as much of it as its height allows */
+.gufi-still .gufi-render {
+  aspect-ratio: 4 / 3;
+}
+/* phones and tablets (the still Gufi, under 1024 px): 60 px more of his body below the eyes (option
+   B, Gustavo 10/12), fading into the background from 32 px under his eyes (they end at 39.4% of
+   the ball) to the stage's end, on an eased curve so it reads as no line. Desktop keeps its stage.
+   :root wins over the base height whatever the order in the bundle */
 @media (max-width: 1023px) {
-  .gufi-stage {
-    --fade: calc(var(--ball) * 0.394 + 2px);
+  :root .gufi-stage {
+    height: calc(var(--ball) * 0.394 + 85px);
+    --fade: calc(var(--ball) * 0.394 + 32px);
     mask-image: linear-gradient(
       to bottom,
       #000 var(--fade),

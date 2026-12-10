@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { counterValues, filterProjects, projects, techs, toggleTech } from "./projects";
+import { counterValues, filterProjects, projectName, projects, techs, toggleTech } from "./projects";
 
 const names = (list: readonly { name: string }[]) => list.map((p) => p.name);
 
@@ -37,5 +37,18 @@ describe("counterValues", () => {
   it("pads numbers to two digits", () => {
     expect(counterValues(2, 5)).toEqual({ shown: "02", total: "05" });
     expect(counterValues(12, 12)).toEqual({ shown: "12", total: "12" });
+  });
+});
+
+describe("projectName", () => {
+  it("writes Portfolio without the accent on the English site only", () => {
+    const portfolio = projects.find((p) => p.id === "portfolio")!;
+    expect(projectName(portfolio, "pt")).toBe("Portfólio");
+    expect(projectName(portfolio, "en")).toBe("Portfolio");
+  });
+
+  it("keeps the same name in both languages when there is no English spelling", () => {
+    const obra = projects.find((p) => p.id === "maonaobra")!;
+    expect(projectName(obra, "en")).toBe("Mão na Obra");
   });
 });

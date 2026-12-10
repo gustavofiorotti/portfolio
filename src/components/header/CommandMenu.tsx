@@ -13,7 +13,7 @@ import { showToast } from "@/components/ui/Toast";
 import { RESUME_URLS } from "@/lib/resume";
 import { openResume } from "@/components/resume/use-resume-dialog";
 import { projectLinks } from "@/lib/command-items";
-import { projects } from "@/lib/projects";
+import { projectName, projects } from "@/lib/projects";
 import { siteUrl } from "@/lib/site";
 import { clientShortcutLabel } from "@/lib/shortcut";
 import { SECTION_IDS } from "./sections";
@@ -132,7 +132,7 @@ export function CommandMenu() {
           {PROJECT_LINKS.map((p) => (
             <Item
               key={p.key}
-              label={t(p.kind === "online" ? "projectOnline" : "projectCode", { name: p.name })}
+              label={t(p.kind === "online" ? "projectOnline" : "projectCode", { name: projectName(p, locale) })}
               group={t("groups.project")}
               onSelect={run(() => openTab(p.href))}
             />

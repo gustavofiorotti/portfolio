@@ -2,19 +2,20 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { renderToString } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import en from "@/messages/en.json";
 import pt from "@/messages/pt.json";
 import { CommandMenu } from "./CommandMenu";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-function setup(platform: string, finePointer: boolean) {
+function setup(platform: string, finePointer: boolean, locale: "pt" | "en" = "pt") {
   vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("any-pointer: fine") ? finePointer : false, addEventListener() {}, removeEventListener() {} }));
   // jsdom has no ResizeObserver or scrollIntoView, which cmdk uses
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = () => {};
   return render(
-    <NextIntlClientProvider locale="pt" messages={pt}>
+    <NextIntlClientProvider locale={locale} messages={locale === "pt" ? pt : en}>
       <CommandMenu />
     </NextIntlClientProvider>,
   );
@@ -103,6 +104,13 @@ describe("CommandMenu", () => {
     window.removeEventListener("app-toast", onToast);
     expect(writeText).toHaveBeenCalledWith("https://gufi.vercel.app");
     expect(toasts).toEqual(["Link copiado"]);
+  });
+
+  it("names the portfolio without the accent on the English site", async () => {
+    setup("MacIntel", true, "en");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Open the command menu|command menu/i })));
+    expect(screen.getByRole("option", { name: /^Portfolio: view code/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /Portfólio/ })).toBeNull();
   });
 
   it("finds items typed without accents, and skips the portfolio's own live link", async () => {

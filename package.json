@@ -6,6 +6,7 @@
     "dev": "next dev",
     "prebuild": "node scripts/fetch-github-contributions.mjs",
     "build": "next build",
+    "postbuild": "node scripts/check-bundle.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

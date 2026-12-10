@@ -65,12 +65,12 @@ describe("ResumeButton", () => {
 
   it("each language offers its own résumé: the Portuguese PDF on /, the English one on /en", () => {
     renderButton();
-    expect(screen.getByRole("link", { name: "Baixar currículo (PDF)" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti.pdf");
+    expect(screen.getByRole("link", { name: "Baixar currículo (PDF)" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti.pdf?download");
     cleanup();
     renderButton("en");
-    expect(screen.getByRole("link", { name: "Download résumé (PDF)" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf");
+    expect(screen.getByRole("link", { name: "Download résumé (PDF)" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf?download");
     mouseClick(screen.getByRole("button", { name: "See résumé" }));
-    expect(screen.getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf");
+    expect(screen.getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf?download");
     expect(screen.getByRole("link", { name: "Open in new tab" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf");
     expect(screen.getByRole("img", { name: /page 1 of 1/ }).getAttribute("src")).toBe("/curriculo/en/pagina-1.webp");
   });

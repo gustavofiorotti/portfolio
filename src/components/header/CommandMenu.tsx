@@ -10,7 +10,7 @@ import { copyText } from "@/lib/copy";
 import { smoothScrollTo } from "@/lib/motion-utils";
 import { toggleTheme, useTheme } from "@/lib/theme-client";
 import { showToast } from "@/components/ui/Toast";
-import { RESUME_URLS } from "@/lib/resume";
+import { RESUME_URLS, resumeDownload } from "@/lib/resume";
 import { openResume } from "@/components/resume/use-resume-dialog";
 import { projectLinks } from "@/lib/command-items";
 import { projectName, projects } from "@/lib/projects";
@@ -158,7 +158,7 @@ export function CommandMenu() {
             })}
           />
           <Item label={t("viewResume")} group={t("groups.action")} onSelect={() => runAfterClose(openResume)} />
-          <Item label={t("downloadResume")} group={t("groups.action")} onSelect={run(() => downloadFile(RESUME_URLS[locale]))} />
+          <Item label={t("downloadResume")} group={t("groups.action")} onSelect={run(() => downloadFile(resumeDownload(RESUME_URLS[locale])))} />
           <Item label={dark ? t("lightOn") : t("lightOff")} group={t("groups.action")} onSelect={run(toggleTheme)} />
           {/* sound on/off goes here, next to the theme switch, once the site has sounds */}
           {SOCIAL_LINKS.map(({ id, href }) => (
@@ -178,7 +178,7 @@ export function CommandMenu() {
 
 const noSubscribe = () => () => {};
 
-/** Saves the file instead of opening it (same-origin, so the download attribute is honored). */
+/** Saves the file instead of opening it (download attribute, and the attachment header for iOS). */
 function downloadFile(href: string) {
   const a = document.createElement("a");
   a.href = href;

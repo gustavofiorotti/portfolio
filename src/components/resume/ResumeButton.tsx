@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
-import { RESUME_URLS } from "@/lib/resume";
+import { RESUME_URLS, resumeDownload } from "@/lib/resume";
 import { MorphIcon } from "@/components/ui/MorphIcon";
 import { ResumeDialog } from "./ResumeDialog";
 import { useResumeDialog } from "./use-resume-dialog";
@@ -27,7 +27,7 @@ const isTap = (type: string, detail: number) => detail > 0 && (type === "touch" 
  */
 export function ResumeButton() {
   const t = useTranslations("resume");
-  const url = RESUME_URLS[useLocale() as Locale];
+  const url = resumeDownload(RESUME_URLS[useLocale() as Locale]);
   const tHero = useTranslations("hero");
   const dialog = useResumeDialog();
   const [hover, setHover] = useState(false);

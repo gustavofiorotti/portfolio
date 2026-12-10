@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useLocale, useTranslations } from "next-intl";
 import { homePath, type Locale } from "@/i18n/locales";
 import { CONTACT, SOCIAL_LINKS, type SocialId } from "@/lib/contact";
+import { plain, searchScore } from "./command-search";
 import { copyText } from "@/lib/copy";
 import { smoothScrollTo } from "@/lib/motion-utils";
 import { toggleTheme, useTheme } from "@/lib/theme-client";
@@ -103,6 +104,7 @@ export function CommandMenu() {
         open={open}
         onOpenChange={setOpen}
         label={t("label")}
+        filter={searchScore}
         overlayClassName="cmd-overlay"
         contentClassName="cmd-content"
       >
@@ -178,9 +180,6 @@ function downloadFile(href: string) {
   a.click();
   a.remove();
 }
-
-/** Lowercase text without accents, for search. */
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function Item({ label, group, onSelect }: { label: string; group: string; onSelect: () => void }) {
   return (

@@ -59,6 +59,14 @@ describe("CommandMenu", () => {
     expect(html).toContain('aria-label="Abrir menu de comandos"');
   });
 
+  it("a search with no match shows only the empty message", async () => {
+    setup("MacIntel", true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Abrir menu de comandos/ })));
+    await act(async () => fireEvent.change(screen.getByPlaceholderText("O que você procura?"), { target: { value: "zzzz" } }));
+    expect(screen.queryAllByRole("option").map((o) => o.textContent)).toEqual([]);
+    expect(screen.getByText("Nada encontrado.")).toBeTruthy();
+  });
+
   it("lists each project link that exists, the résumé twice, and every social in the contact data", async () => {
     setup("MacIntel", true);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Abrir menu de comandos (⌘K)" })));

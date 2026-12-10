@@ -46,16 +46,18 @@ OUT = args.out or str(DEFAULT_OUT)
 T = json.loads((HERE / "cv" / f"{LANG}.json").read_text(encoding="utf-8"))
 # Gustavo's iCloud Drive copy; skipped when the folder is missing (CI, other machines).
 ICLOUD_DIR = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Drive"
-# The site's light-theme tokens (src/app/globals.css): --fg, --muted, --accent and --accent-dark.
-# The page itself stays white paper, so it prints clean.
-LINK_HEX = "#7a0e0a"
+# Colors (Chaves' review, 10/12): red only on the section headings, in a deep tone; the name in
+# the site's --fg, role and links in dark gray, rules in light gray. The page stays white paper.
+LINK_HEX = "#3f3f46"
 FG = HexColor("#18181b")
-ACCENT = HexColor("#c41e1a")
+ACCENT = HexColor("#9b1c1c")
+DARK = HexColor(LINK_HEX)
+RULE = HexColor("#d4d4d8")
 MUTED = HexColor("#5d5d66")
 
 base = ParagraphStyle("base", fontName="Helvetica", fontSize=9.4, leading=12.1, alignment=TA_LEFT, textColor=FG)
 name = ParagraphStyle("name", parent=base, fontName="Helvetica-Bold", fontSize=20, leading=23, textColor=FG)
-role = ParagraphStyle("role", parent=base, fontSize=11, leading=14, textColor=ACCENT)
+role = ParagraphStyle("role", parent=base, fontSize=11, leading=14, textColor=DARK)
 contact = ParagraphStyle("contact", parent=base, fontSize=9, leading=12, textColor=MUTED)
 section = ParagraphStyle("section", parent=base, fontName="Helvetica-Bold", fontSize=10.5, leading=13,
                          textColor=ACCENT, spaceBefore=6, spaceAfter=2)
@@ -71,7 +73,7 @@ def link(url, label=None):
 
 def heading(text):
     return [Paragraph(text.upper(), section),
-            HRFlowable(width="100%", thickness=0.6, color=ACCENT, spaceBefore=0, spaceAfter=4)]
+            HRFlowable(width="100%", thickness=0.6, color=RULE, spaceBefore=0, spaceAfter=4)]
 
 
 def row(left, right):

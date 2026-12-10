@@ -114,14 +114,31 @@
 .gufi-still .gufi-render {
   aspect-ratio: 4 / 3;
 }
-/* phones and tablets (the still Gufi, under 1024 px): the page ends lower on his body, so a browser
-   bar floating over the page's end (Safari's Liquid Glass) lies under his eyes and not on them. The
-   last 28 px fade into the background, so the end is soft. Desktop keeps its stage (FooterGufi
-   frames from it); :root wins over the base height whatever the order in the bundle */
+/* phones and tablets (the still Gufi, under 1024 px): the page ends lower on his body, which fades
+   into the background long before the page's end. Desktop keeps its stage (FooterGufi frames from
+   it); :root wins over the base height whatever the order in the bundle */
 @media (max-width: 1023px) {
   :root .gufi-stage {
-    height: calc(var(--ball) * 0.394 + 25px + min(88px, var(--ball) * 0.2));
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+    /* where the fade starts: a little under his eyes (they end at 39.4% of the ball) */
+    --fade: calc(var(--ball) * 0.394 + 18px);
+    height: calc(var(--ball) * 0.394 + 25px + min(120px, var(--ball) * 0.3));
+    /* no browser bar can lie on his fur at the page's end (Safari draws nothing of the page under
+       it there), so he fades out instead: from under his eyes to nothing at the page's last edge,
+       on an eased curve (smoothstep) so neither the start nor the end reads as a line */
+    mask-image: linear-gradient(
+      to bottom,
+      #000 var(--fade),
+      rgb(0 0 0 / 0.97) calc(var(--fade) + (100% - var(--fade)) * 0.1),
+      rgb(0 0 0 / 0.9) calc(var(--fade) + (100% - var(--fade)) * 0.2),
+      rgb(0 0 0 / 0.78) calc(var(--fade) + (100% - var(--fade)) * 0.3),
+      rgb(0 0 0 / 0.65) calc(var(--fade) + (100% - var(--fade)) * 0.4),
+      rgb(0 0 0 / 0.5) calc(var(--fade) + (100% - var(--fade)) * 0.5),
+      rgb(0 0 0 / 0.35) calc(var(--fade) + (100% - var(--fade)) * 0.6),
+      rgb(0 0 0 / 0.22) calc(var(--fade) + (100% - var(--fade)) * 0.7),
+      rgb(0 0 0 / 0.1) calc(var(--fade) + (100% - var(--fade)) * 0.8),
+      rgb(0 0 0 / 0.03) calc(var(--fade) + (100% - var(--fade)) * 0.9),
+      transparent
+    );
   }
 }
 /* the blink, about 160 ms like the live one (blinkOpen). For the blink only, two flat ovals go over

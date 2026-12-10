@@ -15,12 +15,18 @@
     {
       "source": "/curriculo-gustavo-fiorotti.pdf",
       "has": [{ "type": "query", "key": "download" }],
-      "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"curriculo-gustavo-fiorotti.pdf\"" }]
+      "headers": [
+        { "key": "Content-Disposition", "value": "attachment; filename=\"curriculo-gustavo-fiorotti.pdf\"" },
+        { "key": "Content-Type", "value": "application/octet-stream" }
+      ]
     },
     {
       "source": "/curriculo-gustavo-fiorotti-en.pdf",
       "has": [{ "type": "query", "key": "download" }],
-      "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"curriculo-gustavo-fiorotti-en.pdf\"" }]
+      "headers": [
+        { "key": "Content-Disposition", "value": "attachment; filename=\"curriculo-gustavo-fiorotti-en.pdf\"" },
+        { "key": "Content-Type", "value": "application/octet-stream" }
+      ]
     }
   ]
 }

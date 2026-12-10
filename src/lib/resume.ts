@@ -8,9 +8,9 @@ export const RESUME_URLS: Record<Locale, string> = {
 };
 
 /**
- * The same PDFs as a download: vercel.json answers ?download with Content-Disposition: attachment,
- * because iOS Safari (and some Android browsers) ignore the download attribute on a PDF and open it
- * in a tab instead. The view (in-site preview, "open in a new tab") keeps the plain URL.
+ * The same PDFs as a download: vercel.json answers ?download as an attachment with a generic type
+ * (application/octet-stream), because iOS Safari ignores the download attribute on a PDF and
+ * previews it, even when told "attachment", as long as it is typed as a PDF. The view (in-site preview, "open in a new tab") keeps the plain URL.
  */
 export const resumeDownload = (url: string) => `${url}?download`;
 

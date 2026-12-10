@@ -98,3 +98,17 @@ export function blinkOpen(t: number, at: number): number {
   if (u < 0 || u > 1) return 1;
   return 1 - 0.93 * Math.sin(u * Math.PI);
 }
+
+/**
+ * Calls `done` once `canvas` (Bobby's .mascot-canvas) has finished fading in (is-shown, opacity 1),
+ * checking every frame; right away without a canvas. Returns a cancel function.
+ */
+export function whenShown(canvas: Element | null, done: () => void): () => void {
+  let raf = 0;
+  const check = () => {
+    if (!canvas || (canvas.classList.contains("is-shown") && getComputedStyle(canvas).opacity === "1")) done();
+    else raf = requestAnimationFrame(check);
+  };
+  raf = requestAnimationFrame(check);
+  return () => cancelAnimationFrame(raf);
+}

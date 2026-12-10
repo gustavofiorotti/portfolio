@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { Strands } from "./Strands";
 import { useOverlay } from "./overlays";
-import { MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, strandsFor, turnAt } from "./gufi-frame";
+import { MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, strandsFor, turnAt, whenShown } from "./gufi-frame";
 
 // the logo's Gufi (header): the red face with the darker rim, same seed as the logo render
 const RED = "#C41E1A";
@@ -46,8 +46,7 @@ export function FooterGufi({ still }: { still: boolean }) {
   const blinkAt = useRef(3);
   const pace = useRef(newPace());
   const handedOver = useRef(false);
-  const handRaf = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(handRaf.current), []);
+  const stopHandover = useRef(() => {});
   const [base] = useState(() => {
     const info = gl.getContext().getExtension("WEBGL_debug_renderer_info");
     const name = info ? String(gl.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
@@ -112,7 +111,10 @@ export function FooterGufi({ still }: { still: boolean }) {
     return () => {
       io.disconnect();
       follow(false);
+      // the picture is back until he is drawn again (reduced motion toggled, or the scene leaving)
       delete document.documentElement.dataset.gufi3d;
+      stopHandover.current();
+      handedOver.current = false;
     };
   }, [invalidate, still]);
 
@@ -143,7 +145,8 @@ export function FooterGufi({ still }: { still: boolean }) {
 
       // quality follows the frame rate (gufi-frame.ts): thinner at once when really slow, fuller
       // only off screen, so the coat never changes in steps in front of you
-      const next = paceFrame(pace.current, delta, count, base);
+      // with reduced motion frames come only on scroll, far apart: nothing to measure
+      const next = still ? count : paceFrame(pace.current, delta, count, base);
       if (next !== count) setCount(next);
 
       if (!still) invalidate(); // the next frame (see the effect above)
@@ -151,12 +154,9 @@ export function FooterGufi({ still }: { still: boolean }) {
       // this frame draws him: hand over from the still picture once the canvas is fully in
       if (!handedOver.current) {
         handedOver.current = true;
-        const canvas = gl.domElement.closest(".mascot-canvas");
-        const check = () => {
-          if (!canvas || (canvas.classList.contains("is-shown") && getComputedStyle(canvas).opacity === "1")) document.documentElement.dataset.gufi3d = "on";
-          else handRaf.current = requestAnimationFrame(check);
-        };
-        handRaf.current = requestAnimationFrame(check);
+        stopHandover.current = whenShown(gl.domElement.closest(".mascot-canvas"), () => {
+          document.documentElement.dataset.gufi3d = "on";
+        });
       }
     },
   });

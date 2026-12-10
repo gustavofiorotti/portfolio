@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { BALL_R, STAGE_OVER_BALL, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, strandsFor, turnAt, type Pace } from "./gufi-frame";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BALL_R, STAGE_OVER_BALL, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, strandsFor, turnAt, whenShown, type Pace } from "./gufi-frame";
 import { clip } from "./overlays";
 
 describe("footer Gufi framing", () => {
@@ -81,5 +81,39 @@ describe("overlay scissor box", () => {
   it("clips to the canvas and flips y", () => {
     expect(clip({ left: 100, top: 600, right: 500, bottom: 1000 }, 1440, 900)).toEqual([100, 0, 400, 300]);
     expect(clip({ left: 0, top: 950, right: 10, bottom: 990 }, 1440, 900)).toBeNull();
+  });
+});
+
+describe("hand-over from the still picture", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("waits for the canvas to be fully shown, and can be cancelled", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    const canvas = document.createElement("div");
+    document.body.append(canvas);
+    const done = vi.fn();
+    whenShown(canvas, done);
+    vi.advanceTimersByTime(100);
+    expect(done).not.toHaveBeenCalled(); // still fading in
+    canvas.classList.add("is-shown");
+    vi.advanceTimersByTime(20);
+    expect(done).toHaveBeenCalledOnce();
+
+    const later = vi.fn();
+    canvas.classList.remove("is-shown");
+    const cancel = whenShown(canvas, later);
+    cancel(); // the scene left (or reduced motion was toggled) before he showed up
+    canvas.classList.add("is-shown");
+    vi.advanceTimersByTime(100);
+    expect(later).not.toHaveBeenCalled();
+    canvas.remove();
+  });
+
+  it("without a canvas, hands over at once", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    const done = vi.fn();
+    whenShown(null, done);
+    vi.advanceTimersByTime(20);
+    expect(done).toHaveBeenCalledOnce();
   });
 });

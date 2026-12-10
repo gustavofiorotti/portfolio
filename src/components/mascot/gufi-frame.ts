@@ -26,16 +26,13 @@ export function turnAt(progress: number): number {
 }
 
 /**
- * Strands for this GPU: the frames he replaces had 420k, far too many live. A desktop GPU (Apple
- * silicon, discrete cards) gets 120k, an integrated or unknown one 50k, and a touch screen (iPad,
- * wide phones in 3D) 40k at most: a tablet GPU at 2x is not a laptop's. adaptStrands moves it from
- * there.
+ * Strands of his coat, on every device. The look the site settled on (Gustavo, 10/12) is the one
+ * the old adaptive quality reached on an Apple M4 after stepping down from 120k: 30k strands, each
+ * as wide as Strands' width formula gives for that count (FooterGufi), so the fur reads as fur
+ * and not as a fine haze. Starting there skips the visible steps and costs a quarter of 120k.
+ * paceFrame still thins it on a really slow GPU, down to MIN_STRANDS.
  */
-export function strandsFor(renderer: string, touch = false): number {
-  const r = renderer.toLowerCase();
-  const base = /apple m\d|apple gpu|nvidia|geforce|radeon(?! (vega|graphics))|rtx|arc a/.test(r) ? 120000 : 50000;
-  return touch ? Math.min(base, 40000) : base;
-}
+export const FUR_STRANDS = 30000;
 
 export const MIN_STRANDS = 20000;
 

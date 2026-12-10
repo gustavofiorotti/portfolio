@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { Strands } from "./Strands";
 import { useOverlay } from "./overlays";
-import { MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, strandsFor, turnAt, whenShown } from "./gufi-frame";
+import { FUR_STRANDS, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown } from "./gufi-frame";
 
 // the logo's Gufi (header): the red face with the darker rim, same seed as the logo render
 const RED = "#C41E1A";
@@ -47,11 +47,7 @@ export function FooterGufi({ still }: { still: boolean }) {
   const pace = useRef(newPace());
   const handedOver = useRef(false);
   const stopHandover = useRef(() => {});
-  const [base] = useState(() => {
-    const info = gl.getContext().getExtension("WEBGL_debug_renderer_info");
-    const name = info ? String(gl.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
-    return strandsFor(name, navigator.maxTouchPoints > 0);
-  });
+  const base = FUR_STRANDS;
   const [count, setCount] = useState(() => storedCount(base));
   const countRef = useRef(count);
   useEffect(() => {

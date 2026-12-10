@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BALL_R, STAGE_OVER_BALL, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, strandsFor, turnAt, whenShown, type Pace } from "./gufi-frame";
+import { BALL_R, STAGE_OVER_BALL, FUR_STRANDS, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown, type Pace } from "./gufi-frame";
 import { clip } from "./overlays";
 
 describe("footer Gufi framing", () => {
@@ -25,15 +25,9 @@ describe("footer Gufi framing", () => {
     expect(turnAt(2)).toBe(turnAt(1));
     expect(turnAt(-1)).toBe(turnAt(0));
   });
-  it("gives fewer strands to integrated or unknown GPUs", () => {
-    expect(strandsFor("ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)")).toBe(120000);
-    expect(strandsFor("ANGLE (NVIDIA GeForce RTX 3060)")).toBe(120000);
-    expect(strandsFor("ANGLE (Intel, Intel(R) UHD Graphics 620)")).toBe(50000);
-    expect(strandsFor("")).toBe(50000);
-  });
-  it("caps touch screens (iPad, wide phones) at 40k", () => {
-    expect(strandsFor("Apple GPU", true)).toBe(40000);
-    expect(strandsFor("", true)).toBe(40000);
+  it("draws the same coat on every device, above the slow-GPU floor", () => {
+    expect(FUR_STRANDS).toBe(30000);
+    expect(MIN_STRANDS).toBeLessThan(FUR_STRANDS);
   });
   // feeds `frames` frames of `dt` seconds; returns the last count drawn
   const run = (p: Pace, frames: number, dt: number, count: number, base = 120000) => {

@@ -44,25 +44,45 @@ export function FooterGufi({ still }: { still: boolean }) {
     stage.current = el;
     if (!el) return;
     document.documentElement.dataset.gufi3d = "on";
-    // he moves (breath, blinks, eyes) only while the footer is on screen: the loop runs only then
+    // he moves (breath, blinks, eyes) only while the footer is on screen: the loop runs only then.
+    // With reduced motion he holds still, so a frame is drawn only when his box moves or resizes
+    // (the canvas is fixed and the page scrolls under it), never in a loop
     let raf = 0;
     const loop = () => {
       raf = requestAnimationFrame(loop);
       invalidate();
     };
+    const redraw = () => invalidate();
+    const ro = new ResizeObserver(redraw);
+    const follow = (on: boolean) => {
+      if (on) {
+        addEventListener("scroll", redraw, { passive: true });
+        addEventListener("resize", redraw);
+        ro.observe(el);
+      } else {
+        removeEventListener("scroll", redraw);
+        removeEventListener("resize", redraw);
+        ro.disconnect();
+      }
+    };
     const io = new IntersectionObserver(([e]) => {
       visible.current = e.isIntersecting;
       cancelAnimationFrame(raf);
-      if (e.isIntersecting) raf = requestAnimationFrame(loop);
-      else invalidate(); // one last frame clears his box
+      follow(false);
+      if (!e.isIntersecting) invalidate(); // one last frame clears his box
+      else if (still) {
+        follow(true);
+        invalidate();
+      } else raf = requestAnimationFrame(loop);
     });
     io.observe(el);
     return () => {
       io.disconnect();
       cancelAnimationFrame(raf);
+      follow(false);
       delete document.documentElement.dataset.gufi3d;
     };
-  }, [invalidate]);
+  }, [invalidate, still]);
 
   useOverlay({
     scene,

@@ -147,6 +147,8 @@
     position: absolute;
     inset: auto 0 0;
     height: 38px;
+    /* over the stage (z-index 1 inside the credits): the still Gufi, without 3D, fades too */
+    z-index: 2;
     pointer-events: none;
     background: linear-gradient(
       to bottom,

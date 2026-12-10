@@ -1,7 +1,7 @@
 "use client";
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { homePath, type Locale } from "@/i18n/locales";
 import { CONTACT, SOCIAL_LINKS, type SocialId } from "@/lib/contact";
@@ -33,15 +33,19 @@ export function CommandMenu() {
   const opener = useRef<HTMLElement | null>(null);
   // set when the chosen action takes the focus itself (a dialog): the closing menu leaves it alone
   const keepFocus = useRef(false);
+  // mirrors `open` synchronously, so the side effects below run outside the state updater
+  // (React may call an updater more than once, e.g. twice in Strict Mode)
+  const isOpen = useRef(false);
   // remember who opened the menu and give focus back to it when it closes (Esc included)
-  const setOpen = (next: boolean | ((o: boolean) => boolean)) =>
-    setOpenState((o) => {
-      const value = typeof next === "function" ? next(o) : next;
-      if (value && !o) opener.current = document.activeElement as HTMLElement | null;
-      if (!value && o && !keepFocus.current) requestAnimationFrame(() => opener.current?.focus?.());
-      if (!value) keepFocus.current = false;
-      return value;
-    });
+  const setOpen = useCallback((next: boolean | ((o: boolean) => boolean)) => {
+    const o = isOpen.current;
+    const value = typeof next === "function" ? next(o) : next;
+    if (value && !o) opener.current = document.activeElement as HTMLElement | null;
+    if (!value && o && !keepFocus.current) requestAnimationFrame(() => opener.current?.focus?.());
+    if (!value) keepFocus.current = false;
+    isOpen.current = value;
+    setOpenState(value);
+  }, []);
   // read live from html[data-theme], so the label is right however the menu was opened
   const dark = useTheme() === "dark";
   // ⌘K on Apple devices, Ctrl K elsewhere, nothing on phones (no keyboard to talk about)
@@ -58,7 +62,7 @@ export function CommandMenu() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setOpen]);
 
   const run = (fn: () => void) => () => {
     setOpen(false);
@@ -66,7 +70,7 @@ export function CommandMenu() {
   };
   // for actions that open a modal: wait until the menu is gone (its 150 ms exit keeps Radix's focus
   // trap and body pointer-events:none alive), then open it, so it gets the focus and the clicks
-  const runAfterClose = (fn: () => void) => () => {
+  const runAfterClose = (fn: () => void) => {
     keepFocus.current = true;
     setOpen(false);
     const start = performance.now();
@@ -144,7 +148,7 @@ export function CommandMenu() {
               showToast((await copyText(url)) ? t("siteLinkCopied") : url);
             })}
           />
-          <Item label={t("viewResume")} group={t("groups.action")} onSelect={runAfterClose(openResume)} />
+          <Item label={t("viewResume")} group={t("groups.action")} onSelect={() => runAfterClose(openResume)} />
           <Item label={t("downloadResume")} group={t("groups.action")} onSelect={run(() => downloadFile(RESUME_URLS[locale]))} />
           <Item label={dark ? t("lightOn") : t("lightOff")} group={t("groups.action")} onSelect={run(toggleTheme)} />
           {/* sound on/off goes here, next to the theme switch, once the site has sounds */}

@@ -6,19 +6,32 @@ import * as THREE from "three";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { Strands } from "./Strands";
 import { useOverlay } from "./overlays";
-import { adaptStrands, blinkOpen, frameUpperHalf, strandsFor, turnAt } from "./gufi-frame";
+import { MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, strandsFor, turnAt, whenShown } from "./gufi-frame";
 
 // the logo's Gufi (header): the red face with the darker rim, same seed as the logo render
 const RED = "#C41E1A";
 const RIM = "#7A0E0A";
 const EYES = "#FAFAF9";
 const DIST = 9;
+// the strand count this visit settled on, so the next page view starts there instead of measuring again
+const COUNT_KEY = "gufi-strands";
+
+function storedCount(base: number): number {
+  try {
+    const n = Number(sessionStorage.getItem(COUNT_KEY));
+    return n > 0 ? Math.min(base, Math.max(MIN_STRANDS, n)) : base;
+  } catch {
+    return base;
+  }
+}
 
 /**
  * The footer's Gufi, live: the header logo's character drawn in Bobby's canvas over the footer
  * stage (.gufi-stage), peeking from the page's bottom edge cut a little under his eyes,
- * breathing and blinking, and turning to face you as the page reaches its end. While it runs,
- * <html data-gufi3d> hides the still picture that stands in for it on phones and without 3D.
+ * breathing and blinking, and turning to face you as the page reaches its end. Once he is really
+ * on screen (drawn, in a canvas that finished fading in), <html data-gufi3d> hides the still
+ * picture that stands in for him on phones and without 3D; until then the picture stays, so there
+ * is never an empty gap between the two.
  */
 export function FooterGufi({ still }: { still: boolean }) {
   const gl = useThree((s) => s.gl);
@@ -31,38 +44,79 @@ export function FooterGufi({ still }: { still: boolean }) {
   const visible = useRef(false);
   const turn = useRef(0);
   const blinkAt = useRef(3);
-  const pace = useRef({ frames: 0, time: 0, good: 0 });
+  const pace = useRef(newPace());
+  const handedOver = useRef(false);
+  const stopHandover = useRef(() => {});
   const [base] = useState(() => {
     const info = gl.getContext().getExtension("WEBGL_debug_renderer_info");
     const name = info ? String(gl.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
     return strandsFor(name, navigator.maxTouchPoints > 0);
   });
-  const [count, setCount] = useState(base);
+  const [count, setCount] = useState(() => storedCount(base));
+  const countRef = useRef(count);
+  useEffect(() => {
+    countRef.current = count;
+    try {
+      sessionStorage.setItem(COUNT_KEY, String(count));
+    } catch {
+      // private mode: he measures again on the next page view
+    }
+  }, [count]);
+
+  // compile his shaders (fur and eyes) in the background as soon as the scene is up, so the
+  // first frame on screen is not held by the compile (KHR_parallel_shader_compile where present)
+  useEffect(() => {
+    gl.compileAsync(scene, camera).catch(() => {});
+  }, [gl, scene, camera]);
 
   useEffect(() => {
     const el = document.querySelector(".gufi-stage");
     stage.current = el;
     if (!el) return;
-    document.documentElement.dataset.gufi3d = "on";
-    // he moves (breath, blinks, eyes) only while the footer is on screen: the loop runs only then
-    let raf = 0;
-    const loop = () => {
-      raf = requestAnimationFrame(loop);
-      invalidate();
+    // he moves (breath, blinks, eyes) only while the footer is on screen: each of his frames asks
+    // for the next one from inside the frame (prepare, below), which keeps R3F's on-demand loop
+    // drawing every display frame. (A rAF loop of our own calling invalidate() made R3F skip
+    // every other frame: about 40 fps on a 60 Hz screen, read as slow, so his coat was thinned.)
+    // With reduced motion he holds still, so a frame is drawn only when his box moves or resizes
+    // (the canvas is fixed and the page scrolls under it), never in a loop
+    const redraw = () => invalidate();
+    const ro = new ResizeObserver(redraw);
+    const follow = (on: boolean) => {
+      if (on) {
+        addEventListener("scroll", redraw, { passive: true });
+        addEventListener("resize", redraw);
+        ro.observe(el);
+      } else {
+        removeEventListener("scroll", redraw);
+        removeEventListener("resize", redraw);
+        ro.disconnect();
+      }
     };
     const io = new IntersectionObserver(([e]) => {
       visible.current = e.isIntersecting;
-      cancelAnimationFrame(raf);
-      if (e.isIntersecting) raf = requestAnimationFrame(loop);
-      else invalidate(); // one last frame clears his box
+      follow(false);
+      const p = pace.current;
+      p.settle = SETTLE_FRAMES;
+      if (!e.isIntersecting) {
+        invalidate(); // one last frame clears his box
+        // a fuller coat he earned while on screen goes on now, out of sight
+        if (p.up !== null && p.up !== countRef.current) setCount(p.up);
+        p.up = null;
+      } else {
+        if (still) follow(true);
+        invalidate(); // the first frame; while moving, each frame then asks for the next
+      }
     });
     io.observe(el);
     return () => {
       io.disconnect();
-      cancelAnimationFrame(raf);
+      follow(false);
+      // the picture is back until he is drawn again (reduced motion toggled, or the scene leaving)
       delete document.documentElement.dataset.gufi3d;
+      stopHandover.current();
+      handedOver.current = false;
     };
-  }, [invalidate]);
+  }, [invalidate, still]);
 
   useOverlay({
     scene,
@@ -89,19 +143,20 @@ export function FooterGufi({ still }: { still: boolean }) {
       camera.lookAt(0, f.y, 0);
       camera.updateProjectionMatrix();
 
-      // quality follows the frame rate: fewer strands when slow, back up when smooth again
-      // (a long gap is the footer coming back on screen, not a slow frame: left out)
-      const s = pace.current;
-      if (delta < 0.25) {
-        s.frames += 1;
-        s.time += delta;
-      }
-      if (s.frames === 90) {
-        const next = adaptStrands({ count, good: s.good }, s.time / s.frames, base);
-        s.good = next.good;
-        if (next.count !== count) setCount(next.count);
-        s.frames = 0;
-        s.time = 0;
+      // quality follows the frame rate (gufi-frame.ts): thinner at once when really slow, fuller
+      // only off screen, so the coat never changes in steps in front of you
+      // with reduced motion frames come only on scroll, far apart: nothing to measure
+      const next = still ? count : paceFrame(pace.current, delta, count, base);
+      if (next !== count) setCount(next);
+
+      if (!still) invalidate(); // the next frame (see the effect above)
+
+      // this frame draws him: hand over from the still picture once the canvas is fully in
+      if (!handedOver.current) {
+        handedOver.current = true;
+        stopHandover.current = whenShown(gl.domElement.closest(".mascot-canvas"), () => {
+          document.documentElement.dataset.gufi3d = "on";
+        });
       }
     },
   });

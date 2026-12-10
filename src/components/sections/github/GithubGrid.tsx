@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { contributionLevel } from "@/lib/github";
 import { alignDays, dayToDate, localDay } from "@/lib/github-calendar";
 import { EdgeFadeScroll } from "./EdgeFadeScroll";
 import { DayTip } from "./DayTip";
+import { useMouseMoved, useTipDismiss } from "./useTipDismiss";
 import { lastDrawn, moveCursor, type Pos } from "./grid-nav";
 import "./github-grid.css";
 
@@ -59,30 +60,17 @@ export function GithubGrid({ weeks, counts, lastDay, label }: { weeks: (number |
   const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
   const pointer = useRef("mouse");
 
-  // a tooltip opened by a tap closes on a tap anywhere else
-  useEffect(() => {
-    if (active?.via !== "touch") return;
-    const close = (e: Event) => {
-      if (!gridEl?.contains(e.target as Node)) setActive(null);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [active?.via, gridEl]);
+  const close = useCallback(() => setActive(null), []);
+  useTipDismiss(active?.via, gridEl, close);
+  const mouseMoved = useMouseMoved();
 
-  // Escape closes the tooltip however it was opened (WCAG 1.4.13)
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setActive(null);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [active]);
-
-  const onPointerOver = (e: PointerEvent) => {
+  // Only a real mouse move opens it: scrolling under a resting pointer makes browsers fire
+  // pointer events at the same coordinates, and GitHub does not open the card then.
+  const onPointerMove = (e: PointerEvent) => {
     if (e.pointerType !== "mouse") return; // touch and pen open it on tap (onClick)
+    if (!mouseMoved.current) return;
     const p = posOf(e.target);
-    if (p) setActive({ ...p, via: "hover" });
+    if (p) setActive((a) => (same(a, p) && a?.via === "hover" ? a : { ...p, via: "hover" }));
   };
   const onPointerLeave = () => setActive((a) => (a?.via === "hover" ? null : a));
   const onClick = (e: MouseEvent) => {
@@ -128,7 +116,7 @@ export function GithubGrid({ weeks, counts, lastDay, label }: { weeks: (number |
           aria-rowcount={live ? 7 : undefined}
           aria-colcount={live ? grid.length : undefined}
           className="ml-auto flex w-max flex-col gap-[3px] p-[3px] [direction:ltr]"
-          onPointerOver={onPointerOver}
+          onPointerMove={onPointerMove}
           onPointerLeave={onPointerLeave}
           onPointerDown={(e) => {
             pointer.current = e.pointerType;

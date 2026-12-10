@@ -5,8 +5,8 @@ import { getMessages } from "next-intl/server";
 import type { Locale } from "@/i18n/locales";
 import { themeInitScript } from "@/lib/theme";
 import { ToastHost } from "@/components/ui/Toast";
-import { Agentation } from "agentation";
 import { AnimatedFavicon } from "./AnimatedFavicon";
+import { DevTools } from "./DevTools";
 import { ScrollJumps } from "./ScrollJumps";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -33,7 +33,7 @@ export async function RootShell({ locale, children }: { locale: Locale; children
           <AnimatedFavicon />
           <ScrollJumps />
           {/* visual feedback toolbar for the agent, local dev only */}
-          {process.env.NODE_ENV === "development" && <Agentation endpoint="http://localhost:4747" />}
+          <DevTools />
         </NextIntlClientProvider>
       </body>
     </html>

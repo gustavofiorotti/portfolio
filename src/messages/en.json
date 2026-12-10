@@ -173,7 +173,10 @@
       "title": "GitHub activity",
       "total": "{total, plural, one {# contribution} other {# contributions}} in the last year",
       "less": "Less",
-      "more": "More"
+      "more": "More",
+      "day": "{count, plural, =0 {No contributions} one {# contribution} other {# contributions}}",
+      "noData": "No data yet",
+      "cell": "{title}, {date}"
     }
   },
   "contact": {

@@ -2,19 +2,20 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { renderToString } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import en from "@/messages/en.json";
 import pt from "@/messages/pt.json";
 import { CommandMenu } from "./CommandMenu";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-function setup(platform: string, finePointer: boolean) {
+function setup(platform: string, finePointer: boolean, locale: "pt" | "en" = "pt") {
   vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("any-pointer: fine") ? finePointer : false, addEventListener() {}, removeEventListener() {} }));
   // jsdom has no ResizeObserver or scrollIntoView, which cmdk uses
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = () => {};
   return render(
-    <NextIntlClientProvider locale="pt" messages={pt}>
+    <NextIntlClientProvider locale={locale} messages={locale === "pt" ? pt : en}>
       <CommandMenu />
     </NextIntlClientProvider>,
   );
@@ -48,6 +49,18 @@ describe("CommandMenu", () => {
     expect(close.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("opened with a click and closed with Esc, its button gets the focus back without the ring", async () => {
+    setup("MacIntel", true);
+    const btn = screen.getByRole("button", { name: "Abrir menu de comandos (⌘K)" });
+    btn.focus();
+    fireEvent.pointerDown(btn);
+    await act(async () => fireEvent.click(btn));
+    await act(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+    expect(document.activeElement).toBe(btn);
+    expect(btn.hasAttribute("data-quiet-focus")).toBe(true);
+  });
+
   it("the static HTML hides the shortcut text, so Windows never sees ⌘K blink", () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
     const html = renderToString(
@@ -59,15 +72,25 @@ describe("CommandMenu", () => {
     expect(html).toContain('aria-label="Abrir menu de comandos"');
   });
 
+  it("a search with no match shows only the empty message", async () => {
+    setup("MacIntel", true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Abrir menu de comandos/ })));
+    await act(async () => fireEvent.change(screen.getByPlaceholderText("O que você procura?"), { target: { value: "zzzz" } }));
+    expect(screen.queryAllByRole("option").map((o) => o.textContent)).toEqual([]);
+    expect(screen.getByText("Nada encontrado.")).toBeTruthy();
+  });
+
   it("lists each project link that exists, the résumé twice, and every social in the contact data", async () => {
     setup("MacIntel", true);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Abrir menu de comandos (⌘K)" })));
     const options = screen.getAllByRole("option").map((o) => o.textContent);
-    for (const label of ["Mão na Obra: ver online", "Mão na Obra: ver código", "juridiQue: ver código", "Ver currículo", "Baixar currículo (PDF)", "Copiar link do site", "Abrir LinkedIn", "Abrir GitHub", "Abrir X", "Abrir Instagram"]) {
+    for (const label of ["Mão na Obra: ver online", "juridiQue: ver código", "Ver currículo", "Baixar currículo (PDF)", "Copiar link do site", "Abrir LinkedIn", "Abrir GitHub", "Abrir X", "Abrir Instagram"]) {
       expect(options.some((o) => o?.startsWith(label))).toBe(true);
     }
     // juridiQue has no live site, so no "ver online" entry
     expect(options.some((o) => o?.startsWith("juridiQue: ver online"))).toBe(false);
+    // Mão na Obra and UVVendas keep private repos, so no "ver código" entry
+    expect(options.some((o) => /^(Mão na Obra|UVVendas): ver código/.test(o ?? ""))).toBe(false);
   });
 
   it("Ver currículo opens the in-site preview (the same dialog as the hero), not the PDF", async () => {
@@ -95,6 +118,13 @@ describe("CommandMenu", () => {
     window.removeEventListener("app-toast", onToast);
     expect(writeText).toHaveBeenCalledWith("https://gufi.vercel.app");
     expect(toasts).toEqual(["Link copiado"]);
+  });
+
+  it("names the portfolio without the accent on the English site", async () => {
+    setup("MacIntel", true, "en");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Open the command menu|command menu/i })));
+    expect(screen.getByRole("option", { name: /^Portfolio: view code/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /Portfólio/ })).toBeNull();
   });
 
   it("finds items typed without accents, and skips the portfolio's own live link", async () => {

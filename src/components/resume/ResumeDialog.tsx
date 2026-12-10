@@ -25,7 +25,7 @@ function Icon({ d }: { d: string }) {
  */
 export function ResumeDialog({ open, onClose, onClosed }: { open: boolean; onClose: () => void; onClosed?: () => void }) {
   const t = useTranslations("resume");
-  const { url, pages } = resumeFor(useLocale() as Locale);
+  const { url, download, pages } = resumeFor(useLocale() as Locale);
   const ref = useRef<HTMLDialogElement>(null);
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ended = useRef<((e: AnimationEvent) => void) | null>(null);
@@ -106,7 +106,7 @@ export function ResumeDialog({ open, onClose, onClosed }: { open: boolean; onClo
             <Icon d={OPEN} />
             {t("openNewTab")}
           </a>
-          <a href={url} download className="btn btn-solid resume-action resume-action-solid">
+          <a href={download} download className="btn btn-solid resume-action resume-action-solid">
             <Icon d={DOWNLOAD} />
             {t("download")}
           </a>

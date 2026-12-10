@@ -65,12 +65,12 @@ describe("ResumeButton", () => {
 
   it("each language offers its own résumé: the Portuguese PDF on /, the English one on /en", () => {
     renderButton();
-    expect(screen.getByRole("link", { name: "Baixar currículo (PDF)" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti.pdf");
+    expect(screen.getByRole("link", { name: "Baixar currículo (PDF)" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti.pdf?download");
     cleanup();
     renderButton("en");
-    expect(screen.getByRole("link", { name: "Download résumé (PDF)" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf");
+    expect(screen.getByRole("link", { name: "Download résumé (PDF)" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf?download");
     mouseClick(screen.getByRole("button", { name: "See résumé" }));
-    expect(screen.getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf");
+    expect(screen.getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf?download");
     expect(screen.getByRole("link", { name: "Open in new tab" }).getAttribute("href")).toBe("/curriculo-gustavo-fiorotti-en.pdf");
     expect(screen.getByRole("img", { name: /page 1 of 1/ }).getAttribute("src")).toBe("/curriculo/en/pagina-1.webp");
   });
@@ -222,6 +222,59 @@ describe("ResumeButton", () => {
     act(() => vi.advanceTimersByTime(50));
     expect(screen.queryByRole("button", { name: "Ver" })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ver currículo" }));
+  });
+
+  it("after a click or the back button the focus comes back without the ring; after the keyboard, with it", () => {
+    renderButton();
+    const pill = screen.getByRole("button", { name: "Ver currículo" });
+    mouseClick(pill);
+    act(() => {
+      history.replaceState(null, "");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(document.activeElement).toBe(pill);
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
+    fireEvent.keyDown(pill, { key: "Escape" }); // Esc or a modifier on it: still quiet
+    fireEvent.keyDown(pill, { key: "Shift" });
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
+    fireEvent.keyDown(pill, { key: "Tab" }); // a key that moves or acts: the ring is back
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(false);
+
+    mouseClick(pill);
+    act(() => {
+      history.replaceState(null, "");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    fireEvent.blur(pill);
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(false); // only for that one return
+
+    fireEvent.keyDown(pill, { key: "Enter" });
+    fireEvent.click(pill, { detail: 0 });
+    expect(dialog().open).toBe(true);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    act(() => {
+      history.replaceState(null, "");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(document.activeElement).toBe(pill);
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(false);
+  });
+
+  it("opened with the mouse and closed with Esc, the focus still comes back without the ring", () => {
+    renderButton();
+    const pill = screen.getByRole("button", { name: "Ver currículo" });
+    mouseClick(pill);
+    expect(dialog().open).toBe(true);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    act(() => {
+      history.replaceState(null, "");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(document.activeElement).toBe(pill);
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
+    fireEvent.keyDown(pill, { key: "Escape" });
+    fireEvent.keyDown(pill, { key: "Escape" });
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
   });
 
   it("other controls (the ⌘K menu) open the same preview", () => {

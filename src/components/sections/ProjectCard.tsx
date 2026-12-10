@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useRef, useState, type PointerEvent } from "react";
 import { motion, useReducedMotion, useSpring, useTransform } from "motion/react";
-import { useTranslations } from "next-intl";
-import type { Project } from "@/lib/projects";
+import { useLocale, useTranslations } from "next-intl";
+import { projectName, type Project } from "@/lib/projects";
 import { BrandLogo } from "@/components/header/BrandLogo";
 import { MorphIcon, MORPHS } from "@/components/ui/MorphIcon";
 import { useTouchTilt } from "./useTouchTilt";
@@ -68,6 +68,7 @@ function MorphLink({ href, className, morph, iconFirst, children }: { href: stri
 /** Large project card: 3D tilt following the mouse, scale 1.025, image parallax and a one-shot sheen. */
 export function ProjectCard({ project }: { project: Project }) {
   const t = useTranslations("projects");
+  const locale = useLocale();
   const reduce = useReducedMotion();
   const [hover, setHover] = useState(false);
   const rotateX = useSpring(0, SPRING);
@@ -128,9 +129,9 @@ export function ProjectCard({ project }: { project: Project }) {
                 target="_blank"
                 rel="noopener"
                 className="project-stretch outline-none"
-                aria-label={t(project.online ? "ariaOnline" : "ariaCode", { name: project.name })}
+                aria-label={t(project.online ? "ariaOnline" : "ariaCode", { name: projectName(project, locale) })}
               >
-                {project.name}
+                {projectName(project, locale)}
               </a>
             </h3>
             <span className="font-mono text-xs whitespace-nowrap text-muted">{t(`${key}.period`)}</span>

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { levelFromGitHub, run, sameData, toContributions } from "./fetch-github-contributions.mjs";
 
-type Day = { weekday: number; contributionLevel: string };
+type Day = { weekday: number; contributionLevel: string; contributionCount?: number; date?: string };
 
 function response(weeks: Day[][], total = 10) {
   return {
@@ -68,6 +68,20 @@ describe("toContributions", () => {
     expect(data.weeks[52]).toEqual([3, 0, null, null, null, null, null]);
   });
 
+  it("keeps each day's count and GitHub's date of the last day", () => {
+    const last: Day[] = [
+      { weekday: 0, contributionLevel: "THIRD_QUARTILE", contributionCount: 9, date: "2026-11-08" },
+      { weekday: 1, contributionLevel: "NONE", contributionCount: 0, date: "2026-11-09" },
+    ];
+    const weeks = [...Array.from({ length: 52 }, () => fullWeek()), last];
+    const data = toContributions(response(weeks), fetchedAt);
+
+    expect(data.lastDate).toBe("2026-11-09");
+    expect(data.counts).toHaveLength(53);
+    expect(data.counts[52]).toEqual([9, 0, null, null, null, null, null]);
+    expect(data.counts[0]).toEqual([null, null, null, null, null, null, null]); // no count given
+  });
+
   it("keeps the most recent 53 weeks when GitHub returns more", () => {
     const weeks = [fullWeek("FOURTH_QUARTILE"), ...Array.from({ length: 53 }, () => fullWeek())];
     const data = toContributions(response(weeks), fetchedAt);
@@ -99,8 +113,10 @@ describe("sameData", () => {
     expect(sameData({ total: 1, fetchedAt: "a", weeks }, { total: 1, fetchedAt: "b", weeks })).toBe(true);
   });
 
-  it("detects a different total or calendar", () => {
+  it("detects a different total, calendar, counts or last date", () => {
     expect(sameData({ total: 1, weeks }, { total: 2, weeks })).toBe(false);
+    expect(sameData({ total: 1, weeks, counts: [[1]] }, { total: 1, weeks, counts: [[2]] })).toBe(false);
+    expect(sameData({ total: 1, weeks, lastDate: "2026-11-13" }, { total: 1, weeks, lastDate: "2026-11-14" })).toBe(false);
     expect(sameData({ total: 1, weeks }, { total: 1, weeks: [[0, 0, 0, 0, 0, 0, 0]] })).toBe(false);
   });
 });
@@ -151,7 +167,13 @@ describe("run (fallback)", () => {
 
   it("does not rewrite the file when total and weeks are unchanged", async () => {
     const write = vi.fn();
-    const current = { total: 7, fetchedAt: "2026-01-01T00:00:00.000Z", weeks: Array.from({ length: 53 }, () => [0, 0, 0, 0, 0, 0, 0]) };
+    const current = {
+      total: 7,
+      fetchedAt: "2026-01-01T00:00:00.000Z",
+      lastDate: null,
+      weeks: Array.from({ length: 53 }, () => [0, 0, 0, 0, 0, 0, 0]),
+      counts: Array.from({ length: 53 }, () => new Array(7).fill(null)),
+    };
     const read = vi.fn(async () => JSON.stringify(current));
 
     await expect(run({ token: "t", write, read, fetchImpl: okFetch, log: silentLog })).resolves.toBe("unchanged");

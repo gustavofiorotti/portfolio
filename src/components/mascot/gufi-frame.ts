@@ -26,29 +26,69 @@ export function turnAt(progress: number): number {
 }
 
 /**
- * Strands for this GPU: the frames he replaces had 420k, far too many live. A desktop GPU (Apple
- * silicon, discrete cards) gets 120k, an integrated or unknown one 50k, and a touch screen (iPad,
- * wide phones in 3D) 40k at most: a tablet GPU at 2x is not a laptop's. adaptStrands moves it from
- * there.
+ * His coat, on every device: the look production shows (Gustavo, 10/12). There, on an Apple M4,
+ * the old adaptive quality started at 120k strands and stepped down to 30k, while the strands kept
+ * the width they were built with for 120k (uWidth was never updated). So the look is 30k strands
+ * as thin as 120k ones. Drawn from the start, without the visible steps, at a quarter of the cost.
+ * paceFrame still thins it on a really slow GPU, down to MIN_STRANDS, at the same width.
  */
-export function strandsFor(renderer: string, touch = false): number {
-  const r = renderer.toLowerCase();
-  const base = /apple m\d|apple gpu|nvidia|geforce|radeon(?! (vega|graphics))|rtx|arc a/.test(r) ? 120000 : 50000;
-  return touch ? Math.min(base, 40000) : base;
-}
+export const FUR_STRANDS = 30000;
+/** Strand width (Strands' width prop): what 0.011 × √(60k / count) gave for 120k strands. */
+export const FUR_WIDTH = 0.011 * Math.SQRT1_2;
 
 export const MIN_STRANDS = 20000;
 
+/** Frames left out each time he comes on screen (or gets a new coat): scroll, compile, upload. */
+export const SETTLE_FRAMES = 60;
+const WINDOW = 90;
+
+/** Frame-rate bookkeeping for paceFrame. `up` is a better count waiting for him to leave the screen. */
+export type Pace = { frames: number; time: number; slow: number; good: number; settle: number; up: number | null };
+export const newPace = (): Pace => ({ frames: 0, time: 0, slow: 0, good: 0, settle: SETTLE_FRAMES, up: null });
+
 /**
- * Quality that follows the frame rate, measured over windows of frames: a slow window (under
- * 40 fps) halves the strands, down to MIN_STRANDS; three smooth windows in a row (over 55 fps)
- * double them again, up to the GPU's base. `good` counts the smooth windows.
+ * Quality that follows the frame rate, without visible stages: the frames right after he comes on
+ * screen are left out (they carry the scroll and the page still loading, and once read as slow,
+ * thinning his coat to 30k and growing it back in steps). Over windows of 90 frames, two slow ones
+ * in a row (under 40 fps) halve the strands at once, down to MIN_STRANDS; three smooth ones (over
+ * 55 fps) earn a doubling, up to the GPU's base, that waits in `up` until he is off screen, so
+ * his fur never grows in front of you. Returns the count to draw now.
  */
-export function adaptStrands(state: { count: number; good: number }, avgFrame: number, base: number): { count: number; good: number } {
-  if (avgFrame > 1 / 40) return { count: Math.max(MIN_STRANDS, Math.round(state.count / 2)), good: 0 };
-  if (avgFrame >= 1 / 55 || state.count >= base) return { count: state.count, good: 0 };
-  const good = state.good + 1;
-  return good >= 3 ? { count: Math.min(base, state.count * 2), good: 0 } : { count: state.count, good };
+export function paceFrame(p: Pace, delta: number, count: number, base: number): number {
+  if (delta >= 0.25) {
+    p.settle = SETTLE_FRAMES; // a long gap: he is just coming back on screen
+    return count;
+  }
+  if (p.settle > 0) {
+    p.settle -= 1;
+    return count;
+  }
+  p.frames += 1;
+  p.time += delta;
+  if (p.frames < WINDOW) return count;
+  const avg = p.time / p.frames;
+  p.frames = 0;
+  p.time = 0;
+  if (avg > 1 / 40) {
+    p.good = 0;
+    p.up = null;
+    p.slow += 1;
+    if (p.slow < 2) return count;
+    p.slow = 0;
+    p.settle = SETTLE_FRAMES; // the thinner coat is built and uploaded: not measured
+    return Math.max(MIN_STRANDS, Math.round(count / 2));
+  }
+  p.slow = 0;
+  if (avg >= 1 / 55 || count >= base) {
+    p.good = 0;
+    return count;
+  }
+  p.good += 1;
+  if (p.good >= 3) {
+    p.good = 0;
+    p.up = Math.min(base, count * 2);
+  }
+  return count;
 }
 
 /** Eye openness for a blink that started at `at` (s), 0.16 s long; 1 when not blinking. */
@@ -56,4 +96,18 @@ export function blinkOpen(t: number, at: number): number {
   const u = (t - at) / 0.16;
   if (u < 0 || u > 1) return 1;
   return 1 - 0.93 * Math.sin(u * Math.PI);
+}
+
+/**
+ * Calls `done` once `canvas` (Bobby's .mascot-canvas) has finished fading in (is-shown, opacity 1),
+ * checking every frame; right away without a canvas. Returns a cancel function.
+ */
+export function whenShown(canvas: Element | null, done: () => void): () => void {
+  let raf = 0;
+  const check = () => {
+    if (!canvas || (canvas.classList.contains("is-shown") && getComputedStyle(canvas).opacity === "1")) done();
+    else raf = requestAnimationFrame(check);
+  };
+  raf = requestAnimationFrame(check);
+  return () => cancelAnimationFrame(raf);
 }

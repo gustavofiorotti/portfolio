@@ -8,12 +8,22 @@ import "./hearts.css";
 export function useHearts() {
   const [bursts, setBursts] = useState<Burst[]>([]);
   const next = useRef(0);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const add = useCallback(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return; // the face alone says it
     const id = ++next.current;
     setBursts((list) => addBurst(list, makeBurst(id)));
     // the last heart starts up to ~280 ms late: drop the burst once it is surely gone
-    setTimeout(() => setBursts((list) => list.filter((b) => b.id !== id)), HEART_LIFE_MS + 400);
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      setBursts((list) => list.filter((b) => b.id !== id));
+    }, HEART_LIFE_MS + 400);
+    timers.current.add(timer);
+  }, []);
+  // pending clean-ups die with the stage
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
   }, []);
   return { bursts, add };
 }

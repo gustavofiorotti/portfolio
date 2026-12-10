@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { Strands } from "./Strands";
 import { useOverlay } from "./overlays";
-import { FUR_STRANDS, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown } from "./gufi-frame";
+import { FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown } from "./gufi-frame";
 
 // the logo's Gufi (header): the red face with the darker rim, same seed as the logo render
 const RED = "#C41E1A";
@@ -162,7 +162,7 @@ export function FooterGufi({ still }: { still: boolean }) {
       <ambientLight intensity={1.7} />
       <directionalLight position={[-2, 3, 4]} intensity={1.4} />
       <group ref={body}>
-        <Strands radius={0.92} count={count} length={0.2} width={0.011 * Math.sqrt(60000 / count)} color={RED} rimColor={RIM} faceTrim={0.3} seed={21} still={still} />
+        <Strands radius={0.92} count={count} length={0.2} width={FUR_WIDTH} color={RED} rimColor={RIM} faceTrim={0.3} seed={21} still={still} />
         {/* eyes higher on the face: he looks up at the dock */}
         <group rotation={[-0.5, 0, 0]}>
           <group position={[0, 0.08, 1.0]}>

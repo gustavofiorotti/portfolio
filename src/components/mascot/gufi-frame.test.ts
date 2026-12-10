@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BALL_R, STAGE_OVER_BALL, FUR_STRANDS, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown, type Pace } from "./gufi-frame";
+import { BALL_R, STAGE_OVER_BALL, FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown, type Pace } from "./gufi-frame";
 import { clip } from "./overlays";
 
 describe("footer Gufi framing", () => {
@@ -27,6 +27,7 @@ describe("footer Gufi framing", () => {
   });
   it("draws the same coat on every device, above the slow-GPU floor", () => {
     expect(FUR_STRANDS).toBe(30000);
+    expect(FUR_WIDTH).toBeCloseTo(0.011 * Math.sqrt(60000 / 120000)); // production's width: built for 120k
     expect(MIN_STRANDS).toBeLessThan(FUR_STRANDS);
   });
   // feeds `frames` frames of `dt` seconds; returns the last count drawn

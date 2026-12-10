@@ -26,13 +26,15 @@ export function turnAt(progress: number): number {
 }
 
 /**
- * Strands of his coat, on every device. The look the site settled on (Gustavo, 10/12) is the one
- * the old adaptive quality reached on an Apple M4 after stepping down from 120k: 30k strands, each
- * as wide as Strands' width formula gives for that count (FooterGufi), so the fur reads as fur
- * and not as a fine haze. Starting there skips the visible steps and costs a quarter of 120k.
- * paceFrame still thins it on a really slow GPU, down to MIN_STRANDS.
+ * His coat, on every device: the look production shows (Gustavo, 10/12). There, on an Apple M4,
+ * the old adaptive quality started at 120k strands and stepped down to 30k, while the strands kept
+ * the width they were built with for 120k (uWidth was never updated). So the look is 30k strands
+ * as thin as 120k ones. Drawn from the start, without the visible steps, at a quarter of the cost.
+ * paceFrame still thins it on a really slow GPU, down to MIN_STRANDS, at the same width.
  */
 export const FUR_STRANDS = 30000;
+/** Strand width (Strands' width prop): what 0.011 × √(60k / count) gave for 120k strands. */
+export const FUR_WIDTH = 0.011 * Math.SQRT1_2;
 
 export const MIN_STRANDS = 20000;
 

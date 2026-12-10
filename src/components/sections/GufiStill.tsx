@@ -4,11 +4,16 @@
  * with his eyes shut goes over the picture, with two flat ovals on top that squash into the slits
  * (transform only, footer.css), so the lids move instead of two pictures swapping.
  */
+import "./gufi-body.css";
+
 /* eslint-disable @next/next/no-img-element -- static export: next/image has no optimizer here */
 export function GufiStill() {
   return (
     <div className="gufi-still" aria-hidden="true">
       <img src="/gufi/still.webp" alt="" width={1443} height={722} loading="lazy" decoding="async" />
+      {/* phones: his body below the eyes (gufi-body.css) */}
+      <span className="gufi-body" />
+      <span className="gufi-body" />
       <span className="gufi-lids">
         <img src="/gufi/blink.webp" alt="" className="gufi-blink" loading="lazy" decoding="async" />
         <span className="gufi-eye gufi-eye-left">

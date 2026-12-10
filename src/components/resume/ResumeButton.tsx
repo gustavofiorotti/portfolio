@@ -56,12 +56,37 @@ export function ResumeButton() {
     return () => cancelAnimationFrame(id);
   }, [split]);
 
+  // how the visitor last acted (pointer or keys), to give the focus back the way they came
+  const modality = useRef<"pointer" | "keyboard">("pointer");
+  useEffect(() => {
+    const onPointer = () => (modality.current = "pointer");
+    const onKey = () => (modality.current = "keyboard");
+    addEventListener("pointerdown", onPointer, true);
+    addEventListener("keydown", onKey, true);
+    return () => {
+      removeEventListener("pointerdown", onPointer, true);
+      removeEventListener("keydown", onKey, true);
+    };
+  }, []);
+
   // once the preview has really closed (after its fade), fold the split pill and give the focus
-  // back to "Ver currículo" (Safari never focused the button on click, so nothing else would)
+  // back to "Ver currículo" (Safari never focused the button on click, so nothing else would).
+  // Browsers may show that programmatic focus as :focus-visible, a dark ring nobody asked for
+  // after a click, a tap or the back button: then it stays quiet (data-quiet-focus) until a key
+  // is pressed on it; keyboard users (Esc, Enter on X) get the ring, in every engine
   const onClosed = () => {
     setSplit(false);
-    pill.current?.focus({ preventScroll: true });
+    const el = pill.current;
+    if (!el) return;
+    const keyboard = modality.current === "keyboard";
+    if (keyboard) delete el.dataset.quietFocus;
+    else el.dataset.quietFocus = "";
+    // Firefox gives the focus back by itself when the <dialog> closes, without a ring even after Esc:
+    // for the keyboard, focus it again asking for the ring (focusVisible, where supported)
+    if (keyboard && document.activeElement === el) el.blur();
+    el.focus({ preventScroll: true, focusVisible: keyboard } as FocusOptions);
   };
+  const speak = (e: { currentTarget: HTMLElement }) => delete e.currentTarget.dataset.quietFocus;
 
   // the split pill folds back after a while, or on a tap anywhere else; never under the preview
   useEffect(() => {
@@ -104,6 +129,8 @@ export function ResumeButton() {
           ref={pill}
           type="button"
           aria-haspopup="dialog"
+          onKeyDown={speak}
+          onBlur={speak}
           onClick={(e) => (!split && isTap(pointer.current, e.detail) ? setSplit(true) : dialog.show())}
           className="btn btn-ghost resume-pill"
         >

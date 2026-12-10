@@ -224,6 +224,39 @@ describe("ResumeButton", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ver currículo" }));
   });
 
+  it("after a click or the back button the focus comes back without the ring; after the keyboard, with it", () => {
+    renderButton();
+    const pill = screen.getByRole("button", { name: "Ver currículo" });
+    mouseClick(pill);
+    act(() => {
+      history.replaceState(null, "");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(document.activeElement).toBe(pill);
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
+    fireEvent.keyDown(pill, { key: "Shift" }); // a key on it: the ring is back
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(false);
+
+    mouseClick(pill);
+    act(() => {
+      history.replaceState(null, "");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    fireEvent.blur(pill);
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(false); // only for that one return
+
+    fireEvent.keyDown(pill, { key: "Enter" });
+    fireEvent.click(pill, { detail: 0 });
+    expect(dialog().open).toBe(true);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    act(() => {
+      history.replaceState(null, "");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(document.activeElement).toBe(pill);
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(false);
+  });
+
   it("other controls (the ⌘K menu) open the same preview", () => {
     renderButton();
     act(() => openResume());

@@ -2,10 +2,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
-import { RESUME_URLS } from "@/lib/resume";
+import { RESUME_URLS, resumeDownload } from "@/lib/resume";
 import { MorphIcon } from "@/components/ui/MorphIcon";
 import { ResumeDialog } from "./ResumeDialog";
 import { useResumeDialog } from "./use-resume-dialog";
+import { giveFocusBack, lastModality, type Modality } from "@/lib/quiet-focus";
 import "./resume.css";
 
 // document → download arrow → ✓, all with the same commands so the morph interpolates numbers:
@@ -26,7 +27,7 @@ const isTap = (type: string, detail: number) => detail > 0 && (type === "touch" 
  */
 export function ResumeButton() {
   const t = useTranslations("resume");
-  const url = RESUME_URLS[useLocale() as Locale];
+  const url = resumeDownload(RESUME_URLS[useLocale() as Locale]);
   const tHero = useTranslations("hero");
   const dialog = useResumeDialog();
   const [hover, setHover] = useState(false);
@@ -56,11 +57,18 @@ export function ResumeButton() {
     return () => cancelAnimationFrame(id);
   }, [split]);
 
+  // how the preview was opened (a pointer or a key), read when it opens: the focus goes back the
+  // same way when it closes (quiet-focus.ts), however it was closed (Esc, X, the back button)
+  const openedBy = useRef<Modality>("pointer");
+  useEffect(() => {
+    if (dialog.open) openedBy.current = lastModality();
+  }, [dialog.open]);
+
   // once the preview has really closed (after its fade), fold the split pill and give the focus
   // back to "Ver currículo" (Safari never focused the button on click, so nothing else would)
   const onClosed = () => {
     setSplit(false);
-    pill.current?.focus({ preventScroll: true });
+    if (pill.current) giveFocusBack(pill.current, openedBy.current);
   };
 
   // the split pill folds back after a while, or on a tap anywhere else; never under the preview

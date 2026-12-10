@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/immutability -- three.js frame loop: refs and shared request objects are mutated per frame by design, outside React rendering */
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 import type { PressRequest } from "./press";
 import { Eye, MOODS, type EyeShape } from "./Eye";
@@ -10,6 +10,7 @@ import { Strands } from "./Strands";
 import { step, type Throw } from "./throw";
 import { reachable, useGrab } from "./useGrab";
 import { FooterGufi } from "./FooterGufi";
+import { FrameDriver } from "./FrameDriver";
 import { Overlays } from "./overlays";
 import { Switch3D } from "./Switch3D";
 import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
@@ -422,30 +423,6 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
       </group>
     </group>
   );
-}
-
-/**
- * Drives rendering on demand: 60 fps while something happens (pointer moving, a press, a
- * mood), about 24 fps when he just floats, nothing with reduced motion except reactions.
- */
-function FrameDriver({ pointer, press, still, th, layout, greet }: { pointer: MutableRefObject<Pointer>; press: MutableRefObject<PressRequest>; still: boolean; th: MutableRefObject<Throw>; layout: MutableRefObject<Layout>; greet: MutableRefObject<number> }) {
-  const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => {
-    let raf = 0;
-    let last = 0;
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
-      const busy = th.current.mode !== "home" || layout.current.moving || now - pointer.current.lastMove < 2500 || press.current.pending > 0 || now - press.current.at < 4000 || now < greet.current;
-      const gap = busy ? 0 : still ? 1000 : 1000 / 24;
-      if (now - last >= gap) {
-        last = now;
-        invalidate();
-      }
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [invalidate, pointer, press, still, th, layout, greet]);
-  return null;
 }
 
 /**

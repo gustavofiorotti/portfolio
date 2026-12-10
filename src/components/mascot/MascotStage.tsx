@@ -8,6 +8,7 @@ import "./switch.css";
 import { clickSwitch, createPressRequest, type PressRequest } from "./press";
 import { createThrow } from "./throw";
 import { scrollProgress } from "./walk";
+import { hasWebGL } from "./webgl";
 import { Hearts, useHearts } from "./Hearts";
 import { SpeechBubble, useSpeech } from "./SpeechBubble";
 import type { Anchor, Layout } from "./ViewRig";
@@ -35,15 +36,6 @@ class SceneBoundary extends Component<{ onError: () => void; children: ReactNode
 /** The visitor asked the browser to save data: no 3D (the plain switch does the job). */
 function savesData(): boolean {
   return Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
-}
-
-function hasWebGL(): boolean {
-  try {
-    const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
-  } catch {
-    return false;
-  }
 }
 
 /** Waits until the opening is over (html[data-intro] gone), so the 3D never janks it. */
@@ -246,16 +238,24 @@ export function MascotStage() {
   // door (press.ts): one physical click = one flip, in any mode. With Bobby on (and motion allowed)
   // he presses it; otherwise (no 3D, reduced motion) the theme flips at once
   const direct = !ready || still;
+  const safetyNets = useRef(new Set<ReturnType<typeof setTimeout>>());
   const clickSwitchNow = useCallback(() => {
     if (clickSwitch(press.current, performance.now(), direct, toggleTheme) !== "queued") return;
     // safety net: if the scene stops taking requests (stalled GPU), flip for whatever is left
     const asked = performance.now();
-    setTimeout(() => {
+    const id = setTimeout(() => {
+      safetyNets.current.delete(id);
       if (press.current.pending > 0 && press.current.at < asked) {
         for (; press.current.pending > 0; press.current.pending--) toggleTheme();
       }
     }, 3000); // he may first have to walk to the switch
+    safetyNets.current.add(id);
   }, [direct]);
+  // pending safety nets die with the stage
+  useEffect(() => {
+    const nets = safetyNets.current;
+    return () => nets.forEach(clearTimeout);
+  }, []);
 
   const label = dark ? t("turnOn") : t("turnOff");
 

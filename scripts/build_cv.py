@@ -46,12 +46,18 @@ OUT = args.out or str(DEFAULT_OUT)
 T = json.loads((HERE / "cv" / f"{LANG}.json").read_text(encoding="utf-8"))
 # Gustavo's iCloud Drive copy; skipped when the folder is missing (CI, other machines).
 ICLOUD_DIR = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Drive"
-ACCENT = HexColor("#1F3A5F")
-MUTED = HexColor("#555555")
+# Colors (Chaves' review, 10/12): red only on the section headings, in a deep tone; the name in
+# the site's --fg, role and links in dark gray, rules in light gray. The page stays white paper.
+LINK_HEX = "#3f3f46"
+FG = HexColor("#18181b")
+ACCENT = HexColor("#9b1c1c")
+DARK = HexColor(LINK_HEX)
+RULE = HexColor("#d4d4d8")
+MUTED = HexColor("#5d5d66")
 
-base = ParagraphStyle("base", fontName="Helvetica", fontSize=9.4, leading=12.1, alignment=TA_LEFT)
-name = ParagraphStyle("name", parent=base, fontName="Helvetica-Bold", fontSize=20, leading=23, textColor=ACCENT)
-role = ParagraphStyle("role", parent=base, fontSize=11, leading=14, textColor=MUTED)
+base = ParagraphStyle("base", fontName="Helvetica", fontSize=9.4, leading=12.1, alignment=TA_LEFT, textColor=FG)
+name = ParagraphStyle("name", parent=base, fontName="Helvetica-Bold", fontSize=20, leading=23, textColor=FG)
+role = ParagraphStyle("role", parent=base, fontSize=11, leading=14, textColor=DARK)
 contact = ParagraphStyle("contact", parent=base, fontSize=9, leading=12, textColor=MUTED)
 section = ParagraphStyle("section", parent=base, fontName="Helvetica-Bold", fontSize=10.5, leading=13,
                          textColor=ACCENT, spaceBefore=6, spaceAfter=2)
@@ -62,12 +68,12 @@ bullet = ParagraphStyle("bullet", parent=base)
 
 
 def link(url, label=None):
-    return f'<link href="https://{url}" color="#1F3A5F">{label or url}</link>'
+    return f'<link href="https://{url}" color="{LINK_HEX}">{label or url}</link>'
 
 
 def heading(text):
     return [Paragraph(text.upper(), section),
-            HRFlowable(width="100%", thickness=0.6, color=ACCENT, spaceBefore=0, spaceAfter=4)]
+            HRFlowable(width="100%", thickness=0.6, color=RULE, spaceBefore=0, spaceAfter=4)]
 
 
 def row(left, right):
@@ -88,7 +94,7 @@ story = [
     Paragraph(T["role"], role),
     Spacer(1, 3),
     Paragraph(T["location"] + " &nbsp;·&nbsp; " + link("gus.poke.site") + " &nbsp;·&nbsp; "
-              + '<link href="mailto:zgustavof@gmail.com" color="#1F3A5F">zgustavof@gmail.com</link>'
+              + f'<link href="mailto:zgustavof@gmail.com" color="{LINK_HEX}">zgustavof@gmail.com</link>'
               + " &nbsp;·&nbsp; " + link("linkedin.com/in/gustavofiorotti")
               + " &nbsp;·&nbsp; " + link("github.com/gustavofiorotti"), contact),
 ]
@@ -106,7 +112,7 @@ for job in T["experience"]:
 
 story += heading(H["projects"])
 for p in T["projects"]:
-    story.append(row(f"{p['title']} &nbsp;<font name='Helvetica' size='8.6' color='#1F3A5F'>{link(p['url'])}</font>",
+    story.append(row(f"{p['title']} &nbsp;<font name='Helvetica' size='8.6' color='{LINK_HEX}'>{link(p['url'])}</font>",
                      p["dates"]))
     story.append(Paragraph(p["desc"], base))
     story.append(Spacer(1, 2))

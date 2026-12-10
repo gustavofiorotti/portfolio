@@ -55,13 +55,22 @@
   .resume-duo[data-open] .resume-download:hover {
     transform: translateX(60px) translateY(-1px);
   }
+  /* the 8 px gap between the pill and the round button counts as the button's area, so crossing
+     it never folds the button away (a plain box of the pair, not part of the link) */
+  .resume-duo[data-open]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 100%;
+    width: 10px;
+    height: 100%;
+  }
 }
 .resume-pill:focus-visible,
 .resume-download:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 3px;
 }
-
 /* touch: the first tap morphs the pill into "Ver | Baixar" (ResumeButton) */
 .resume-label {
   display: inline-grid;

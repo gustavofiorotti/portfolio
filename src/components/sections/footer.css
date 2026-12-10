@@ -1,6 +1,6 @@
 /* Closing scene (Contact.tsx): the question, the dock under it, the credits in quiet text and a giant
-   Gufi (the header logo's character) peeking from the page's bottom edge, cut 25 px under his eyes
-   (layout B, Gustavo 20/11). Nothing sits on his fur but the floating wall switch, on his flank on
+   Gufi (the header logo's character) peeking from the page's bottom edge, cut under his eyes with a
+   little of his body (layout B, Gustavo 20/11; more body on 10/12, below). Nothing sits on his fur but the floating wall switch, on his flank on
    phones. On desktop with 3D (1024 px and up) he is drawn live in Bobby's canvas (FooterGufi), which
    sits over the page (z-index 16): the dock and the credits stay above it (17). Below 1024 px there
    is no canvas, and they drop to 14, under the floating wall switch (15). */
@@ -106,31 +106,129 @@
   left: 0;
   top: 0;
   width: 100%;
-  height: 100%;
+  height: auto;
 }
-/* closed eyes over the open ones for a moment every few seconds; the patch's edge fades into the
-   fur. Box in % of the still (measured on the render: 1128 × 564 px) */
+/* the render goes on below the 2:1 box (his upper half) down his body: 4:3, the same camera with
+   its view extended downward, so the box's rows (and the blink's boxes, in % of it) are the 2:1
+   framing's own. The stage shows as much of it as its height allows */
+.gufi-still .gufi-render {
+  aspect-ratio: 4 / 3;
+}
+/* phones and tablets (the still Gufi, under 1024 px): 60 px more of his body below the eyes (option
+   B, Gustavo 10/12), fading into the background from 32 px under his eyes (they end at 39.4% of
+   the ball) to the stage's end, on an eased curve so it reads as no line. Desktop keeps its stage.
+   :root wins over the base height whatever the order in the bundle */
+@media (max-width: 1023px) {
+  :root .gufi-stage {
+    height: calc(var(--ball) * 0.394 + 85px);
+    --fade: calc(var(--ball) * 0.394 + 32px);
+    mask-image: linear-gradient(
+      to bottom,
+      #000 var(--fade),
+      rgb(0 0 0 / 0.93) calc(var(--fade) + (100% - var(--fade)) * 0.15),
+      rgb(0 0 0 / 0.75) calc(var(--fade) + (100% - var(--fade)) * 0.35),
+      rgb(0 0 0 / 0.5) calc(var(--fade) + (100% - var(--fade)) * 0.55),
+      rgb(0 0 0 / 0.22) calc(var(--fade) + (100% - var(--fade)) * 0.75),
+      rgb(0 0 0 / 0.06) calc(var(--fade) + (100% - var(--fade)) * 0.9),
+      transparent
+    );
+  }
+}
+/* desktop (1024 px and up): 30 px more of his body below the eyes (option A, Gustavo 10/12),
+   55 px in all; FooterGufi frames from the stage, so his face keeps its size and place. He is drawn
+   in the canvas (z-index 16), which no mask on the stage reaches, so his last 38 px fade under a
+   gradient of the page's background laid over him by the credits (z-index 17) */
+@media (min-width: 1024px) {
+  .gufi-stage {
+    height: calc(var(--ball) * 0.394 + 55px);
+  }
+  .site-credits::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 38px;
+    /* over the stage (z-index 1 inside the credits): the still Gufi, without 3D, fades too */
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in srgb, var(--bg) 6%, transparent) 10%,
+      color-mix(in srgb, var(--bg) 22%, transparent) 25%,
+      color-mix(in srgb, var(--bg) 50%, transparent) 45%,
+      color-mix(in srgb, var(--bg) 75%, transparent) 65%,
+      color-mix(in srgb, var(--bg) 93%, transparent) 85%,
+      var(--bg)
+    );
+  }
+}
+/* the blink, about 160 ms like the live one (blinkOpen). For the blink only, two flat ovals go over
+   the painted eyes and squash into slits (scale 0.07 along their own axis, as the 3D eye does), uncovering a patch of fur with his eyes shut. The patch shows only around the eyes (its
+   mask), so the fur around them stays the picture's own. Boxes in % of the still, measured on the
+   render (1128 × 564 px). Only the ovals' scale and the group's opacity change: no repaint and no
+   picture swap (a crossfade between two pictures read as stop motion on phones) */
+.gufi-lids {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+  animation: gufi-lids 4.6s step-end infinite 1.2s;
+}
 .gufi-still .gufi-blink {
   left: 30.319%;
   top: 33.688%;
   width: 39.273%;
   height: auto;
-  opacity: 0;
-  mask-image: radial-gradient(farthest-side, #000 90%, transparent 100%);
-  /* its own layer: the mask is drawn once and only the opacity changes per frame */
-  will-change: opacity;
-  animation: gufi-blink 4.6s cubic-bezier(0.4, 0, 0.2, 1) infinite 1.2s;
+  mask-image:
+    radial-gradient(18.3% 39.4% at 25.6% 50%, #000 86%, transparent 100%),
+    radial-gradient(18.3% 39.4% at 74.42% 50%, #000 86%, transparent 100%);
 }
-/* about 180 ms like the live one: closes in 60 ms, stays shut 30 ms, opens in 90 ms. Eased fades
-   instead of a cut, which read as the picture freezing (Gustavo, 20/11) */
-@keyframes gufi-blink {
-  0%, 95.4% { opacity: 0; }
-  96.7% { opacity: 1; }
-  97.4% { opacity: 1; }
-  99.4%, 100% { opacity: 0; }
+/* each eye on the render is a circle seen in perspective: a unit circle (r = 64.71 px, centred on
+   (455.38, 322.04) and (671.65, 322.04)) mapped by its own axes, measured from the painted oval
+   and the slit's direction. The wrapper holds that fixed map; the circle inside squashes along
+   its own vertical axis, exactly as the 3D eye closes */
+.gufi-eye {
+  position: absolute;
+  top: 45.626%;
+  width: 11.473%;
+  aspect-ratio: 1;
+}
+.gufi-eye-left {
+  left: 34.634%;
+  transform: matrix(0.998, -0.0637, -0.0175, 1.2848, 0, 0);
+}
+.gufi-eye-right {
+  left: 53.807%;
+  transform: matrix(0.9976, 0.0631, 0.0181, 1.2848, 0, 0);
+}
+.gufi-eye > span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--logo-eye);
+  will-change: scale;
+  animation: gufi-eye 4.6s infinite 1.2s;
+}
+@keyframes gufi-lids {
+  0% { opacity: 0; }
+  96% { opacity: 1; }
+  99.5%, 100% { opacity: 0; }
+}
+/* closes like sin (fast, then slowing) and opens the same way back, 80 ms each */
+@keyframes gufi-eye {
+  0%, 96% {
+    scale: 1;
+    animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1);
+  }
+  97.75% {
+    scale: 1 0.07;
+    animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0);
+  }
+  99.5%, 100% { scale: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gufi-still .gufi-blink { animation: none; }
+  .gufi-lids,
+  .gufi-eye > span { animation: none; }
 }
 
 /* the floating switch (globals.css, z-index 15) stays above the dock and the credits while they

@@ -1,9 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/locales";
 import data from "@/data/github-contributions.json";
-import type { Contributions } from "@/lib/github";
-import { EdgeFadeScroll } from "./EdgeFadeScroll";
-import { GithubGrid } from "./GithubGrid";
+import { snapshotLastDay, type Contributions } from "@/lib/github";
+import { GithubGrid } from "./github/GithubGrid";
 import "./sections.css";
 
 const PROFILE = "https://github.com/gustavofiorotti";
@@ -13,7 +12,8 @@ const cell = (level: number) => `var(--gh-${level})`;
 /** Contribution grid (53 weeks x 7 days) read from src/data/github-contributions.json, refreshed on each deploy. */
 export async function GithubActivity({ locale }: { locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "about.github" });
-  const { total, weeks, fetchedAt } = data as Contributions;
+  const contributions = data as Contributions;
+  const { total, weeks, counts } = contributions;
   return (
     <section aria-label={t("title")} className="reveal mx-auto max-w-[1120px] px-6 pb-24">
       <div className="rounded-[28px] border border-line bg-surface px-7 pt-7 pb-[22px] max-sm:px-5">
@@ -35,15 +35,9 @@ export async function GithubActivity({ locale }: { locale: Locale }) {
           </div>
           <span className="text-xs text-muted">{t("total", { total })}</span>
         </div>
-        {/* rtl container: on narrow screens the scroll starts at the latest weeks; the edges
-            that hide weeks fade (EdgeFadeScroll), and when the year fits it sits on the right */}
-        <EdgeFadeScroll
-          className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg"
-          scrollerClassName="gh-scroll overflow-x-auto overscroll-x-contain [direction:rtl]"
-          label={t("total", { total })}
-        >
-          <GithubGrid weeks={weeks} fetchedAt={fetchedAt} />
-        </EdgeFadeScroll>
+        {/* rtl scroller: on narrow screens the scroll starts at the latest weeks; the edges that
+            hide weeks fade, and when the year fits it sits on the right */}
+        <GithubGrid weeks={weeks} counts={counts} lastDay={snapshotLastDay(contributions)} label={t("total", { total })} />
         <div className="mt-3 flex items-center justify-end gap-1 text-xs text-muted" aria-hidden="true">
           {t("less")}
           {LEVELS.map((l) => (

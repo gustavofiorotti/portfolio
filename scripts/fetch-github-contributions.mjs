@@ -16,13 +16,13 @@ const QUERY = `query ($login: String!) {
     contributionsCollection {
       contributionCalendar {
         totalContributions
-        weeks { contributionDays { weekday contributionLevel } }
+        weeks { contributionDays { weekday date contributionCount contributionLevel } }
       }
     }
   }
 }`;
 
-/** @typedef {{ total: number, fetchedAt: string, weeks: (number | null)[][] }} Contributions */
+/** @typedef {{ total: number, fetchedAt: string, lastDate: string | null, weeks: (number | null)[][], counts: (number | null)[][] }} Contributions */
 
 const LEVELS = {
   NONE: 0,
@@ -38,8 +38,10 @@ export function levelFromGitHub(level) {
 }
 
 /**
- * Converts the GraphQL response into { total, fetchedAt, weeks } with exactly 53 weeks of 7 days
- * (Sunday first). Days of partial weeks that are outside the calendar (before its first day, or
+ * Converts the GraphQL response into { total, fetchedAt, lastDate, weeks, counts } with exactly
+ * 53 weeks of 7 days (Sunday first): weeks holds the levels, counts the number of contributions,
+ * and lastDate is GitHub's own date (YYYY-MM-DD) of the last day in the calendar, which anchors
+ * every cell to its real date whatever the visitor's time zone. Days of partial weeks that are outside the calendar (before its first day, or
  * after today in the current week) are null, so the grid leaves them out like GitHub does, and so
  * are missing leading weeks; extra leading weeks are dropped.
  * Throws when the response does not have the expected shape.
@@ -54,23 +56,35 @@ export function toContributions(response, fetchedAt = new Date()) {
     throw new Error(`GitHub GraphQL: ${reason}`);
   }
 
-  const weeks = calendar.weeks.map((week) => {
-    const days = new Array(DAYS).fill(null);
+  let lastDate = null;
+  const levels = [];
+  const counts = [];
+  for (const week of calendar.weeks) {
+    const levelDays = new Array(DAYS).fill(null);
+    const countDays = new Array(DAYS).fill(null);
     for (const day of week.contributionDays ?? []) {
       if (Number.isInteger(day.weekday) && day.weekday >= 0 && day.weekday < DAYS) {
-        days[day.weekday] = levelFromGitHub(day.contributionLevel);
+        levelDays[day.weekday] = levelFromGitHub(day.contributionLevel);
+        countDays[day.weekday] = Number.isInteger(day.contributionCount) && day.contributionCount >= 0 ? day.contributionCount : null;
+        if (typeof day.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day.date) && (!lastDate || day.date > lastDate)) lastDate = day.date;
       }
     }
-    return days;
-  });
+    levels.push(levelDays);
+    counts.push(countDays);
+  }
 
-  const lastWeeks = weeks.slice(-WEEKS);
-  const padding = Array.from({ length: WEEKS - lastWeeks.length }, () => new Array(DAYS).fill(null));
+  const lastWeeks = (grid) => {
+    const last = grid.slice(-WEEKS);
+    const padding = Array.from({ length: WEEKS - last.length }, () => new Array(DAYS).fill(null));
+    return [...padding, ...last];
+  };
 
   return {
     total: calendar.totalContributions,
     fetchedAt: fetchedAt.toISOString(),
-    weeks: [...padding, ...lastWeeks],
+    lastDate,
+    weeks: lastWeeks(levels),
+    counts: lastWeeks(counts),
   };
 }
 
@@ -90,9 +104,14 @@ export async function fetchContributions({ token, login = GITHUB_LOGIN, fetchImp
   return toContributions(await res.json());
 }
 
-/** True when two snapshots have the same total and calendar (fetchedAt is ignored). */
+/** True when two snapshots have the same total, calendar and counts (fetchedAt is ignored). */
 export function sameData(a, b) {
-  return a.total === b.total && JSON.stringify(a.weeks) === JSON.stringify(b.weeks);
+  return (
+    a.total === b.total &&
+    a.lastDate === b.lastDate &&
+    JSON.stringify(a.weeks) === JSON.stringify(b.weeks) &&
+    JSON.stringify(a.counts) === JSON.stringify(b.counts)
+  );
 }
 
 /** Reads the current snapshot, or null if it is missing or not valid JSON. */

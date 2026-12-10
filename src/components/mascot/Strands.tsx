@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, type MutableRefObject } from 'react'
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import { useFrame, type ThreeElements } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -157,6 +157,10 @@ type StrandsProps = ThreeElements['group'] & {
 export function Strands({ radius = 1, count = 26000, length = 0.22, width = 0.012, color = '#C41E1A', tipColor, rimColor, squash, seed = 7, faceTrim = 1, still = false, gain = 1, ...props }: StrandsProps) {
   const mat = useRef<THREE.ShaderMaterial>(null)
   const geo = useMemo(() => buildGeometry(count, seed), [count, seed])
+  // R3F does not dispose a geometry passed as a prop when it is swapped (the footer changes count
+  // with the frame rate), so the old one's GPU buffers are freed here
+  useEffect(() => () => geo.dispose(), [geo])
+  const skin = useMemo(() => new THREE.Color(color).multiplyScalar(0.42 * gain), [color, gain])
   const uniforms = useMemo(
     () => ({
       uRadius: { value: radius },
@@ -186,6 +190,7 @@ export function Strands({ radius = 1, count = 26000, length = 0.22, width = 0.01
     if (!u) return
     if (!still) u.uTime.value = state.clock.elapsedTime
     u.uLength.value = length
+    u.uWidth.value = width
     u.uGain.value = gain
     u.uColor.value.copy(colors.base)
     u.uTipColor.value.copy(colors.tip)
@@ -196,7 +201,7 @@ export function Strands({ radius = 1, count = 26000, length = 0.22, width = 0.01
       {/* the skin under the coat, so gaps between strands are never see-through */}
       <mesh>
         <sphereGeometry args={[radius * 1.005, 48, 32]} />
-        <meshBasicMaterial color={new THREE.Color(color).multiplyScalar(0.42 * gain)} />
+        <meshBasicMaterial color={skin} />
       </mesh>
       <mesh geometry={geo} frustumCulled={false}>
         <shaderMaterial ref={mat} vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms} side={THREE.DoubleSide} />

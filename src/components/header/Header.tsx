@@ -6,6 +6,7 @@ import { lerpPath, smoothScrollTo } from "@/lib/motion-utils";
 import { useTween } from "@/lib/use-tween";
 import { BrandLogo } from "./BrandLogo";
 import { BrtClock } from "./BrtClock";
+import { headerBox } from "./header-box";
 import { CommandMenu } from "./CommandMenu";
 import { LocaleSwitch } from "./LocaleSwitch";
 import { MobileNav } from "./MobileNav";
@@ -75,11 +76,9 @@ export function Header() {
   };
 
   return (
-    <div className={`site-header sticky z-20 flex justify-center px-4 transition-[top] duration-300 sm:px-6 ${scrolled ? "top-2.5" : "top-5"}`}>
+    <div className={`site-header pointer-events-none sticky z-20 flex justify-center px-4 transition-[top] duration-300 sm:px-6 ${scrolled ? "top-2.5" : "top-5"}`}>
       <header
-        className={`glass grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 rounded-full lg:gap-0 transition-[max-width,padding] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] lg:grid-cols-[1fr_auto_1fr] ${
-          scrolled ? "max-w-[1040px] py-1.5 pr-1.5 pl-2 sm:pl-3" : "max-w-[1120px] py-2 pr-2 pl-2.5 sm:py-2.5 sm:pr-2.5 sm:pl-4"
-        }`}
+        className={`glass pointer-events-auto grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 rounded-full lg:gap-0 transition-[max-width,padding,margin] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] lg:grid-cols-[1fr_auto_1fr] ${headerBox(scrolled)}`}
       >
         <div className="flex items-center gap-1.5 justify-self-start">
           <a

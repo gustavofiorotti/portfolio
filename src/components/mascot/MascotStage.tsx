@@ -238,16 +238,24 @@ export function MascotStage() {
   // door (press.ts): one physical click = one flip, in any mode. With Bobby on (and motion allowed)
   // he presses it; otherwise (no 3D, reduced motion) the theme flips at once
   const direct = !ready || still;
+  const safetyNets = useRef(new Set<ReturnType<typeof setTimeout>>());
   const clickSwitchNow = useCallback(() => {
     if (clickSwitch(press.current, performance.now(), direct, toggleTheme) !== "queued") return;
     // safety net: if the scene stops taking requests (stalled GPU), flip for whatever is left
     const asked = performance.now();
-    setTimeout(() => {
+    const id = setTimeout(() => {
+      safetyNets.current.delete(id);
       if (press.current.pending > 0 && press.current.at < asked) {
         for (; press.current.pending > 0; press.current.pending--) toggleTheme();
       }
     }, 3000); // he may first have to walk to the switch
+    safetyNets.current.add(id);
   }, [direct]);
+  // pending safety nets die with the stage
+  useEffect(() => {
+    const nets = safetyNets.current;
+    return () => nets.forEach(clearTimeout);
+  }, []);
 
   const label = dark ? t("turnOn") : t("turnOff");
 

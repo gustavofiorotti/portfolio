@@ -8,6 +8,7 @@ import "./switch.css";
 import { clickSwitch, createPressRequest, type PressRequest } from "./press";
 import { createThrow } from "./throw";
 import { scrollProgress } from "./walk";
+import { hasWebGL } from "./webgl";
 import { Hearts, useHearts } from "./Hearts";
 import { SpeechBubble, useSpeech } from "./SpeechBubble";
 import type { Anchor, Layout } from "./ViewRig";
@@ -35,15 +36,6 @@ class SceneBoundary extends Component<{ onError: () => void; children: ReactNode
 /** The visitor asked the browser to save data: no 3D (the plain switch does the job). */
 function savesData(): boolean {
   return Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
-}
-
-function hasWebGL(): boolean {
-  try {
-    const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
-  } catch {
-    return false;
-  }
 }
 
 /** Waits until the opening is over (html[data-intro] gone), so the 3D never janks it. */

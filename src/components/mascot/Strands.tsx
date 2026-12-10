@@ -190,6 +190,7 @@ export function Strands({ radius = 1, count = 26000, length = 0.22, width = 0.01
     if (!u) return
     if (!still) u.uTime.value = state.clock.elapsedTime
     u.uLength.value = length
+    u.uWidth.value = width
     u.uGain.value = gain
     u.uColor.value.copy(colors.base)
     u.uTipColor.value.copy(colors.tip)

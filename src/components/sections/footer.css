@@ -1,6 +1,6 @@
 /* Closing scene (Contact.tsx): the question, the dock under it, the credits in quiet text and a giant
-   Gufi (the header logo's character) peeking from the page's bottom edge, cut 25 px under his eyes
-   (layout B, Gustavo 20/11). Nothing sits on his fur but the floating wall switch, on his flank on
+   Gufi (the header logo's character) peeking from the page's bottom edge, cut under his eyes with a
+   little of his body (layout B, Gustavo 20/11; more body on 10/12, below). Nothing sits on his fur but the floating wall switch, on his flank on
    phones. On desktop with 3D (1024 px and up) he is drawn live in Bobby's canvas (FooterGufi), which
    sits over the page (z-index 16): the dock and the credits stay above it (17). Below 1024 px there
    is no canvas, and they drop to 14, under the floating wall switch (15). */
@@ -131,6 +131,32 @@
       rgb(0 0 0 / 0.22) calc(var(--fade) + (100% - var(--fade)) * 0.75),
       rgb(0 0 0 / 0.06) calc(var(--fade) + (100% - var(--fade)) * 0.9),
       transparent
+    );
+  }
+}
+/* desktop (1024 px and up): 30 px more of his body below the eyes (option A, Gustavo 10/12),
+   55 px in all; FooterGufi frames from the stage, so his face keeps its size and place. He is drawn
+   in the canvas (z-index 16), which no mask on the stage reaches, so his last 38 px fade under a
+   gradient of the page's background laid over him by the credits (z-index 17) */
+@media (min-width: 1024px) {
+  .gufi-stage {
+    height: calc(var(--ball) * 0.394 + 55px);
+  }
+  .site-credits::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 38px;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in srgb, var(--bg) 6%, transparent) 10%,
+      color-mix(in srgb, var(--bg) 22%, transparent) 25%,
+      color-mix(in srgb, var(--bg) 50%, transparent) 45%,
+      color-mix(in srgb, var(--bg) 75%, transparent) 65%,
+      color-mix(in srgb, var(--bg) 93%, transparent) 85%,
+      var(--bg)
     );
   }
 }

@@ -51,7 +51,6 @@ export const projects: readonly Project[] = [
     tags: ["React", "TypeScript", "Vitest"],
     image: { kind: "single", src: "/projects/maonaobra.webp", fit: "cover" },
     online: "https://maonaobra.vercel.app",
-    code: "https://github.com/gustavofiorotti/MaonaObra",
   },
   {
     id: "uvvendas",
@@ -59,7 +58,6 @@ export const projects: readonly Project[] = [
     tags: ["React", "TypeScript", "Tailwind CSS"],
     image: { kind: "single", src: "/projects/uvvendas.webp", fit: "contain" },
     online: "https://ecommerce-uvv.vercel.app",
-    code: "https://github.com/MatheusBragaC/ecommerce-uvv",
   },
   {
     id: "banestes",

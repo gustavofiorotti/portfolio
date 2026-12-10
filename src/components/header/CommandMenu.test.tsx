@@ -72,11 +72,13 @@ describe("CommandMenu", () => {
     setup("MacIntel", true);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Abrir menu de comandos (⌘K)" })));
     const options = screen.getAllByRole("option").map((o) => o.textContent);
-    for (const label of ["Mão na Obra: ver online", "Mão na Obra: ver código", "juridiQue: ver código", "Ver currículo", "Baixar currículo (PDF)", "Copiar link do site", "Abrir LinkedIn", "Abrir GitHub", "Abrir X", "Abrir Instagram"]) {
+    for (const label of ["Mão na Obra: ver online", "juridiQue: ver código", "Ver currículo", "Baixar currículo (PDF)", "Copiar link do site", "Abrir LinkedIn", "Abrir GitHub", "Abrir X", "Abrir Instagram"]) {
       expect(options.some((o) => o?.startsWith(label))).toBe(true);
     }
     // juridiQue has no live site, so no "ver online" entry
     expect(options.some((o) => o?.startsWith("juridiQue: ver online"))).toBe(false);
+    // Mão na Obra and UVVendas keep private repos, so no "ver código" entry
+    expect(options.some((o) => /^(Mão na Obra|UVVendas): ver código/.test(o ?? ""))).toBe(false);
   });
 
   it("Ver currículo opens the in-site preview (the same dialog as the hero), not the PDF", async () => {

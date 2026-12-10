@@ -106,7 +106,23 @@
   left: 0;
   top: 0;
   width: 100%;
-  height: 100%;
+  height: auto;
+}
+/* the render goes on below the 2:1 box (his upper half) down his body: 4:3, the same camera with
+   its view extended downward, so the box's rows (and the blink's boxes below, in % of it) are the
+   2:1 framing's own. The stage shows as much of it as its height allows */
+.gufi-still .gufi-render {
+  aspect-ratio: 4 / 3;
+}
+/* phones and tablets (the still Gufi, under 1024 px): the page ends lower on his body, so a browser
+   bar floating over the page's end (Safari's Liquid Glass) lies under his eyes and not on them. The
+   last 28 px fade into the background, so the end is soft. Desktop keeps its stage (FooterGufi
+   frames from it); :root wins over the base height whatever the order in the bundle */
+@media (max-width: 1023px) {
+  :root .gufi-stage {
+    height: calc(var(--ball) * 0.394 + 25px + min(88px, var(--ball) * 0.2));
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  }
 }
 /* the blink, about 160 ms like the live one (blinkOpen). For the blink only, two flat ovals go over
    the painted eyes and squash into slits (scale 0.07 along their own axis, as the 3D eye does), uncovering a patch of fur with his eyes shut. The patch shows only around the eyes (its

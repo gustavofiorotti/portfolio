@@ -16,6 +16,7 @@ import { projectLinks } from "@/lib/command-items";
 import { projectName, projects } from "@/lib/projects";
 import { siteUrl } from "@/lib/site";
 import { clientShortcutLabel } from "@/lib/shortcut";
+import { giveFocusBack, lastModality, type Modality } from "@/lib/quiet-focus";
 import { SECTION_IDS } from "./sections";
 
 // the portfolio's "live" link (gus.poke.site) redirects back to this very site, so only its code is listed
@@ -32,6 +33,7 @@ export function CommandMenu() {
   const router = useRouter();
   const [open, setOpenState] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
+  const openedBy = useRef<Modality>("pointer");
   // set when the chosen action takes the focus itself (a dialog): the closing menu leaves it alone
   const keepFocus = useRef(false);
   // mirrors `open` synchronously, so the side effects below run outside the state updater
@@ -41,8 +43,13 @@ export function CommandMenu() {
   const setOpen = useCallback((next: boolean | ((o: boolean) => boolean)) => {
     const o = isOpen.current;
     const value = typeof next === "function" ? next(o) : next;
-    if (value && !o) opener.current = document.activeElement as HTMLElement | null;
-    if (!value && o && !keepFocus.current) requestAnimationFrame(() => opener.current?.focus?.());
+    if (value && !o) {
+      opener.current = document.activeElement as HTMLElement | null;
+      openedBy.current = lastModality();
+    }
+    // back the way it was opened: no ring after a click or a tap, even when closed with Esc
+    if (!value && o && !keepFocus.current)
+      requestAnimationFrame(() => opener.current instanceof HTMLElement && opener.current !== document.body && giveFocusBack(opener.current, openedBy.current));
     if (!value) keepFocus.current = false;
     isOpen.current = value;
     setOpenState(value);

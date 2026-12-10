@@ -234,7 +234,10 @@ describe("ResumeButton", () => {
     });
     expect(document.activeElement).toBe(pill);
     expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
-    fireEvent.keyDown(pill, { key: "Shift" }); // a key on it: the ring is back
+    fireEvent.keyDown(pill, { key: "Escape" }); // Esc or a modifier on it: still quiet
+    fireEvent.keyDown(pill, { key: "Shift" });
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
+    fireEvent.keyDown(pill, { key: "Tab" }); // a key that moves or acts: the ring is back
     expect(pill.hasAttribute("data-quiet-focus")).toBe(false);
 
     mouseClick(pill);
@@ -255,6 +258,23 @@ describe("ResumeButton", () => {
     });
     expect(document.activeElement).toBe(pill);
     expect(pill.hasAttribute("data-quiet-focus")).toBe(false);
+  });
+
+  it("opened with the mouse and closed with Esc, the focus still comes back without the ring", () => {
+    renderButton();
+    const pill = screen.getByRole("button", { name: "Ver currículo" });
+    mouseClick(pill);
+    expect(dialog().open).toBe(true);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    act(() => {
+      history.replaceState(null, "");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(document.activeElement).toBe(pill);
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
+    fireEvent.keyDown(pill, { key: "Escape" });
+    fireEvent.keyDown(pill, { key: "Escape" });
+    expect(pill.hasAttribute("data-quiet-focus")).toBe(true);
   });
 
   it("other controls (the ⌘K menu) open the same preview", () => {

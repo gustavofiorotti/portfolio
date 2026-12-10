@@ -49,6 +49,18 @@ describe("CommandMenu", () => {
     expect(close.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("opened with a click and closed with Esc, its button gets the focus back without the ring", async () => {
+    setup("MacIntel", true);
+    const btn = screen.getByRole("button", { name: "Abrir menu de comandos (⌘K)" });
+    btn.focus();
+    fireEvent.pointerDown(btn);
+    await act(async () => fireEvent.click(btn));
+    await act(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+    expect(document.activeElement).toBe(btn);
+    expect(btn.hasAttribute("data-quiet-focus")).toBe(true);
+  });
+
   it("the static HTML hides the shortcut text, so Windows never sees ⌘K blink", () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
     const html = renderToString(

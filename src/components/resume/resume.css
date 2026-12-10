@@ -71,11 +71,6 @@
   outline: 2px solid var(--fg);
   outline-offset: 3px;
 }
-/* focus given back after the preview closed from a click, tap or the back button (ResumeButton) */
-.resume-pill[data-quiet-focus]:focus-visible {
-  outline: none;
-}
-
 /* touch: the first tap morphs the pill into "Ver | Baixar" (ResumeButton) */
 .resume-label {
   display: inline-grid;

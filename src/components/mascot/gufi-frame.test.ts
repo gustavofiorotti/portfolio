@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BALL_R, STAGE_OVER_BALL, MIN_STRANDS, adaptStrands, blinkOpen, frameUpperHalf, strandsFor, turnAt } from "./gufi-frame";
+import { BALL_R, STAGE_OVER_BALL, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, strandsFor, turnAt, type Pace } from "./gufi-frame";
 import { clip } from "./overlays";
 
 describe("footer Gufi framing", () => {
@@ -35,19 +35,41 @@ describe("footer Gufi framing", () => {
     expect(strandsFor("Apple GPU", true)).toBe(40000);
     expect(strandsFor("", true)).toBe(40000);
   });
-  it("halves on slow windows and restores after three smooth ones", () => {
-    const base = 120000;
-    let s = adaptStrands({ count: base, good: 0 }, 1 / 30, base);
-    expect(s).toEqual({ count: 60000, good: 0 });
-    expect(adaptStrands({ count: 25000, good: 0 }, 1 / 20, base).count).toBe(MIN_STRANDS);
-    s = adaptStrands(s, 1 / 60, base);
-    s = adaptStrands(s, 1 / 60, base);
-    expect(s).toEqual({ count: 60000, good: 2 });
-    expect(adaptStrands(s, 1 / 50, base)).toEqual({ count: 60000, good: 0 }); // a so-so window resets
-    s = adaptStrands(s, 1 / 60, base);
-    expect(s).toEqual({ count: 120000, good: 0 });
-    expect(adaptStrands(s, 1 / 60, base)).toEqual(s); // never above the base
+  // feeds `frames` frames of `dt` seconds; returns the last count drawn
+  const run = (p: Pace, frames: number, dt: number, count: number, base = 120000) => {
+    for (let i = 0; i < frames; i++) count = paceFrame(p, dt, count, base);
+    return count;
+  };
+
+  it("leaves out the frames right after he comes on screen", () => {
+    const p = newPace();
+    expect(run(p, SETTLE_FRAMES, 1 / 10, 120000)).toBe(120000); // a terrible start, not measured
+    expect(p.frames).toBe(0);
+    expect(run(p, 180, 1 / 60, 120000)).toBe(120000);
+    paceFrame(p, 2, 120000, 120000); // a long gap: back on screen, settling again
+    expect(p.settle).toBe(SETTLE_FRAMES);
   });
+
+  it("halves only after two slow windows in a row, then lets the new coat settle", () => {
+    const p = newPace();
+    let c = run(p, SETTLE_FRAMES + 90, 1 / 30, 120000);
+    expect(c).toBe(120000); // one slow window is not enough
+    c = run(p, 90, 1 / 30, c);
+    expect(c).toBe(60000);
+    expect(p.settle).toBe(SETTLE_FRAMES);
+    expect(run(p, SETTLE_FRAMES + 180, 1 / 20, 25000)).toBe(MIN_STRANDS);
+  });
+
+  it("a fuller coat waits in `up` (applied off screen) and never passes the base", () => {
+    const p = newPace();
+    const c = run(p, SETTLE_FRAMES + 270, 1 / 60, 60000);
+    expect(c).toBe(60000); // never grows on screen
+    expect(p.up).toBe(120000);
+    const q = newPace();
+    run(q, SETTLE_FRAMES + 270, 1 / 60, 120000);
+    expect(q.up).toBeNull();
+  });
+
   it("blinks for 0.16 s and is open otherwise", () => {
     expect(blinkOpen(1, 2)).toBe(1);
     expect(blinkOpen(2.08, 2)).toBeCloseTo(0.07);

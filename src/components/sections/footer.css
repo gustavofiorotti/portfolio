@@ -135,31 +135,11 @@
   }
 }
 /* desktop (1024 px and up): 30 px more of his body below the eyes (option A, Gustavo 10/12),
-   55 px in all; FooterGufi frames from the stage, so his face keeps its size and place. He is drawn
-   in the canvas (z-index 16), which no mask on the stage reaches, so his last 38 px fade under a
-   gradient of the page's background laid over him by the credits (z-index 17) */
+   55 px in all; FooterGufi frames from the stage, so his face keeps its size and place. No fade at
+   the end here: he is cut clean by the page's bottom edge (Gustavo 12/12); the fade is phones only */
 @media (min-width: 1024px) {
   .gufi-stage {
     height: calc(var(--ball) * 0.394 + 55px);
-  }
-  .site-credits::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: 38px;
-    /* over the stage (z-index 1 inside the credits): the still Gufi, without 3D, fades too */
-    z-index: 2;
-    pointer-events: none;
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      color-mix(in srgb, var(--bg) 6%, transparent) 10%,
-      color-mix(in srgb, var(--bg) 22%, transparent) 25%,
-      color-mix(in srgb, var(--bg) 50%, transparent) 45%,
-      color-mix(in srgb, var(--bg) 75%, transparent) 65%,
-      color-mix(in srgb, var(--bg) 93%, transparent) 85%,
-      var(--bg)
-    );
   }
 }
 /* the blink, about 160 ms like the live one (blinkOpen). For the blink only, two flat ovals go over

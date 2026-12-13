@@ -47,12 +47,18 @@ export function useDepth(canvas: RefObject<HTMLElement | null>, layout: MutableR
     let last = "";
     const tick = () => {
       const el = canvas.current;
+      // the scene went away mid-run (3D turned off, lost context): nothing left to mask
+      if (!el) {
+        raf.current = 0;
+        delete html.dataset.bobby;
+        return;
+      }
       const blocks = readBlocks();
       const L = layout.current;
       const now = frontBlocks(front, blocks, bodyBox(L.headX, L.headY, PPU));
       front = now;
       const behindOf = [...blocks].filter(([key]) => !now.has(key)).map(([, box]) => box);
-      const mask = el ? depthMask(el.clientWidth, el.clientHeight, behindOf) : "none";
+      const mask = depthMask(el.clientWidth, el.clientHeight, behindOf);
       if (mask !== last) {
         last = mask;
         setMask(el, mask);

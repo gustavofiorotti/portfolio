@@ -47,6 +47,7 @@ de usar uma API.
 - Conteúdo de carreira: só texto aprovado pelo Gustavo; sem nomes de clientes ou sistemas de terceiros.
 - O produto se escreve Gnexum.
 - Nunca escrever `-webkit-backdrop-filter` à mão junto com `backdrop-filter`: o minificador de CSS (Lightning CSS) junta os dois e deixa só o prefixado, e o Chrome fica sem desfoque. Escreva só `backdrop-filter`; o prefixo do Safari é gerado no build.
+- Escrever o shorthand de animation completo, com o nome, em cada regra: o Lightning CSS transforma shorthand sem nome em animation: none.
 - Conferir toda mudança visual em Chromium, WebKit e Firefox lado a lado.
 - Ao trocar de branch, apagar `.next` antes do `pnpm build` (e reiniciar o `pnpm dev`): o cache reaproveita o CSS da branch anterior e o resultado engana.
 - Layout precisa funcionar em celular (sem scroll horizontal) e respeitar `prefers-reduced-motion`.

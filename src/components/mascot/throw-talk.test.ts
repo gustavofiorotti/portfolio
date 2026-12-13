@@ -10,13 +10,10 @@ describe("throwTalk", () => {
     expect(throwTalk(k, "held", 1.1 + HELD_EVERY)).toBe("held");
   });
 
-  it("is thrown when let go with speed, and the held bubble goes otherwise", () => {
+  it("is thrown when let go", () => {
     const k = createThrowTalk();
     throwTalk(k, "held", 0);
     expect(throwTalk(k, "flying", 0.5)).toBe("thrown");
-    const still = createThrowTalk();
-    throwTalk(still, "held", 0);
-    expect(throwTalk(still, "home", 0.5)).toBe("letGo");
   });
 
   it("says he is dizzy once, when he lands", () => {

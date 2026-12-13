@@ -35,7 +35,7 @@ type Mood = "normal" | "feliz" | "dor" | "irritado" | "bravo" | "furioso" | "sus
 export type Say =
   | "hello" | "poke" | "angry" | "egg" | "eggStep" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
   | "yawn" | "doze" | "jolt" | "asleep" | "wake"
-  | "hush"; // not a line: the happy face came, so an angry bubble goes away with the angry face (letGo: the held one, at release)
+  | "hush"; // not a line: the happy face came, so an angry bubble goes away with the angry face
 export type SayExtra = { filled: number; total: number; done: boolean };
 const HAND_Z = 0.13; // the pressing hand, in front of the switch plane (units)
 const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway

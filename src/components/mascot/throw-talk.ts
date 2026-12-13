@@ -2,8 +2,8 @@
 // mode and the frame clock, and passes on what it returns to the speech bubble.
 import type { ThrowMode } from "./throw";
 
-/** Lines a throw can bring; "letGo" is no line: it takes a "held" bubble away. */
-export type ThrowSay = "held" | "letGo" | "thrown" | "landed";
+/** Lines a drag and throw bring. Letting go of a held Bobby always throws him (throw.ts release). */
+export type ThrowSay = "held" | "thrown" | "landed";
 
 /** Seconds between his complaints while he is held (each bubble shows 2.4 s). */
 export const HELD_EVERY = 3;
@@ -21,7 +21,7 @@ export function throwTalk(k: ThrowTalk, mode: ThrowMode, t: number): ThrowSay | 
     k.nextHeld = t + HELD_EVERY;
     return "held";
   }
-  if (before === "held") return mode === "flying" ? "thrown" : "letGo";
+  if (before === "held") return "thrown"; // the held bubble goes with it (SpeechBubble)
   if (mode === "dizzy" && before !== "dizzy") return "landed";
   return null;
 }

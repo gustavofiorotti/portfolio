@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { Strands } from "./Strands";
 import { useOverlay } from "./overlays";
+import { EYE_TILT, GAZE_YAW, gazeAt, newGaze } from "./gufi-gaze";
 import { FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown } from "./gufi-frame";
 
 // the logo's Gufi (header): the red face with the darker rim, same seed as the logo render
@@ -28,7 +29,8 @@ function storedCount(base: number): number {
 /**
  * The footer's Gufi, live: the header logo's character drawn in Bobby's canvas over the footer
  * stage (.gufi-stage), peeking from the page's bottom edge cut a little under his eyes,
- * breathing and blinking, and turning to face you as the page reaches its end. Once he is really
+ * breathing, blinking and reading what is above him with his eyes, and turning to face you as the
+ * page reaches its end. Once he is really
  * on screen (drawn, in a canvas that finished fading in), <html data-gufi3d> hides the still
  * picture that stands in for him on phones and without 3D; until then the picture stays, so there
  * is never an empty gap between the two.
@@ -39,6 +41,8 @@ export function FooterGufi({ still }: { still: boolean }) {
   const scene = useMemo(() => new THREE.Scene(), []);
   const camera = useMemo(() => new THREE.PerspectiveCamera(20, 1, 0.1, 40), []);
   const body = useRef<THREE.Group>(null);
+  const eyes = useRef<THREE.Group>(null);
+  const gaze = useRef(newGaze());
   const expr = useRef<EyeShape>({ ...MOODS.normal });
   const stage = useRef<Element | null>(null);
   const visible = useRef(false);
@@ -131,6 +135,8 @@ export function FooterGufi({ still }: { still: boolean }) {
       }
       if (!still && t > blinkAt.current + 0.2) blinkAt.current = t + 2.4 + Math.random() * 3.2;
       expr.current.open = still ? 1 : blinkOpen(t, blinkAt.current);
+      // reading what is above him: the eyes glance from side to side across his face (gufi-gaze.ts)
+      if (eyes.current) eyes.current.rotation.y = still ? 0 : gazeAt(gaze.current, t) * GAZE_YAW;
 
       const f = frameUpperHalf(r.width, r.height, DIST);
       camera.fov = f.fov;
@@ -163,14 +169,17 @@ export function FooterGufi({ still }: { still: boolean }) {
       <directionalLight position={[-2, 3, 4]} intensity={1.4} />
       <group ref={body}>
         <Strands radius={0.92} count={count} length={0.2} width={FUR_WIDTH} color={RED} rimColor={RIM} faceTrim={0.3} seed={21} still={still} />
-        {/* eyes higher on the face: he looks up at the dock */}
-        <group rotation={[-0.5, 0, 0]}>
-          <group position={[0, 0.08, 1.0]}>
-            {[-1, 1].map((sd) => (
-              <group key={sd} position={[sd * 0.215, 0, -0.025]} rotation={[0, sd * 0.13, 0]}>
-                <Eye side={sd} color={EYES} expr={expr} />
-              </group>
-            ))}
+        {/* eyes high on the face (variant A, Gustavo 12/12): he looks up at the dock, and the outer
+            group turns them across his face as he reads it */}
+        <group ref={eyes}>
+          <group rotation={[EYE_TILT, 0, 0]}>
+            <group position={[0, 0.08, 1.0]}>
+              {[-1, 1].map((sd) => (
+                <group key={sd} position={[sd * 0.215, 0, -0.025]} rotation={[0, sd * 0.13, 0]}>
+                  <Eye side={sd} color={EYES} expr={expr} />
+                </group>
+              ))}
+            </group>
           </group>
         </group>
       </group>

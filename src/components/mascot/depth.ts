@@ -1,12 +1,10 @@
 // Which page blocks Bobby passes behind while he runs home. The canvas stays above the page;
-// over a block he is behind, only a ghost of him is drawn (DepthShade.tsx), so the block keeps
-// its own look and his body still shows faintly "through" it.
+// over a block he is behind he is drawn as if seen through frosted glass (DepthShade.tsx), so
+// the block keeps its own look and his body still shows through it.
 
 /** A block on screen, in viewport px, with its corner radius. */
 export type Box = { left: number; top: number; right: number; bottom: number; radius: number };
 
-/** How much of Bobby still shows over a block he is behind (0 hides him, 1 is fully in front). */
-export const GHOST = 0.35;
 /** Half the size of his body around its centre, in world units (fur and hands left out). */
 const BODY_HALF = 0.9;
 /** The body's centre sits this far below the point above his head (Layout.headY), in units. */
@@ -47,12 +45,39 @@ export function frontBlocks<K>(front: ReadonlySet<K> | null, blocks: ReadonlyMap
 /** Most blocks shaded at once (a fixed uniform array in the shader). About alone puts 6 on screen. */
 export const MAX_SHADED = 16;
 
-/** The blocks he is behind that show on a W×H screen, at most MAX_SHADED. */
-export function shadedBlocks<K>(blocks: ReadonlyMap<K, Box>, front: ReadonlySet<K>, width: number, height: number): Box[] {
-  const out: Box[] = [];
+/** How fast a block's glass comes and goes (1/s): about 0.4 s either way. */
+export const FADE_RATE = 7;
+/** Under this a block's glass counts as gone. */
+export const FADE_GONE = 0.003;
+
+/**
+ * Moves each block's glass amount (0: he is in front of it, 1: he is fully behind its glass)
+ * towards its target, so going behind a card and coming back out is a fade, not a cut. Blocks
+ * without a target fade out, and are dropped once gone. Returns the largest amount left.
+ */
+export function fadeToward<K>(amounts: Map<K, number>, targets: ReadonlyMap<K, number>, dt: number): number {
+  const k = 1 - Math.exp(-FADE_RATE * Math.max(0, dt));
+  for (const key of targets.keys()) if (!amounts.has(key)) amounts.set(key, 0);
+  let most = 0;
+  for (const [key, a] of amounts) {
+    const target = targets.get(key) ?? 0;
+    const next = a + (target - a) * k;
+    if (target === 0 && next < FADE_GONE) amounts.delete(key);
+    else {
+      amounts.set(key, next);
+      most = Math.max(most, next);
+    }
+  }
+  return most;
+}
+
+/** The blocks to frost on a W×H screen, with their amount, at most MAX_SHADED. */
+export function shadedBlocks<K>(blocks: ReadonlyMap<K, Box>, amounts: ReadonlyMap<K, number>, width: number, height: number): { box: Box; amount: number }[] {
+  const out: { box: Box; amount: number }[] = [];
   for (const [key, b] of blocks) {
-    if (front.has(key) || b.right <= 0 || b.bottom <= 0 || b.left >= width || b.top >= height) continue;
-    if (out.push(b) === MAX_SHADED) break;
+    const amount = amounts.get(key) ?? 0;
+    if (amount < FADE_GONE || b.right <= 0 || b.bottom <= 0 || b.left >= width || b.top >= height) continue;
+    if (out.push({ box: b, amount }) === MAX_SHADED) break;
   }
   return out;
 }

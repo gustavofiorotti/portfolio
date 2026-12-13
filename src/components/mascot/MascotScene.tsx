@@ -252,9 +252,11 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const bob = Math.sin(t * 1.6 * (mood === "sono" ? 0.55 : 1)) * (mood === "sono" ? 0.03 : 0.06) * motion;
     const hop = f.mode === "running" ? Math.abs(Math.sin(t * 16)) * 0.1 : s.walking > 0.15 ? Math.abs(Math.sin(t * 13)) * 0.07 * s.walking * motion : mood === "feliz" ? Math.abs(Math.sin(t * 7)) * 0.07 * motion : 0;
     float.current.position.y = 0.05 + bob + hop;
-    s.vel += (1 - s.squash) * 170 * delta;
-    s.vel *= Math.exp(-8 * delta);
-    s.squash += s.vel * delta;
+    // squash spring, stepped at most 1/15 s (as throw.ts): a long pause (hidden tab) must not blow it up
+    const sdt = Math.min(delta, 1 / 15);
+    s.vel += (1 - s.squash) * 170 * sdt;
+    s.vel *= Math.exp(-8 * sdt);
+    s.squash += s.vel * sdt;
     const swell = pose?.stage === "asleep" ? BREATH_SWELL : 0.012; // deeper breaths while asleep (sleep.ts)
     const sy = s.squash * (1 + Math.sin(t * 1.6 + 1.2) * swell * motion) * (1 + (pose?.yawn ?? 0) * 0.09);
     body.current.scale.set(1 + (1 - sy) * 0.65, sy, 1 + (1 - sy) * 0.65);

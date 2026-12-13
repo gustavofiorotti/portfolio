@@ -49,4 +49,35 @@ describe("useSpeech", () => {
     expect(en.bobby.idle[0]).not.toContain("🥚");
     vi.restoreAllMocks();
   });
+
+  it("while held he complains with a new line each time, and it goes when he is let go", () => {
+    vi.spyOn(performance, "now").mockReturnValue(40_000);
+    const { result } = renderHook(() => useSpeech(), { wrapper });
+    act(() => result.current.say("idle"));
+    act(() => result.current.say("held")); // replaces whatever he was saying
+    const first = result.current.line?.text;
+    expect(pt.bobby.held).toContain(first);
+    vi.spyOn(performance, "now").mockReturnValue(43_000);
+    act(() => result.current.say("held"));
+    expect(result.current.line?.text).not.toBe(first);
+    act(() => result.current.say("letGo"));
+    expect(result.current.line).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it("a throw takes the held line away even when it is too soon for a new one", () => {
+    vi.spyOn(performance, "now").mockReturnValue(50_000);
+    const { result } = renderHook(() => useSpeech(), { wrapper });
+    act(() => result.current.say("held"));
+    act(() => result.current.say("thrown")); // inside the reaction gap
+    expect(result.current.line).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it("never names the other character in his drag lines", () => {
+    for (const lines of [pt.bobby.held, en.bobby.held]) {
+      expect(lines.length).toBeGreaterThan(2);
+      expect(lines.join(" ")).not.toMatch(/gufi/i);
+    }
+  });
 });

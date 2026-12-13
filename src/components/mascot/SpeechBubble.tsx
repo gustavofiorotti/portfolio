@@ -8,9 +8,9 @@ const SHOW_MS = 2400;
 const CALM_GAP_MS = 6000; // between chatty lines (idle, switch)
 const REACT_GAP_MS = 900; // reactions (a poke, a stroke, a throw, his naps) can come quicker
 // petting is a reaction too: "hehe" right after a poke must still show
-const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "yawn", "doze", "jolt", "asleep", "wake"];
+const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "held", "yawn", "doze", "jolt", "asleep", "wake"];
 // "soothed" is the first happy stroke after the pokes: it answers at once, with the pet lines
-const URGENT: Say[] = ["hello", "angry", "egg", "eggStep", "wake", "soothed"]; // always replace what he was saying
+const URGENT: Say[] = ["hello", "angry", "egg", "eggStep", "wake", "soothed", "held"]; // always replace what he was saying
 const SPIN = "✻ "; // lines starting with it get Claude Code's spinner in front
 const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry face
 
@@ -32,6 +32,11 @@ export function useSpeech() {
         // the angry face is gone (petting): its bubble goes with it; anything else stays
         setLine((l) => (l?.kind && CROSS.includes(l.kind) ? null : l));
         return;
+      }
+      if (what === "letGo" || what === "thrown") {
+        // let go: "me solta!" goes with the hand (a throw may then put "uaaa!" up)
+        setLine((l) => (l?.kind === "held" ? null : l));
+        if (what === "letGo") return;
       }
       const now = performance.now();
       if (!URGENT.includes(what) && now - last.current < (REACTIONS.includes(what) ? REACT_GAP_MS : CALM_GAP_MS)) return;

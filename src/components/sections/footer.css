@@ -77,9 +77,9 @@
   }
 }
 
-/* the Gufi peeking from the bottom edge: the top of a 2:1 stage (his upper half), cut 25 px under
-   his eyes. On the render his fur starts 9.1% of the ball under the stage's top and his eyes end at
-   39.4%; the page ends at the cut */
+/* the Gufi peeking from the bottom edge: the top of a 2:1 stage (his upper half), cut a little under
+   his eyes (the height for each width is below). On the render his fur starts 9.1% of the ball under
+   the stage's top and his eyes (variant A) end at 29%; the page ends at the cut */
 .gufi-stage {
   position: relative;
   z-index: 1;
@@ -114,14 +114,15 @@
 .gufi-still .gufi-render {
   aspect-ratio: 4 / 3;
 }
-/* phones and tablets (the still Gufi, under 1024 px): 60 px more of his body below the eyes (option
-   B, Gustavo 10/12), fading into the background from 32 px under his eyes (they end at 39.4% of
-   the ball) to the stage's end, on an eased curve so it reads as no line. Desktop keeps its stage.
+/* phones and tablets (the still Gufi, under 1024 px): the body below his eyes, cut to the "medium"
+   level (Gustavo 13/12, 55 px less than before): his eyes (variant A) end at 29% of the ball from the
+   stage's top, and 10.4% of the ball + 30 px of body follows (69 px on a 390 px phone). The first 57%
+   of it stays solid; the rest fades into the background on an eased curve so it reads as no line.
    :root wins over the base height whatever the order in the bundle */
 @media (max-width: 1023px) {
   :root .gufi-stage {
-    height: calc(var(--ball) * 0.394 + 85px);
-    --fade: calc(var(--ball) * 0.394 + 32px);
+    height: calc(var(--ball) * 0.394 + 30px);
+    --fade: calc(var(--ball) * 0.29 + (var(--ball) * 0.104 + 30px) * 0.57);
     mask-image: linear-gradient(
       to bottom,
       #000 var(--fade),
@@ -134,12 +135,13 @@
     );
   }
 }
-/* desktop (1024 px and up): 30 px more of his body below the eyes (option A, Gustavo 10/12),
-   55 px in all; FooterGufi frames from the stage, so his face keeps its size and place. No fade at
-   the end here: he is cut clean by the page's bottom edge (Gustavo 12/12); the fade is phones only */
+/* desktop (1024 px and up): the "medium" cut (Gustavo 13/12, 55 px less than before): 10.4% of
+   the ball of body below his eyes (79 px for the 760 px ball). FooterGufi frames from the stage, so
+   his face keeps its size and place. No fade at the end here: he is cut clean by the page's bottom
+   edge (Gustavo 12/12); the fade is phones only */
 @media (min-width: 1024px) {
   .gufi-stage {
-    height: calc(var(--ball) * 0.394 + 55px);
+    height: calc(var(--ball) * 0.394);
   }
 }
 /* the floating switch (globals.css, z-index 15) stays above the dock and the credits while they

@@ -470,25 +470,14 @@ html[data-bobby="behind"] .bobby-bubble { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .bobby-bubble { animation: none; opacity: 1; }
 }
-/* while Bobby runs behind the page (canvas at 0), main goes over him. The footer's closing scene
-   is outside main (HomePage), so its dock (17) never depends on this layer */
+/* main keeps its own layer (1), under the mascot canvas (16). The footer's closing scene is
+   outside main (HomePage), so its dock (17) never depends on this layer */
 main { position: relative; z-index: 1; }
 html[data-bobby-hover="1"] body { cursor: grab; }
 html[data-bobby-drag] body { cursor: grabbing; user-select: none; -webkit-user-select: none; }
-/* running home, he goes behind the page and the surfaces turn to frosted glass over him */
-html[data-bobby="behind"] .mascot-canvas { z-index: 0; }
-/* the thumbnail (not just its background) goes translucent on purpose: that is what lets his
-   silhouette show through the banners. Transitions live in a layer so the card's own
-   Tailwind transition utilities still win */
-@layer components {
-  .project-card { transition: background-color 0.35s ease, backdrop-filter 0.35s ease; }
-  .project-card .bg-card { transition: opacity 0.35s ease; }
-}
-html[data-bobby="behind"] .project-card .bg-card { opacity: 0.72; }
-html[data-bobby="behind"] .project-card {
-  background-color: color-mix(in oklab, var(--surface) 55%, transparent);
-  backdrop-filter: blur(14px) saturate(1.5);
-}
+/* running home, he passes behind the page's blocks: the canvas stays on top and useDepth masks
+   it to a ghost over each block, so the cards keep their own look */
+.mascot-canvas { mask-size: 100% 100%; mask-repeat: no-repeat; }
 html[data-intro="wait"] .mascot-stage { opacity: 0; }
 html[data-intro="play"] .mascot-stage { animation: intro-focus 1.1s cubic-bezier(0.25, 0.7, 0.25, 1) 1.75s backwards; }
 /* the wall switch itself: src/components/mascot/switch.css */

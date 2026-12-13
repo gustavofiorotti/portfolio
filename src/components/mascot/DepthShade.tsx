@@ -25,12 +25,15 @@ function readBlocks(height: number): Map<Element, Box> {
 }
 
 /**
- * The frosted glass, tuned against the social dock's (globals.css .glass: blur 20 px, saturate
- * 180 %, a milky tint): BLUR is the radius in CSS px, KEEP how much of him the glass lets through,
- * TINT the share of the glass colour laid over him. Only where he is: the card itself is untouched.
+ * The frosted glass, matched to the social dock's (globals.css .glass: blur(20px) saturate(180%)
+ * over a --glass tint): BLUR is the gaussian's spread (CSS blur radius = its standard deviation),
+ * KEEP how much of him the glass lets through, TINT the glass colour and its share. The card's
+ * text sits under the canvas, so KEEP and TINT are what keep it readable while he passes.
  */
-const GLASS = { BLUR: 9, KEEP: 0.8, SATURATE: 1.6, TINT: { light: [0.98, 0.98, 0.976, 0.2], dark: [0.16, 0.15, 0.14, 0.22] } };
-const TAPS = 36;
+const GLASS = { BLUR: 20, KEEP: 0.5, SATURATE: 1.8, TINT: { light: [0.98, 0.98, 0.976, 0.55], dark: [0.114, 0.106, 0.098, 0.5] } };
+const TAPS = 48;
+/** His body, hands and fur around the body's centre, in world units: the pass's scissor box. */
+const REACH = 1.8;
 
 // For each pixel: how much it lies on a block he is behind (rounded-rectangle coverage times that
 // block's fade amount, k). There the canvas (a copy of this frame: Bobby and the overlays) is
@@ -64,14 +67,17 @@ void main() {
   // the glass fogs up with k: a crossfade from the sharp frame read as sharp until the very end,
   // so the blur radius, the tint and what the glass holds back all grow with it instead
   vec2 uv = gl_FragCoord.xy * uTexel;
-  float R = uBlur * uDpr * k;
+  // weights exp(-2 rr^2) over a disc of radius R make a gaussian of deviation R / 2
+  float R = 2.0 * uBlur * uDpr * k;
   vec4 acc = vec4(0.0);
   float wsum = 0.0;
-  // gaussian-weighted golden-angle spiral: a soft, even blur in one pass
+  // gaussian-weighted golden-angle spiral in one pass, turned per pixel (interleaved gradient
+  // noise) so the sparse taps of a wide blur leave a fine grain, not copies of his eyes
+  float spin = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   for (int j = 0; j < ${TAPS}; j++) {
     float f = float(j) + 0.5;
     float rr = sqrt(f / ${TAPS}.0);
-    float a = f * 2.39996;
+    float a = f * 2.39996 + spin;
     float w = exp(-2.0 * rr * rr);
     acc += texture2D(uFrame, uv + vec2(cos(a), sin(a)) * rr * R * uTexel) * w;
     wsum += w;
@@ -127,9 +133,19 @@ export function DepthShade({ th, layout }: { th: MutableRefObject<Throw>; layout
     quad.frustumCulled = false;
     const scene = new THREE.Scene();
     scene.add(quad);
-    return { scene, camera: new THREE.OrthographicCamera(), material, size: new THREE.Vector2(), frame: null as THREE.FramebufferTexture | null };
+    return {
+      scene, camera: new THREE.OrthographicCamera(), material, geometry: quad.geometry,
+      size: new THREE.Vector2(), frame: null as THREE.FramebufferTexture | null, saved: new THREE.Vector4(),
+    };
   }, []);
-  useEffect(() => () => pass.frame?.dispose(), [pass]);
+  useEffect(
+    () => () => {
+      pass.frame?.dispose();
+      pass.material.dispose();
+      pass.geometry.dispose();
+    },
+    [pass],
+  );
 
   useFrame((state, delta) => {
     const running = th.current.mode === "running";
@@ -172,7 +188,27 @@ export function DepthShade({ th, layout }: { th: MutableRefObject<Throw>; layout
     u.uDpr.value = gl.getPixelRatio();
     const tint = document.documentElement.dataset.theme === "dark" ? GLASS.TINT.dark : GLASS.TINT.light;
     u.uTint.value.set(tint[0], tint[1], tint[2], tint[3]);
-    gl.render(pass.scene, pass.camera);
+    // only around him (and the blur's reach): the rest of a big card never runs the 48 taps.
+    // At home ViewRig scissors his stage box and only that part is redrawn: stay inside it, or the
+    // glass would be laid again, frame after frame, over pixels that were not
+    const L = layout.current;
+    const half = REACH * PPU + 2 * GLASS.BLUR + 2;
+    const cx = L.headX, cy = L.headY + 1.3 * PPU;
+    let x0 = cx - half, x1 = cx + half, y0 = H - (cy + half), y1 = H - (cy - half); // from the bottom
+    const scissored = gl.getScissorTest();
+    gl.getScissor(pass.saved);
+    if (scissored) {
+      const s = pass.saved;
+      x0 = Math.max(x0, s.x); y0 = Math.max(y0, s.y);
+      x1 = Math.min(x1, s.x + s.z); y1 = Math.min(y1, s.y + s.w);
+    }
+    if (x1 > x0 && y1 > y0) {
+      gl.setScissorTest(true);
+      gl.setScissor(x0, y0, x1 - x0, y1 - y0);
+      gl.render(pass.scene, pass.camera);
+      gl.setScissor(pass.saved);
+      gl.setScissorTest(scissored);
+    }
   }, 2);
 
   return null;

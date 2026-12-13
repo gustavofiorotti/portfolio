@@ -129,7 +129,6 @@ export function CommandMenu() {
             <path d="m20 20-3.5-3.5" />
           </svg>
           <Command.Input placeholder={t("placeholder")} className="flex-1 bg-transparent text-base outline-none placeholder:text-muted" />
-          <kbd className="cmd-keys rounded-md border border-line px-1.5 py-0.5 font-mono text-[11px] text-muted">esc</kbd>
         </div>
         <Command.List className="cmd-list overflow-y-auto overscroll-contain p-2">
           <Command.Empty className="px-3 py-5 text-sm text-muted">{t("empty")}</Command.Empty>

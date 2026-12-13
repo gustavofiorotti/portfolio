@@ -44,8 +44,8 @@ export function frontBlocks<K>(front: ReadonlySet<K> | null, blocks: ReadonlyMap
   return next;
 }
 
-/** Most blocks shaded at once (a fixed uniform array in the shader); a screen rarely holds four. */
-export const MAX_SHADED = 8;
+/** Most blocks shaded at once (a fixed uniform array in the shader). About alone puts 6 on screen. */
+export const MAX_SHADED = 16;
 
 /** The blocks he is behind that show on a W×H screen, at most MAX_SHADED. */
 export function shadedBlocks<K>(blocks: ReadonlyMap<K, Box>, front: ReadonlySet<K>, width: number, height: number): Box[] {

@@ -77,6 +77,27 @@ describe("frontBlocks", () => {
   });
 });
 
+describe("nested blocks (About and its tiles)", () => {
+  const about = box(0, 0, 1000, 800, 32);
+  const tile = box(500, 100, 400, 200, 22);
+  const nested = new Map([["about", about], ["tile", tile]]);
+
+  it("landing on the panel but off a tile keeps him in front of the panel only", () => {
+    expect([...frontBlocks(null, nested, at(200, 600))]).toEqual(["about"]);
+  });
+
+  it("then goes behind the tile he crosses, still in front of the panel", () => {
+    let front = frontBlocks(null, nested, at(200, 600));
+    front = frontBlocks(front, nested, at(700, 200));
+    expect([...front]).toEqual(["about"]);
+    expect(shadedBlocks(nested, front, 1440, 900)).toEqual([tile]);
+  });
+
+  it("landing on a tile keeps him in front of both", () => {
+    expect([...frontBlocks(null, nested, at(700, 200))].sort()).toEqual(["about", "tile"]);
+  });
+});
+
 describe("shadedBlocks", () => {
   it("shades the blocks he is behind that show on screen", () => {
     const blocks = new Map([...cards, ["c", box(0, 1000, 400, 300)]]);
@@ -84,7 +105,7 @@ describe("shadedBlocks", () => {
   });
 
   it("never passes more blocks than the shader holds", () => {
-    const many = new Map(Array.from({ length: 12 }, (_, i) => [i, box(i * 10, 0, 5, 5)] as const));
+    const many = new Map(Array.from({ length: MAX_SHADED + 4 }, (_, i) => [i, box(i * 10, 0, 5, 5)] as const));
     expect(shadedBlocks(many, new Set(), 1440, 900)).toHaveLength(MAX_SHADED);
   });
 

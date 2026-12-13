@@ -8,7 +8,7 @@ import { PPU } from "./ppu";
 import type { Throw } from "./throw";
 import type { Layout } from "./ViewRig";
 
-/** Page blocks he can pass behind: opaque cards and panels (ProjectCard, GitHub, About). */
+/** Page blocks he can pass behind: every opaque card and panel (ProjectCard, GitHub, About and its tiles). */
 const BLOCKS = "[data-bobby-block]";
 const radii = new WeakMap<Element, number>();
 

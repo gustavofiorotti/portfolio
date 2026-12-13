@@ -252,9 +252,11 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const bob = Math.sin(t * 1.6 * (mood === "sono" ? 0.55 : 1)) * (mood === "sono" ? 0.03 : 0.06) * motion;
     const hop = f.mode === "running" ? Math.abs(Math.sin(t * 16)) * 0.1 : s.walking > 0.15 ? Math.abs(Math.sin(t * 13)) * 0.07 * s.walking * motion : mood === "feliz" ? Math.abs(Math.sin(t * 7)) * 0.07 * motion : 0;
     float.current.position.y = 0.05 + bob + hop;
-    s.vel += (1 - s.squash) * 170 * delta;
-    s.vel *= Math.exp(-8 * delta);
-    s.squash += s.vel * delta;
+    // squash spring, stepped at most 1/15 s (as throw.ts): a long pause (hidden tab) must not blow it up
+    const sdt = Math.min(delta, 1 / 15);
+    s.vel += (1 - s.squash) * 170 * sdt;
+    s.vel *= Math.exp(-8 * sdt);
+    s.squash += s.vel * sdt;
     const swell = pose?.stage === "asleep" ? BREATH_SWELL : 0.012; // deeper breaths while asleep (sleep.ts)
     const sy = s.squash * (1 + Math.sin(t * 1.6 + 1.2) * swell * motion) * (1 + (pose?.yawn ?? 0) * 0.09);
     body.current.scale.set(1 + (1 - sy) * 0.65, sy, 1 + (1 - sy) * 0.65);
@@ -426,23 +428,25 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
 }
 
 /**
- * The canvas: low-power GPU, capped resolution, renders on demand and stops with the tab
- * hidden. It covers the viewport so Bobby can be thrown anywhere; pointer events come from the
- * page, so the canvas never blocks the content under it.
+ * The canvas: low-power GPU, capped resolution, renders on demand. It covers the viewport so Bobby
+ * can be thrown anywhere; pointer events come from the page, so the canvas never blocks the
+ * content under it. A hidden tab already stops it (the browser pauses requestAnimationFrame).
+ * The frameloop never changes: R3F resets its clock to 0 on every change, which left the scene's
+ * deadlines (holdUntil, pressT0…) far in the future after the tab came back, so Bobby stood at
+ * the switch instead of following the scroll and ignored presses.
  */
-export default function MascotScene(props: SceneProps & { running: boolean }) {
-  const { running, ...scene } = props;
+export default function MascotScene(scene: SceneProps) {
   const root = useRef<THREE.Group>(null);
   return (
     <Canvas
-      frameloop={running ? "demand" : "never"}
+      frameloop="demand"
       dpr={[1, 1.25]}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       camera={{ manual: true, position: [0, 0.35, 4.6], fov: 36, near: 0.1, far: 60 }}
       eventSource={document.body}
       eventPrefix="client"
       flat
-      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (e) => (e.preventDefault(), props.onContextLost?.()))}
+      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (e) => (e.preventDefault(), scene.onContextLost?.()))}
     >
       <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} />
       <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />

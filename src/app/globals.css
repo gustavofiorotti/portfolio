@@ -437,8 +437,9 @@ section[tabindex="-1"]:focus {
   position: fixed;
   left: 0;
   top: 0;
-  /* above the hearts (17): they rise from the same head and covered the words ("he♥e") */
-  z-index: 18;
+  /* above the hearts (17), which rise from the same head and covered the words ("he♥e"), and
+     above the header (z-20): held against the top of the screen, the bubble stops there */
+  z-index: 21;
   padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: 12px;

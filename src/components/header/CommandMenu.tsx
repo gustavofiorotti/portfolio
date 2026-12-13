@@ -19,7 +19,7 @@ import { clientShortcutLabel } from "@/lib/shortcut";
 import { giveFocusBack, lastModality, type Modality } from "@/lib/quiet-focus";
 import { SECTION_IDS } from "./sections";
 
-// the portfolio's "live" link (gus.poke.site) redirects back to this very site, so only its code is listed
+// the portfolio's "live" link (gufi.vercel.app) is this very site, so only its code is listed
 const PROJECT_LINKS = projectLinks(projects).filter((l) => l.key !== "portfolio-online");
 // the networks come from the dock's list; only their labels live here
 const SOCIAL_LABEL = { linkedin: "openLinkedin", x: "openX", github: "openGithub", instagram: "openInstagram" } as const satisfies Record<SocialId, string>;

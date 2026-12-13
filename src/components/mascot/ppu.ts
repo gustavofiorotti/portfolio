@@ -1,4 +1,4 @@
-// Kept free of three.js so the page bundle (MascotStage, useDepth) can use it without pulling it in.
+// Bobby's screen scale, shared by ViewRig and DepthShade; plain math, no three.js import.
 const CAM_Z = 4.6;
 const FOV_DEG = 36;
 

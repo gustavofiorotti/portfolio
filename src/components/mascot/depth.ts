@@ -1,6 +1,6 @@
-// Which page blocks Bobby passes behind while he runs home, and the canvas mask that draws it.
-// The canvas stays above the page; over a block he is behind, only a ghost of him is drawn, so
-// the block keeps its own look and his body still shows faintly "through" it.
+// Which page blocks Bobby passes behind while he runs home. The canvas stays above the page;
+// over a block he is behind, only a ghost of him is drawn (DepthShade.tsx), so the block keeps
+// its own look and his body still shows faintly "through" it.
 
 /** A block on screen, in viewport px, with its corner radius. */
 export type Box = { left: number; top: number; right: number; bottom: number; radius: number };
@@ -44,23 +44,15 @@ export function frontBlocks<K>(front: ReadonlySet<K> | null, blocks: ReadonlyMap
   return next;
 }
 
-const r = (n: number) => Math.round(n * 10) / 10;
+/** Most blocks shaded at once (a fixed uniform array in the shader); a screen rarely holds four. */
+export const MAX_SHADED = 8;
 
-/**
- * CSS mask for the canvas: fully drawn everywhere except the blocks he is behind, where only
- * GHOST of him shows. Rounded corners follow the blocks'. Returns "none" with nothing to cover.
- */
-export function depthMask(width: number, height: number, behind: readonly Box[]): string {
-  const holes = behind
-    .filter((b) => b.right > 0 && b.bottom > 0 && b.left < width && b.top < height)
-    .map(
-      (b) =>
-        `<rect x="${r(b.left)}" y="${r(b.top)}" width="${r(b.right - b.left)}" height="${r(b.bottom - b.top)}" rx="${r(b.radius)}" fill="black" fill-opacity="${1 - GHOST}"/>`,
-    );
-  if (holes.length === 0) return "none";
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    `<mask id="m"><rect width="100%" height="100%" fill="white"/>${holes.join("")}</mask>` +
-    `<rect width="100%" height="100%" fill="black" mask="url(#m)"/></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+/** The blocks he is behind that show on a W×H screen, at most MAX_SHADED. */
+export function shadedBlocks<K>(blocks: ReadonlyMap<K, Box>, front: ReadonlySet<K>, width: number, height: number): Box[] {
+  const out: Box[] = [];
+  for (const [key, b] of blocks) {
+    if (front.has(key) || b.right <= 0 || b.bottom <= 0 || b.left >= width || b.top >= height) continue;
+    if (out.push(b) === MAX_SHADED) break;
+  }
+  return out;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyBox, depthMask, frontBlocks, GHOST, overlaps, restsOn, type Box } from "./depth";
+import { bodyBox, frontBlocks, GHOST, MAX_SHADED, overlaps, restsOn, shadedBlocks, type Box } from "./depth";
 
 const box = (left: number, top: number, w: number, h: number, radius = 0): Box => ({ left, top, right: left + w, bottom: top + h, radius });
 // two cards stacked in a column, with a gap between them
@@ -77,19 +77,15 @@ describe("frontBlocks", () => {
   });
 });
 
-describe("depthMask", () => {
-  it("is none when he is behind no block on screen", () => {
-    expect(depthMask(1440, 900, [])).toBe("none");
-    expect(depthMask(1440, 900, [box(0, 1000, 400, 300)])).toBe("none");
+describe("shadedBlocks", () => {
+  it("shades the blocks he is behind that show on screen", () => {
+    const blocks = new Map([...cards, ["c", box(0, 1000, 400, 300)]]);
+    expect(shadedBlocks(blocks, new Set(["a"]), 1440, 900)).toEqual([cards.get("b")]);
   });
 
-  it("leaves a ghost of him over each block he is behind, with the block's corners", () => {
-    const mask = depthMask(1440, 900, [box(10, 20, 400, 300, 28)]);
-    expect(mask.startsWith('url("data:image/svg+xml,')).toBe(true);
-    const svg = decodeURIComponent(mask.slice(24, -2));
-    expect(svg).toContain('width="1440" height="900"');
-    expect(svg).toContain('<rect x="10" y="20" width="400" height="300" rx="28" fill="black"');
-    expect(svg).toContain(`fill-opacity="${1 - GHOST}"`);
+  it("never passes more blocks than the shader holds", () => {
+    const many = new Map(Array.from({ length: 12 }, (_, i) => [i, box(i * 10, 0, 5, 5)] as const));
+    expect(shadedBlocks(many, new Set(), 1440, 900)).toHaveLength(MAX_SHADED);
   });
 
   it("keeps him partly visible over blocks, never hidden", () => {

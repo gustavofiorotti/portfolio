@@ -12,6 +12,8 @@ import { reachable, useGrab } from "./useGrab";
 import { FooterGufi } from "./FooterGufi";
 import { FrameDriver } from "./FrameDriver";
 import { Overlays } from "./overlays";
+import { DepthShade } from "./DepthShade";
+import { useShadowTexture } from "./shadow-texture";
 import { Switch3D } from "./Switch3D";
 import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
 import { walkOffsetPx } from "./walk";
@@ -37,20 +39,6 @@ export type SayExtra = { filled: number; total: number; done: boolean };
 const HAND_Z = 0.13; // the pressing hand, in front of the switch plane (units)
 const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway
 const CLICKS_KEY = "bobby-clicks";
-
-function useShadowTexture() {
-  return useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const g = c.getContext("2d")!;
-    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grd.addColorStop(0, "rgba(10,10,12,0.3)");
-    grd.addColorStop(1, "rgba(10,10,12,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  }, []);
-}
 
 type State = {
   squash: number; vel: number; hurtT: number; pet: number; surpriseT: number;
@@ -450,6 +438,7 @@ export default function MascotScene(scene: SceneProps) {
     >
       <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} />
       <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />
+      <DepthShade th={scene.th} layout={scene.layout} />
       <Overlays>
         <group ref={root}>
           <Plush {...scene} />

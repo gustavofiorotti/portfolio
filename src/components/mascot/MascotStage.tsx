@@ -11,7 +11,6 @@ import { scrollProgress } from "./walk";
 import { hasWebGL } from "./webgl";
 import { Hearts, useHearts } from "./Hearts";
 import { SpeechBubble, useSpeech } from "./SpeechBubble";
-import { useDepth } from "./useDepth";
 import type { Anchor, Layout } from "./ViewRig";
 
 const HELLO_KEY = "bobby-hello";
@@ -225,9 +224,11 @@ export function MascotStage() {
     };
   }, [ready]);
 
-  // while he runs home he passes behind the page's blocks, seen faintly through them (useDepth)
-  const canvasBox = useRef<HTMLDivElement>(null);
-  const onBehind = useDepth(canvasBox, layout);
+  // while he runs home he passes behind the page's blocks, seen faintly through them (DepthShade)
+  const onBehind = useCallback((behind: boolean) => {
+    if (behind) document.documentElement.dataset.bobby = "behind";
+    else delete document.documentElement.dataset.bobby;
+  }, []);
 
   // every click on the switch, from the HTML button or from the 3D switch, goes through this one
   // door (press.ts): one physical click = one flip, in any mode. With Bobby on (and motion allowed)
@@ -257,7 +258,7 @@ export function MascotStage() {
   return (
     <>
       {ready && (
-        <div ref={canvasBox} className={`mascot-canvas ${shown ? "is-shown" : ""}`} aria-hidden="true">
+        <div className={`mascot-canvas ${shown ? "is-shown" : ""}`} aria-hidden="true">
           <SceneBoundary onError={disable3d}>
             <MascotScene
               dark={dark}

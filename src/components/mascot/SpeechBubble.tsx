@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import { useTranslations } from "next-intl";
 import type { Say, SayExtra } from "./MascotScene";
 import type { Layout } from "./ViewRig";
+import { placeBubble } from "./bubble-place";
 
 const SHOW_MS = 2400;
 const CALM_GAP_MS = 6000; // between chatty lines (idle, switch)
@@ -84,7 +85,12 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
     let raf = 0;
     const follow = () => {
       const { headX, headY } = layout.current;
-      if (el.current) el.current.style.transform = `translate(${headX}px, ${headY}px) translate(-50%, -100%)`;
+      const b = el.current;
+      if (b) {
+        // kept on screen: along the edges, and under him at the top (bubble-place.ts)
+        const { x, y } = placeBubble(headX, headY, b.offsetWidth, b.offsetHeight, window.innerWidth, window.innerHeight);
+        b.style.transform = `translate(${x}px, ${y}px)`;
+      }
       raf = requestAnimationFrame(follow);
     };
     follow();

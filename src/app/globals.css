@@ -439,7 +439,6 @@ section[tabindex="-1"]:focus {
   top: 0;
   /* above the hearts (17): they rise from the same head and covered the words ("he♥e") */
   z-index: 18;
-  margin-top: -6px;
   padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: 12px;

@@ -70,7 +70,6 @@ export function MascotStage() {
   const anchor = useRef<Anchor>({ x: 0, y: 0 });
   const layout = useRef<Layout>({ rootX: 0, rootY: 0, bounds: { left: 0, right: 0, floor: 0 }, progress: 0, walk: 0, moving: false, headX: 0, headY: 0 });
   const [ready, setReady] = useState(false);
-  const [running, setRunning] = useState(true);
   const [still, setStill] = useState(false);
   // plain: show the drawn HTML switch (small screens, no WebGL, or the 3D failed). On a desktop
   // that can run the 3D, the button stays an invisible hit area from the start, so the old
@@ -141,7 +140,6 @@ export function MascotStage() {
     };
     const onSize = () => (big.matches ? start() : (setReady(false), setShown(false), setPlain(true)));
     const onReduce = () => setStill(reduce.matches);
-    const onVisibility = () => setRunning(document.visibilityState === "visible");
     onReduce();
     // decide right away whether the drawn switch is needed (both checks are synchronous), so
     // without WebGL it shows immediately instead of after the load event. It cannot be the initial
@@ -159,12 +157,10 @@ export function MascotStage() {
     start();
     big.addEventListener("change", onSize);
     reduce.addEventListener("change", onReduce);
-    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       stopWaiting();
       big.removeEventListener("change", onSize);
       reduce.removeEventListener("change", onReduce);
-      document.removeEventListener("visibilitychange", onVisibility);
       if (idle !== undefined) window.cancelIdleCallback(idle);
       clearTimeout(timer);
       if (preload !== undefined) {
@@ -271,7 +267,6 @@ export function MascotStage() {
               press={press}
               pointer={pointer}
               still={still}
-              running={running}
               th={th}
               anchor={anchor}
               layout={layout}

@@ -426,23 +426,25 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
 }
 
 /**
- * The canvas: low-power GPU, capped resolution, renders on demand and stops with the tab
- * hidden. It covers the viewport so Bobby can be thrown anywhere; pointer events come from the
- * page, so the canvas never blocks the content under it.
+ * The canvas: low-power GPU, capped resolution, renders on demand. It covers the viewport so Bobby
+ * can be thrown anywhere; pointer events come from the page, so the canvas never blocks the
+ * content under it. A hidden tab already stops it (the browser pauses requestAnimationFrame).
+ * The frameloop never changes: R3F resets its clock to 0 on every change, which left the scene's
+ * deadlines (holdUntil, pressT0…) far in the future after the tab came back, so Bobby stood at
+ * the switch instead of following the scroll and ignored presses.
  */
-export default function MascotScene(props: SceneProps & { running: boolean }) {
-  const { running, ...scene } = props;
+export default function MascotScene(scene: SceneProps) {
   const root = useRef<THREE.Group>(null);
   return (
     <Canvas
-      frameloop={running ? "demand" : "never"}
+      frameloop="demand"
       dpr={[1, 1.25]}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       camera={{ manual: true, position: [0, 0.35, 4.6], fov: 36, near: 0.1, far: 60 }}
       eventSource={document.body}
       eventPrefix="client"
       flat
-      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (e) => (e.preventDefault(), props.onContextLost?.()))}
+      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (e) => (e.preventDefault(), scene.onContextLost?.()))}
     >
       <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} />
       <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />

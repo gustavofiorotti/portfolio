@@ -107,6 +107,7 @@ export function ProjectCard({ project }: { project: Project }) {
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       style={{ rotateX, rotateY, scale, transformPerspective: 1100, boxShadow: hover || featured ? HOVER_SHADOW : "0 0 0 transparent" }}
+      data-bobby-block
       className={`project-card ${featured ? "is-featured" : ""} relative isolate h-full cursor-pointer rounded-[28px] border border-line bg-surface transition-[box-shadow] duration-[450ms] will-change-transform has-[.project-stretch:focus-visible]:outline-2 has-[.project-stretch:focus-visible]:outline-offset-4 has-[.project-stretch:focus-visible]:outline-fg`}
     >
       <span className="project-sheen" aria-hidden="true" />

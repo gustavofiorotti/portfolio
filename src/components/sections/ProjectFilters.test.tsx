@@ -34,9 +34,10 @@ describe("ClearFiltersButton", () => {
     act(() => vi.advanceTimersByTime(600));
     expect(d()).toBe(CROSS);
     fireEvent.pointerEnter(button, { pointerType: "mouse" });
+    fireEvent.mouseEnter(button);
     act(() => vi.advanceTimersByTime(600));
     expect(d()).toBe(RESTART);
-    fireEvent.pointerLeave(button, { pointerType: "mouse" });
+    fireEvent.mouseLeave(button);
     act(() => vi.advanceTimersByTime(600));
     expect(d()).toBe(CROSS);
     fireEvent.click(button);
@@ -49,6 +50,7 @@ describe("ClearFiltersButton", () => {
     act(() => vi.advanceTimersByTime(70));
     act(() => vi.advanceTimersByTime(600));
     fireEvent.pointerEnter(button, { pointerType: "touch" });
+    fireEvent.mouseEnter(button);
     act(() => vi.advanceTimersByTime(600));
     expect(button.querySelector("path")!.getAttribute("d")).toBe(CROSS);
   });

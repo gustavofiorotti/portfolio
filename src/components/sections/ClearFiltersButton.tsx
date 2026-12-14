@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { lerpPath } from "@/lib/motion-utils";
 import { useTween } from "@/lib/use-tween";
 
@@ -17,6 +17,9 @@ const APPEAR_DELAY_MS = 60;
 export function ClearFiltersButton({ label, onClear }: { label: string; onClear: () => void }) {
   const [drawn, setDrawn] = useState(false);
   const [hover, setHover] = useState(false);
+  // a tap also fires mouseenter afterwards (compatibility events): it would leave the button stuck
+  // as ↺, so the morph follows only a mouse (the pointer events come first and tell which it was)
+  const pointerType = useRef("mouse");
   useEffect(() => {
     const id = setTimeout(() => setDrawn(true), APPEAR_DELAY_MS);
     return () => clearTimeout(id);
@@ -28,9 +31,9 @@ export function ClearFiltersButton({ label, onClear }: { label: string; onClear:
     <button
       type="button"
       onClick={onClear}
-      // a finger has no hover: the morph is for the mouse (a tap would leave it stuck as ↺)
-      onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
-      onPointerLeave={() => setHover(false)}
+      onPointerEnter={(e) => (pointerType.current = e.pointerType)}
+      onMouseEnter={() => pointerType.current === "mouse" && setHover(true)}
+      onMouseLeave={() => setHover(false)}
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHover(true)}
       onBlur={() => setHover(false)}
       className="soft-btn flex h-11 sm:h-9 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-line bg-transparent pr-3 pl-3.5 text-sm font-medium text-muted"

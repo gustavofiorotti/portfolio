@@ -32,6 +32,8 @@ function readBlocks(height: number): Map<Element, Box> {
  */
 const GLASS = { BLUR: 20, KEEP: 0.5, SATURATE: 1.8, TINT: { light: [0.98, 0.98, 0.976, 0.55], dark: [0.114, 0.106, 0.098, 0.5] } };
 const TAPS = 48;
+/** Around the wall switch's button, kept out of the glass: its plate and its shadow, in CSS px. */
+const SWITCH_PAD = 14;
 /** His body, hands and fur around the body's centre, in world units: the pass's scissor box. */
 const REACH = 1.8;
 
@@ -51,18 +53,24 @@ uniform float uBlur;
 uniform float uKeep;
 uniform float uSaturate;
 uniform vec4 uTint;
+uniform vec4 uKeepOut;
+#define SWITCH_PAD ${SWITCH_PAD}.0
+float boxDist(vec2 p, vec4 r, float radius) {
+  vec2 half_ = (r.zw - r.xy) * 0.5;
+  float rad = min(radius, min(half_.x, half_.y));
+  vec2 q = abs(p - (r.xy + r.zw) * 0.5) - half_ + rad;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+}
 void main() {
   vec2 p = vec2(gl_FragCoord.x / uDpr, uHeight - gl_FragCoord.y / uDpr);
   float k = 0.0;
   for (int i = 0; i < ${MAX_SHADED}; i++) {
     if (i >= uCount) break;
-    vec4 r = uRects[i];
-    vec2 half_ = (r.zw - r.xy) * 0.5;
-    float rad = min(uRadii[i], min(half_.x, half_.y));
-    vec2 q = abs(p - (r.xy + r.zw) * 0.5) - half_ + rad;
-    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+    float d = boxDist(p, uRects[i], uRadii[i]);
     k = max(k, clamp(0.5 - d * uDpr, 0.0, 1.0) * uAmounts[i]);
   }
+  // the wall switch is drawn in this canvas too, and it is never behind a card: left as drawn
+  k *= clamp(0.5 + boxDist(p, uKeepOut, SWITCH_PAD) * uDpr, 0.0, 1.0);
   if (k < 0.002) discard;
   // the glass fogs up with k: a crossfade from the sharp frame read as sharp until the very end,
   // so the blur radius, the tint and what the glass holds back all grow with it instead
@@ -124,6 +132,7 @@ export function DepthShade({ th, layout }: { th: MutableRefObject<Throw>; layout
         uKeep: { value: GLASS.KEEP },
         uSaturate: { value: GLASS.SATURATE },
         uTint: { value: new THREE.Vector4() },
+        uKeepOut: { value: new THREE.Vector4(-1e4, -1e4, -1e4, -1e4) },
       },
       blending: THREE.NoBlending,
       depthTest: false,
@@ -182,6 +191,9 @@ export function DepthShade({ th, layout }: { th: MutableRefObject<Throw>; layout
       u.uAmounts.value[i] = amount;
     });
     u.uCount.value = shaded.length;
+    const sw = document.querySelector(".mascot-switch")?.getBoundingClientRect();
+    if (sw && sw.width > 0) u.uKeepOut.value.set(sw.left - SWITCH_PAD, sw.top - SWITCH_PAD, sw.right + SWITCH_PAD, sw.bottom + SWITCH_PAD);
+    else u.uKeepOut.value.set(-1e4, -1e4, -1e4, -1e4);
     u.uFrame.value = pass.frame;
     u.uTexel.value.set(1 / pass.size.x, 1 / pass.size.y);
     u.uHeight.value = H;

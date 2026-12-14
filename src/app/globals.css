@@ -475,8 +475,8 @@ html[data-bobby="behind"] .bobby-bubble { display: none; }
 main { position: relative; z-index: 1; }
 html[data-bobby-hover="1"] body { cursor: grab; }
 html[data-bobby-drag] body { cursor: grabbing; user-select: none; -webkit-user-select: none; }
-/* running home, he passes behind the page's blocks: the canvas stays on top and draws only a
-   ghost of him over each block (DepthShade), so the cards keep their own look */
+/* running home, he passes behind the page's blocks: the canvas stays on top and draws him as
+   seen through frosted glass over each block (DepthShade), so the cards keep their own look */
 html[data-intro="wait"] .mascot-stage { opacity: 0; }
 html[data-intro="play"] .mascot-stage { animation: intro-focus 1.1s cubic-bezier(0.25, 0.7, 0.25, 1) 1.75s backwards; }
 /* the wall switch itself: src/components/mascot/switch.css */

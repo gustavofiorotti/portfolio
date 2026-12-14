@@ -88,7 +88,8 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
       const b = el.current;
       if (b) {
         // kept on screen: along the edges, and under him at the top (bubble-place.ts)
-        const { x, y } = placeBubble(headX, headY, b.offsetWidth, b.offsetHeight, window.innerWidth, window.innerHeight);
+        const vw = document.documentElement; // without the scrollbar, unlike innerWidth
+        const { x, y } = placeBubble(headX, headY, b.offsetWidth, b.offsetHeight, vw.clientWidth, vw.clientHeight);
         b.style.transform = `translate(${x}px, ${y}px)`;
       }
       raf = requestAnimationFrame(follow);

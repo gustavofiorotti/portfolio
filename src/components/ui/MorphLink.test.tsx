@@ -43,4 +43,17 @@ describe("MorphLink", () => {
     expect(svg.tagName.toLowerCase()).toBe("svg");
     expect(svg.getAttribute("aria-hidden")).toBe("true");
   });
+
+  it("a tap does not leave the icon stuck in its second shape", () => {
+    render(
+      <MorphLink href="https://example.com" morph="arrow" className="x">
+        tap
+      </MorphLink>,
+    );
+    const link = screen.getByRole("link", { name: "tap" });
+    fireEvent.pointerEnter(link, { pointerType: "touch" });
+    fireEvent.mouseEnter(link);
+    act(() => vi.advanceTimersByTime(600));
+    expect(link.querySelector("path")!.getAttribute("d")).toBe(MORPHS.arrow.from);
+  });
 });

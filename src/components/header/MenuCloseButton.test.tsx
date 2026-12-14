@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLOSE, MENU, MenuCloseButton } from "./MenuCloseButton";
+import { MENU, MENU_CLOSE as CLOSE } from "@/components/ui/morph-icons";
+import { MenuCloseButton } from "./MenuCloseButton";
 
 const shape = (d: string) => d.replace(/-?\d*\.?\d+/g, "#");
 

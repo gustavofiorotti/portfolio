@@ -3,7 +3,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@/messages/en.json";
 import pt from "@/messages/pt.json";
-import { ClearFiltersButton, CROSS, DOT, RESTART } from "./ClearFiltersButton";
+import { CROSS, DOT, RESTART } from "@/components/ui/morph-icons";
+import { ClearFiltersButton } from "./ClearFiltersButton";
 import { ProjectCounter } from "./ProjectCounter";
 
 const shape = (d: string) => d.replace(/-?\d*\.?\d+/g, "#");

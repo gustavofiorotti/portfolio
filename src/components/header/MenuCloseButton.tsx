@@ -1,10 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useMorphPath } from "@/components/ui/MorphIcon";
+import { MENU, MENU_CLOSE } from "@/components/ui/morph-icons";
 
-// ≡ (the header button that opened the menu) folds into ×; the middle bar shrinks to a dot
-export const MENU = "M4 7 L20 7 M4 12 L20 12 M4 17 L14 17";
-export const CLOSE = "M6 6 L18 18 M12 12 L12 12 M18 6 L6 18";
 const OPEN_DELAY_MS = 90; // let the panel start to appear before the icon turns
 
 /**
@@ -18,7 +16,7 @@ export function MenuCloseButton({ open, label, onClose }: { open: boolean; label
     return () => clearTimeout(id);
   }, []);
   const active = armed && open;
-  const d = useMorphPath(MENU, CLOSE, active, active ? 420 : 260);
+  const d = useMorphPath(MENU, MENU_CLOSE, active, active ? 420 : 260);
   return (
     // first in the DOM so the dialog focuses it on open, not the search (the keyboard covered the
     // list and the locked page could not scroll to the last items); shown at the end of the row

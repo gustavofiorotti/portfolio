@@ -436,8 +436,8 @@ export default function MascotScene(scene: SceneProps) {
     >
       <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} />
       <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />
-      <DepthShade th={scene.th} layout={scene.layout} />
       <Overlays>
+        <DepthShade th={scene.th} layout={scene.layout} />
         <group ref={root}>
           <Plush {...scene} />
         </group>

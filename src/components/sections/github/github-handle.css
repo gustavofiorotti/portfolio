@@ -36,6 +36,10 @@
 
 /* only with a real pointer (a tap opens the link anyway) and with motion allowed */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* room for the morphed text from the start: the row around it never rewraps on hover */
+  .gh-handle {
+    min-width: var(--gh-full);
+  }
   .gh-handle:hover .gh-handle-prefix,
   .gh-handle:focus-visible .gh-handle-prefix {
     width: 11ch;

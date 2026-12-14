@@ -15,6 +15,8 @@ export function GithubHandle({ href, user }: { href: string; user: string }) {
       href={href}
       target="_blank"
       rel="noopener"
+      // the whole morphed text ("github.com/user ↗"), reserved so hovering never rewraps the row
+      style={{ "--gh-full": `${HOST.length + user.length + 2}ch` } as CSSProperties}
       className="gh-handle inline-block py-3 font-mono text-[13px] font-medium text-muted underline decoration-line underline-offset-[3px] transition-colors hover:text-fg"
     >
       <span className="gh-handle-prefix">

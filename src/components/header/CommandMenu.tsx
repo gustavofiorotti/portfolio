@@ -18,6 +18,7 @@ import { siteUrl } from "@/lib/site";
 import { clientShortcutLabel } from "@/lib/shortcut";
 import { giveFocusBack, lastModality, type Modality } from "@/lib/quiet-focus";
 import { SECTION_IDS } from "./sections";
+import { MenuCloseButton } from "./MenuCloseButton";
 
 // the portfolio's "live" link (gufi.vercel.app) is this very site, so only its code is listed
 const PROJECT_LINKS = projectLinks(projects).filter((l) => l.key !== "portfolio-online");
@@ -116,14 +117,7 @@ export function CommandMenu() {
         contentClassName="cmd-content"
       >
         <div className="flex items-center gap-2.5 border-b border-line px-4 py-3.5">
-          {/* touch only: first in the DOM so the dialog focuses it on open, not the search (the
-              keyboard covered the list and the locked page could not scroll to the last items);
-              shown at the end of the row */}
-          <button type="button" onClick={() => setOpen(false)} aria-label={t("close")} className="cmd-close order-last -my-1.5 -mr-2 grid size-11 place-items-center rounded-full text-muted">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
+          <MenuCloseButton open={open} label={t("close")} onClose={() => setOpen(false)} />
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="text-muted">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />

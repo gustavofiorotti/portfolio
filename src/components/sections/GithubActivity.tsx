@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/locales";
 import data from "@/data/github-contributions.json";
 import { snapshotLastDay, type Contributions } from "@/lib/github";
 import { GithubGrid } from "./github/GithubGrid";
+import { GithubHandle } from "./github/GithubHandle";
 import "./sections.css";
 
 const PROFILE = "https://github.com/gustavofiorotti";
@@ -24,14 +25,7 @@ export async function GithubActivity({ locale }: { locale: Locale }) {
               <path d="M9 18c-4.51 2-5-2-7-2" />
             </svg>
             {t("title")}
-            <a
-              href={PROFILE}
-              target="_blank"
-              rel="noopener"
-              className="inline-block py-3 font-mono text-[13px] font-medium text-muted underline decoration-line underline-offset-[3px] transition-colors hover:text-fg"
-            >
-              @gustavofiorotti ↗
-            </a>
+            <GithubHandle href={PROFILE} user="gustavofiorotti" />
           </div>
           <span className="text-xs text-muted">{t("total", { total })}</span>
         </div>

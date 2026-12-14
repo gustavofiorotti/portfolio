@@ -1,0 +1,58 @@
+/* "@user" morphing into "github.com/user" (GithubHandle.tsx). The prefix box grows from the "@"
+   (1ch) to "github.com/" (11ch) and pushes the shared user name along; both prefixes sit in the
+   same grid cell. The underline is set again on each piece, since it does not reach into them. */
+.gh-handle-prefix {
+  display: inline-grid;
+  width: 1ch;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: nowrap;
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gh-handle-prefix > span {
+  grid-area: 1 / 1;
+}
+.gh-handle-prefix,
+.gh-handle-prefix > span,
+.gh-handle-host > span {
+  text-decoration: inherit;
+}
+.gh-handle-at {
+  transition:
+    opacity 0.2s ease,
+    filter 0.2s ease;
+}
+.gh-handle-host > span {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(3px);
+  translate: 0 0.3em;
+  /* going back, every letter leaves at once, quicker than it came */
+  transition:
+    opacity 0.16s ease,
+    filter 0.16s ease,
+    translate 0.16s ease;
+}
+
+/* only with a real pointer (a tap opens the link anyway) and with motion allowed */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .gh-handle:hover .gh-handle-prefix,
+  .gh-handle:focus-visible .gh-handle-prefix {
+    width: 11ch;
+  }
+  .gh-handle:hover .gh-handle-at,
+  .gh-handle:focus-visible .gh-handle-at {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  .gh-handle:hover .gh-handle-host > span,
+  .gh-handle:focus-visible .gh-handle-host > span {
+    opacity: 1;
+    filter: blur(0);
+    translate: 0 0;
+    transition:
+      opacity 0.28s ease calc(var(--i) * 22ms),
+      filter 0.28s ease calc(var(--i) * 22ms),
+      translate 0.36s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 22ms);
+  }
+}

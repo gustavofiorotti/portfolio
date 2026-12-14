@@ -63,6 +63,8 @@
     "title": "Projetos",
     "counterAll": "{total} projetos",
     "counterSome": "{shown} de {total} projetos",
+    "counterOf": "de {total}",
+    "counterUnit": "projetos",
     "filterLabel": "Filtrar projetos por tecnologia (pode escolher mais de uma)",
     "clearFilters": "Limpar filtros",
     "emptyTitle": "Nenhum projeto com essa combinação",

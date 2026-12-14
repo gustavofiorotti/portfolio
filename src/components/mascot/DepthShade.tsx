@@ -3,7 +3,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
-import { bodyBox, fadeToward, FADE_GONE, frontBlocks, MAX_SHADED, shadedBlocks, type Box } from "./depth";
+import { bodyBox, fadeToward, FADE_GONE, figureBox, frontBlocks, glassDepth, MAX_SHADED, REACH, shadedBlocks, type Box } from "./depth";
 import { useGlassCover } from "./overlays";
 import { PPU } from "./ppu";
 import type { Throw } from "./throw";
@@ -33,8 +33,6 @@ function readBlocks(height: number): Map<Element, Box> {
  */
 const GLASS = { BLUR: 20, KEEP: 0.5, SATURATE: 1.8, TINT: { light: [0.98, 0.98, 0.976, 0.55], dark: [0.114, 0.106, 0.098, 0.5] } };
 const TAPS = 48;
-/** His body, hands and fur around the body's centre, in world units: the pass's scissor box. */
-const REACH = 1.8;
 
 // For each pixel: how much it lies on a block he is behind (rounded-rectangle coverage times that
 // block's fade amount, k). There the canvas (a copy of this frame: Bobby and the overlays) is
@@ -101,7 +99,7 @@ const VERT = /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0)
  * with the blocks read in this same frame: nothing for the browser to load or composite later
  * (a CSS mask image did that asynchronously in WebKit and Gecko, and he vanished while the page
  * scrolled). Each block's glass fades in and out (fadeToward), when he sets off, when he gets
- * home and when a block comes into the rule or leaves it.
+ * home, as he goes into a block (glassDepth) and when a block comes into the rule or leaves it.
  */
 export function DepthShade({ th, layout }: { th: MutableRefObject<Throw>; layout: MutableRefObject<Layout> }) {
   const gl = useThree((s) => s.gl);
@@ -162,7 +160,9 @@ export function DepthShade({ th, layout }: { th: MutableRefObject<Throw>; layout
       const L = layout.current;
       const now = frontBlocks(front.current, blocks, bodyBox(L.headX, L.headY, PPU));
       front.current = now;
-      for (const key of blocks.keys()) targets.set(key, now.has(key) ? 0 : 1);
+      // a block's glass comes on as he goes into it, not all at once when he sets off
+      const figure = figureBox(L.headX, L.headY, PPU);
+      for (const [key, box] of blocks) targets.set(key, now.has(key) ? 0 : glassDepth(box, figure));
     }
     if (fadeToward(amounts.current, targets, delta) < FADE_GONE) return;
     if (!running) invalidate(); // still fading out at home: ask for the next frame

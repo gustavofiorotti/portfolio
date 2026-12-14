@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyBox, fadeToward, frontBlocks, MAX_SHADED, overlaps, restsOn, shadedBlocks, type Box } from "./depth";
+import { bodyBox, fadeToward, figureBox, frontBlocks, glassDepth, MAX_SHADED, overlaps, restsOn, shadedBlocks, type Box } from "./depth";
 
 const box = (left: number, top: number, w: number, h: number, radius = 0): Box => ({ left, top, right: left + w, bottom: top + h, radius });
 // two cards stacked in a column, with a gap between them
@@ -95,6 +95,38 @@ describe("nested blocks (About and its tiles)", () => {
 
   it("landing on a tile keeps him in front of both", () => {
     expect([...frontBlocks(null, nested, at(700, 200))].sort()).toEqual(["about", "tile"]);
+  });
+});
+
+describe("figureBox", () => {
+  it("is wider than the body, so his hands and fur count too", () => {
+    const body = bodyBox(100, 50, 50), fig = figureBox(100, 50, 50);
+    expect(fig.left).toBeLessThan(body.left);
+    expect(fig.right).toBeGreaterThan(body.right);
+    expect((fig.left + fig.right) / 2).toBe((body.left + body.right) / 2);
+    expect((fig.top + fig.bottom) / 2).toBe((body.top + body.bottom) / 2);
+  });
+});
+
+describe("glassDepth", () => {
+  const card = box(400, 0, 400, 300);
+  const fig = (x: number) => box(x - 90, 60, 180, 180); // his figure, running along the card's height
+
+  it("is 0 while he is outside the block, even touching its edge", () => {
+    expect(glassDepth(card, fig(200))).toBe(0);
+    expect(glassDepth(card, fig(310))).toBe(0);
+  });
+
+  it("grows as he goes into the block, so the glass fades in instead of cutting across him", () => {
+    const steps = [330, 350, 370, 390].map((x) => glassDepth(card, fig(x)));
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1]);
+    expect(steps[0]).toBeGreaterThan(0);
+    expect(steps[0]).toBeLessThan(0.5);
+  });
+
+  it("is full once half of him is inside", () => {
+    expect(glassDepth(card, fig(400))).toBeCloseTo(1, 5);
+    expect(glassDepth(card, fig(600))).toBe(1);
   });
 });
 

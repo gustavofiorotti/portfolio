@@ -6,7 +6,7 @@ import { motion, useReducedMotion, useSpring, useTransform } from "motion/react"
 import { useLocale, useTranslations } from "next-intl";
 import { projectName, type Project } from "@/lib/projects";
 import { BrandLogo } from "@/components/header/BrandLogo";
-import { MorphIcon, MORPHS } from "@/components/ui/MorphIcon";
+import { MorphLink } from "@/components/ui/MorphLink";
 import { useTouchTilt } from "./useTouchTilt";
 
 // back-to-rest spring with a little overshoot, like the mockup's cubic-bezier(.34,1.56,.64,1)
@@ -41,28 +41,6 @@ function ProjectMedia({ project, alt }: { project: Project; alt: string }) {
     );
   }
   return <Image src={image.src} alt={alt} fill sizes={sizes} className={fit} />;
-}
-
-/** Card button whose icon morphs while it is hovered or focused. */
-function MorphLink({ href, className, morph, iconFirst, children }: { href: string; className: string; morph: keyof typeof MORPHS; iconFirst?: boolean; children: React.ReactNode }) {
-  const [on, setOn] = useState(false);
-  const icon = <MorphIcon {...MORPHS[morph]} active={on} size={morph === "arrow" ? 13 : 14} strokeWidth={morph === "arrow" ? 2.4 : 2.2} />;
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener"
-      className={className}
-      onMouseEnter={() => setOn(true)}
-      onMouseLeave={() => setOn(false)}
-      onFocus={(e) => e.currentTarget.matches(":focus-visible") && setOn(true)}
-      onBlur={() => setOn(false)}
-    >
-      {iconFirst && icon}
-      {children}
-      {!iconFirst && icon}
-    </a>
-  );
 }
 
 /** Large project card: 3D tilt following the mouse, scale 1.025, image parallax and a one-shot sheen. */

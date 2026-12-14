@@ -17,6 +17,33 @@ export function bodyBox(headX: number, headY: number, ppu: number): Box {
   return { left: headX - h, top: cy - h, right: headX + h, bottom: cy + h, radius: 0 };
 }
 
+/** His body, hands and fur around the body's centre, in world units. */
+export const REACH = 1.8;
+
+/** All of him on screen (body, hands and fur), from the point above his head. */
+export function figureBox(headX: number, headY: number, ppu: number): Box {
+  const cy = headY + HEAD_TO_BODY * ppu;
+  const h = REACH * ppu;
+  return { left: headX - h, top: cy - h, right: headX + h, bottom: cy + h, radius: 0 };
+}
+
+/** Share of his figure inside a block that brings its glass fully on. */
+const FULL_INSIDE = 0.5;
+
+/**
+ * How much of a block's glass lies over him, from how far into it he is: 0 while his figure is
+ * outside it, growing as he goes in, 1 once half of him is inside. Going behind a card is then a
+ * fade tied to where he is, like coming out of it at home, instead of a sharp edge sweeping
+ * across him as he crosses its border.
+ */
+export function glassDepth(block: Box, figure: Box): number {
+  const w = Math.min(block.right, figure.right) - Math.max(block.left, figure.left);
+  const h = Math.min(block.bottom, figure.bottom) - Math.max(block.top, figure.top);
+  if (w <= 0 || h <= 0) return 0;
+  const share = (w * h) / ((figure.right - figure.left) * (figure.bottom - figure.top));
+  return Math.min(1, share / FULL_INSIDE);
+}
+
 export function overlaps(a: Box, b: Box): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
@@ -46,7 +73,7 @@ export function frontBlocks<K>(front: ReadonlySet<K> | null, blocks: ReadonlyMap
 export const MAX_SHADED = 16;
 
 /** How fast a block's glass comes and goes (1/s): about 0.4 s either way. */
-export const FADE_RATE = 7;
+const FADE_RATE = 7;
 /** Under this a block's glass counts as gone. */
 export const FADE_GONE = 0.003;
 

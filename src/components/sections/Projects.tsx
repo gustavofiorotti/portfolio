@@ -3,20 +3,16 @@
 import { useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
-import { counterValues, filterProjects, projects, techs, toggleTech } from "@/lib/projects";
+import { filterProjects, projects, techs, toggleTech } from "@/lib/projects";
+import { ClearFiltersButton } from "./ClearFiltersButton";
 import { ProjectCard } from "./ProjectCard";
+import { ProjectCounter } from "./ProjectCounter";
 import "./sections.css";
 
 const ENTER = { opacity: 0, y: 18, scale: 0.97, filter: "blur(6px)" };
 // drop the filter once shown so it does not keep a compositing layer on every card
 const SHOWN = { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } };
 const EASE = [0.2, 0.8, 0.2, 1] as const;
-
-const CloseIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-    <path d="M6 6l12 12M18 6L6 18" />
-  </svg>
-);
 
 /** Projects: tech filters (multi-select, ALL logic), counter and the card grid. */
 export function Projects() {
@@ -29,7 +25,6 @@ export function Projects() {
 
   const shown = filterProjects(projects, selected);
   const filtering = selected.length > 0;
-  const counter = counterValues(shown.length, projects.length);
 
   function update(next: string[]) {
     setSelected(next);
@@ -48,9 +43,7 @@ export function Projects() {
     <section id="projetos" className="mx-auto max-w-[1120px] px-6 pt-12 pb-24">
       <div className="reveal mb-6 flex flex-wrap items-end justify-between gap-4">
         <h2 className="m-0 font-display text-[clamp(44px,8vw,56px)] leading-none font-semibold tracking-[-0.045em]">{t("title")}</h2>
-        <span className="font-mono text-sm font-medium text-muted" aria-live="polite">
-          {filtering ? t("counterSome", counter) : t("counterAll", counter)}
-        </span>
+        <ProjectCounter shown={shown.length} total={projects.length} filtering={filtering} />
       </div>
 
       <div className="reveal mb-8 flex flex-wrap items-center gap-2" role="group" aria-label={t("filterLabel")}>
@@ -70,15 +63,7 @@ export function Projects() {
           );
         })}
         {/* the empty state has its own button, so this one hides there (no duplicate) */}
-        {filtering && shown.length > 0 && (
-          <button
-            type="button"
-            onClick={clear}
-            className="soft-btn flex h-11 sm:h-9 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-line bg-transparent pr-3 pl-3.5 text-sm font-medium text-muted"
-          >
-            {t("clearFilters")} <CloseIcon />
-          </button>
-        )}
+        {filtering && shown.length > 0 && <ClearFiltersButton label={t("clearFilters")} onClear={clear} />}
       </div>
 
       {shown.length > 0 ? (

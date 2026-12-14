@@ -3,10 +3,9 @@ import { useEffect, useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { resumeFor } from "@/lib/resume";
+import { ResumeActions } from "./ResumeActions";
 import "./resume.css";
 
-const DOWNLOAD = "M12 4 L12 15 M7 10 L12 15 L17 10 M5 20 L19 20";
-const OPEN = "M7 17 L17 7 M9 7 L17 7 L17 15";
 const CLOSE = "M6 6 L18 18 M18 6 L6 18";
 
 function Icon({ d }: { d: string }) {
@@ -101,16 +100,7 @@ export function ResumeDialog({ open, onClose, onClosed }: { open: boolean; onClo
     >
       <div className="resume-bar">
         <span className="resume-title font-display">{t("title")}</span>
-        <div className="resume-actions">
-          <a href={url} target="_blank" rel="noopener" className="btn btn-ghost resume-action">
-            <Icon d={OPEN} />
-            {t("openNewTab")}
-          </a>
-          <a href={download} download className="btn btn-solid resume-action resume-action-solid">
-            <Icon d={DOWNLOAD} />
-            {t("download")}
-          </a>
-        </div>
+        <ResumeActions url={url} download={download} />
         <button type="button" onClick={onClose} aria-label={t("close")} title={t("close")} className="btn btn-ghost resume-close">
           <Icon d={CLOSE} />
         </button>

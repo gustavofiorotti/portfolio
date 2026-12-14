@@ -3,7 +3,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@/messages/en.json";
 import pt from "@/messages/pt.json";
-import { CHECK, DOC, DOWNLOAD, ResumeButton } from "./ResumeButton";
+import { ResumeButton } from "./ResumeButton";
+import { CHECK, DOC, DOWNLOAD } from "./resume-icons";
 import { openResume } from "./use-resume-dialog";
 
 const shape = (d: string) => d.replace(/-?\d*\.?\d+/g, "#");

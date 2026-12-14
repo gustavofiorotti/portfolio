@@ -46,7 +46,7 @@ export function frontBlocks<K>(front: ReadonlySet<K> | null, blocks: ReadonlyMap
 export const MAX_SHADED = 16;
 
 /** How fast a block's glass comes and goes (1/s): about 0.4 s either way. */
-export const FADE_RATE = 7;
+const FADE_RATE = 7;
 /** Under this a block's glass counts as gone. */
 export const FADE_GONE = 0.003;
 

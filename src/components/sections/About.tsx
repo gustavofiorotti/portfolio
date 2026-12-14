@@ -7,7 +7,7 @@ import "./sections.css";
 const skills = ["languages", "frontend", "backend", "infra", "ai"] as const;
 
 function Tile({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`rounded-[22px] border border-line bg-surface p-[22px] ${className}`}>{children}</div>;
+  return <div data-bobby-block className={`rounded-[22px] border border-line bg-surface p-[22px] ${className}`}>{children}</div>;
 }
 
 /** About: short bio plus a bento with education, English, certification, base and skills. */
@@ -17,7 +17,7 @@ export async function About({ locale }: { locale: Locale }) {
   const buildDay = new Date().toISOString().slice(0, 10);
   return (
     <section id="sobre" className="mx-auto max-w-[1120px] px-6 pt-12 pb-24 max-[720px]:pb-16">
-      <div className="reveal flex flex-wrap gap-12 rounded-[32px] bg-card p-[clamp(22px,5vw,56px)] transition-colors duration-500">
+      <div data-bobby-block className="reveal flex flex-wrap gap-12 rounded-[32px] bg-card p-[clamp(22px,5vw,56px)] transition-colors duration-500">
         <div className="flex-[1_1_420px] max-sm:flex-[1_1_100%]">
           <h2 className="m-0 mb-5 font-display text-[44px] leading-[1.05] font-semibold tracking-[-0.04em]">{t("title")}</h2>
           <p className="m-0 mb-3.5 text-[17px] leading-[1.65] text-muted">{t("p1")}</p>
@@ -41,7 +41,7 @@ export async function About({ locale }: { locale: Locale }) {
             </div>
           </Tile>
 
-          <div className="flex flex-col justify-between gap-[18px] rounded-[22px] bg-fg p-[22px] text-bg max-[420px]:col-span-2">
+          <div data-bobby-block className="flex flex-col justify-between gap-[18px] rounded-[22px] bg-fg p-[22px] text-bg max-[420px]:col-span-2">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <ellipse cx="12" cy="5.5" rx="8" ry="3" />
               <path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />

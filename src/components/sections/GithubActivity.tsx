@@ -16,7 +16,7 @@ export async function GithubActivity({ locale }: { locale: Locale }) {
   const { total, weeks, counts } = contributions;
   return (
     <section aria-label={t("title")} className="reveal mx-auto max-w-[1120px] px-6 pb-24">
-      <div className="rounded-[28px] border border-line bg-surface px-7 pt-7 pb-[22px] max-sm:px-5">
+      <div data-bobby-block className="rounded-[28px] border border-line bg-surface px-7 pt-7 pb-[22px] max-sm:px-5">
         <div className="mb-[18px] flex flex-wrap justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 font-semibold">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

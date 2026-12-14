@@ -5,9 +5,10 @@ import { useRef, type MutableRefObject, type RefObject } from "react";
 import * as THREE from "three";
 import { SW } from "./switch-spot";
 import type { Bounds, Throw } from "./throw";
+import { PPU } from "./ppu";
 
-/** Pixels per world unit: the same scale the 200×150 stage canvas had (150 px for 2.99 units). */
-export const PPU = 150 / (2 * 4.6 * Math.tan(THREE.MathUtils.degToRad(18)));
+export { PPU };
+
 const CAM_Z = 4.6;
 const RADIUS = 1.3; // Bobby's body, hands and fur, for the screen edges
 const STAGE = { w: 220, h: 190 }; // box around Bobby, with room for hops and his hands

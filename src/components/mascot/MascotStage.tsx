@@ -224,7 +224,7 @@ export function MascotStage() {
     };
   }, [ready]);
 
-  // while he runs home he goes behind the page, and the cards turn to frosted glass
+  // while he runs home he passes behind the page's blocks, seen faintly through them (DepthShade)
   const onBehind = useCallback((behind: boolean) => {
     if (behind) document.documentElement.dataset.bobby = "behind";
     else delete document.documentElement.dataset.bobby;

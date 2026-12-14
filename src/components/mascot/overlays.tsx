@@ -17,8 +17,16 @@ export type Overlay = {
   prepare?: (rect: DOMRect, delta: number, t: number) => void;
 };
 
-type Slot = { overlay: Overlay; drawn: [number, number, number, number] | null };
+type Slot = { overlay: Overlay; drawn: [number, number, number, number] | null; late: DOMRect | null };
 const Ctx = createContext<Slot[] | null>(null);
+
+type Rect = { left: number; top: number; right: number; bottom: number };
+/** Where DepthShade laid its frosted glass in the last frame (CSS px boxes); empty when none. */
+export type GlassCover = { boxes: Rect[] };
+const GlassCtx = createContext<GlassCover>({ boxes: [] });
+/** The glass boxes, written by DepthShade and read here to draw an overlay over the glass. */
+export const useGlassCover = () => useContext(GlassCtx);
+const meets = (a: Rect, b: Rect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /** Registers an overlay for as long as the calling component is mounted. */
 export function useOverlay(overlay: Overlay) {
@@ -29,7 +37,7 @@ export function useOverlay(overlay: Overlay) {
   });
   useEffect(() => {
     if (!slots) return;
-    const slot: Slot = { overlay: { ...ref.current, rect: () => ref.current.rect(), prepare: (...a) => ref.current.prepare?.(...a) }, drawn: null };
+    const slot: Slot = { overlay: { ...ref.current, rect: () => ref.current.rect(), prepare: (...a) => ref.current.prepare?.(...a) }, drawn: null, late: null };
     slots.push(slot);
     return () => {
       slots.splice(slots.indexOf(slot), 1);
@@ -41,11 +49,14 @@ export function useOverlay(overlay: Overlay) {
  * Takes the render over (a priority-1 frame callback): first wipes Bobby's box (the scissor
  * ViewRig set), then draws every overlay in its own box, then Bobby on top of them all without
  * clearing again, so an overlay never wipes him and his hand reaches over the switch.
+ * An overlay where the frosted glass lies (he runs behind the card the switch sits on) is drawn
+ * after the glass instead (priority 3), over him: the glass blurs only him, never the switch.
  */
 export function Overlays({ children }: { children: ReactNode }) {
   const gl = useThree((s) => s.gl);
   const [slots] = useState<Slot[]>(() => []);
   const saved = useMemo(() => new THREE.Vector4(), []);
+  const [cover] = useState<GlassCover>(() => ({ boxes: [] }));
 
   useEffect(() => {
     gl.autoClear = false;
@@ -80,8 +91,12 @@ export function Overlays({ children }: { children: ReactNode }) {
       slot.overlay.prepare?.(r!, delta, state.clock.elapsedTime);
       gl.setScissor(...box);
       gl.clear();
-      gl.setViewport(r!.left, H - r!.bottom, r!.width, r!.height);
-      gl.render(slot.overlay.scene, slot.overlay.camera);
+      // under last frame's glass: leave the box empty for Bobby and draw it after the glass
+      slot.late = cover.boxes.some((b) => meets(b, r!)) ? r : null;
+      if (!slot.late) {
+        gl.setViewport(r!.left, H - r!.bottom, r!.width, r!.height);
+        gl.render(slot.overlay.scene, slot.overlay.camera);
+      }
       slot.drawn = box;
     }
 
@@ -92,7 +107,30 @@ export function Overlays({ children }: { children: ReactNode }) {
     gl.render(state.scene, state.camera);
   }, 1);
 
-  return <Ctx.Provider value={slots}>{children}</Ctx.Provider>;
+  useFrame((state) => {
+    if (!slots.some((s) => s.late)) return;
+    const { width: W, height: H } = state.size;
+    const scissorOn = gl.getScissorTest();
+    gl.getScissor(saved);
+    gl.setScissorTest(true);
+    for (const slot of slots) {
+      const r = slot.late;
+      if (!r || !slot.drawn) continue;
+      gl.setScissor(...slot.drawn);
+      gl.clear(false, true, false); // its own depth; the colour (blurred Bobby) stays under it
+      gl.setViewport(r.left, H - r.bottom, r.width, r.height);
+      gl.render(slot.overlay.scene, slot.overlay.camera);
+    }
+    gl.setViewport(0, 0, W, H);
+    gl.setScissor(saved);
+    gl.setScissorTest(scissorOn);
+  }, 3);
+
+  return (
+    <GlassCtx.Provider value={cover}>
+      <Ctx.Provider value={slots}>{children}</Ctx.Provider>
+    </GlassCtx.Provider>
+  );
 }
 
 /** The part of a screen box inside the canvas, as a scissor box (x, y from the bottom, w, h). */

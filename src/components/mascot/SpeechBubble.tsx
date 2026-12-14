@@ -3,14 +3,16 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import { useTranslations } from "next-intl";
 import type { Say, SayExtra } from "./MascotScene";
 import type { Layout } from "./ViewRig";
+import { placeBubble } from "./bubble-place";
 
 const SHOW_MS = 2400;
 const CALM_GAP_MS = 6000; // between chatty lines (idle, switch)
 const REACT_GAP_MS = 900; // reactions (a poke, a stroke, a throw, his naps) can come quicker
 // petting is a reaction too: "hehe" right after a poke must still show
-const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "yawn", "doze", "jolt", "asleep", "wake"];
+const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "held", "yawn", "doze", "jolt", "asleep", "wake"];
 // "soothed" is the first happy stroke after the pokes: it answers at once, with the pet lines
-const URGENT: Say[] = ["hello", "angry", "egg", "eggStep", "wake", "soothed"]; // always replace what he was saying
+// "thrown" replaces the "held" complaint at once, however quick the throw (the hand let go)
+const URGENT: Say[] = ["hello", "angry", "egg", "eggStep", "wake", "soothed", "held", "thrown"]; // always replace what he was saying
 const SPIN = "✻ "; // lines starting with it get Claude Code's spinner in front
 const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry face
 
@@ -83,7 +85,13 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
     let raf = 0;
     const follow = () => {
       const { headX, headY } = layout.current;
-      if (el.current) el.current.style.transform = `translate(${headX}px, ${headY}px) translate(-50%, -100%)`;
+      const b = el.current;
+      if (b) {
+        // kept on screen: along the edges, and under him at the top (bubble-place.ts)
+        const vw = document.documentElement; // without the scrollbar, unlike innerWidth
+        const { x, y } = placeBubble(headX, headY, b.offsetWidth, b.offsetHeight, vw.clientWidth, vw.clientHeight);
+        b.style.transform = `translate(${x}px, ${y}px)`;
+      }
       raf = requestAnimationFrame(follow);
     };
     follow();

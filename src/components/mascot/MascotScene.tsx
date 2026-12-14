@@ -8,10 +8,13 @@ import { Eye, MOODS, type EyeShape } from "./Eye";
 import { PRESS_UP, SW } from "./switch-spot";
 import { Strands } from "./Strands";
 import { step, type Throw } from "./throw";
+import { createThrowTalk, throwTalk, type ThrowSay, type ThrowTalk } from "./throw-talk";
 import { reachable, useGrab } from "./useGrab";
 import { FooterGufi } from "./FooterGufi";
 import { FrameDriver } from "./FrameDriver";
 import { Overlays } from "./overlays";
+import { DepthShade } from "./DepthShade";
+import { useShadowTexture } from "./shadow-texture";
 import { Switch3D } from "./Switch3D";
 import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
 import { walkOffsetPx } from "./walk";
@@ -30,7 +33,7 @@ const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 type Mood = "normal" | "feliz" | "dor" | "irritado" | "bravo" | "furioso" | "susto" | "sono";
 /** What Bobby says in a bubble; the stage picks the words (messages bobby.*). */
 export type Say =
-  | "hello" | "poke" | "angry" | "egg" | "eggStep" | "pet" | "soothed" | "thrown" | "landed" | "switchOn" | "switchOff" | "idle"
+  | "hello" | "poke" | "angry" | "egg" | "eggStep" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
   | "yawn" | "doze" | "jolt" | "asleep" | "wake"
   | "hush"; // not a line: the happy face came, so an angry bubble goes away with the angry face
 export type SayExtra = { filled: number; total: number; done: boolean };
@@ -38,25 +41,11 @@ const HAND_Z = 0.13; // the pressing hand, in front of the switch plane (units)
 const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway
 const CLICKS_KEY = "bobby-clicks";
 
-function useShadowTexture() {
-  return useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 128;
-    const g = c.getContext("2d")!;
-    const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grd.addColorStop(0, "rgba(10,10,12,0.3)");
-    grd.addColorStop(1, "rgba(10,10,12,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  }, []);
-}
-
 type State = {
   squash: number; vel: number; hurtT: number; pet: number; surpriseT: number;
   glanceT: number; glance: [number, number]; mood: Mood; shake: number;
   pressT0: number; pressed: boolean; happyT: number; pokeAt: boolean; behind: boolean; shade: number;
-  holdUntil: number; framed: boolean; walking: number; lastMode: string; nextIdle: number; petSaid: number;
+  holdUntil: number; framed: boolean; walking: number; talk: ThrowTalk; nextIdle: number; petSaid: number;
   /** poked since the last time a stroke made him happy: that first happy stroke speaks at once */
   needsSoothe: boolean; petFace: boolean; heartsAt: number; pressDark: boolean;
   sleep: SleepStage | null; idleSaid: number;
@@ -110,7 +99,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
   const expr = useRef<EyeShape>({ ...MOODS.normal });
   const st = useRef<State>({
     squash: 1, vel: 0, hurtT: 0, pet: 0, surpriseT: 0, glanceT: 0,
-    glance: [0, 0], mood: "normal", shake: 0, pressT0: -10, pressed: false, happyT: 0, pokeAt: false, behind: false, shade: 1, holdUntil: 0, framed: false, walking: 0, lastMode: "home", nextIdle: 18, petSaid: -100, needsSoothe: false, petFace: false, heartsAt: -100, pressDark: false, sleep: null, idleSaid: 0,
+    glance: [0, 0], mood: "normal", shake: 0, pressT0: -10, pressed: false, happyT: 0, pokeAt: false, behind: false, shade: 1, holdUntil: 0, framed: false, walking: 0, talk: createThrowTalk(), nextIdle: 18, petSaid: -100, needsSoothe: false, petFace: false, heartsAt: -100, pressDark: false, sleep: null, idleSaid: 0,
   });
 
   useFrame((state, delta) => {
@@ -160,11 +149,8 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     }
     const lvl = levelOf(angerAt(feel.current, t));
     // bubbles for what just happened (the stage rate-limits and picks the words)
-    if (f.mode !== s.lastMode) {
-      if (f.mode === "flying" && s.lastMode === "held") onSay?.("thrown");
-      if (f.mode === "dizzy") onSay?.("landed");
-      s.lastMode = f.mode;
-    }
+    const thrownSay = throwTalk(s.talk, f.mode, t); // "ei, me solta!" while held (throw-talk.ts)
+    if (thrownSay) onSay?.(thrownSay);
     // he chats now and then by himself; the third line teases the secret (🥚?), never the first
     if (t > s.nextIdle) {
       s.nextIdle = t + 20 + Math.random() * 15;
@@ -451,6 +437,7 @@ export default function MascotScene(scene: SceneProps) {
       <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} />
       <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />
       <Overlays>
+        <DepthShade th={scene.th} layout={scene.layout} />
         <group ref={root}>
           <Plush {...scene} />
         </group>

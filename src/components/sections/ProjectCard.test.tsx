@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pt from "@/messages/pt.json";
 import { projects, type Project } from "@/lib/projects";
 import { ProjectCard } from "./ProjectCard";
+import { isBroken } from "./ProjectMedia";
 
 const juridique = projects.find((p) => p.id === "juridique")!;
 
@@ -29,7 +30,6 @@ describe("ProjectCard (worst-case texts)", () => {
     const h3 = container.querySelector("h3")!;
     expect(h3.className).toContain("line-clamp-2");
     expect(h3.className).toContain("wrap-anywhere");
-    expect(h3.getAttribute("title")).toBe(juridique.name);
     const p = container.querySelector("p")!;
     expect(p.className).toContain("line-clamp-4");
     expect(p.className).toContain("wrap-anywhere");
@@ -56,5 +56,24 @@ describe("ProjectCard (worst-case texts)", () => {
     fireEvent.error(img);
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByRole("img", { name: "Tela do Juridique" }).textContent).toBe(juridique.name);
+  });
+
+  it("treats an image that failed before hydration as broken", () => {
+    const img = document.createElement("img");
+    Object.defineProperty(img, "complete", { value: true, configurable: true });
+    Object.defineProperty(img, "naturalWidth", { value: 0, configurable: true });
+    expect(isBroken(img)).toBe(true);
+    Object.defineProperty(img, "naturalWidth", { value: 1120 });
+    expect(isBroken(img)).toBe(false);
+    expect(isBroken(null)).toBe(false);
+  });
+
+  it("replaces only the theme variant that failed", () => {
+    const banestes = projects.find((p) => p.id === "banestes")!;
+    const { container } = renderCard(banestes);
+    const [light, dark] = container.querySelectorAll("img");
+    fireEvent.error(dark);
+    expect(container.querySelector("img")).toBe(light);
+    expect(container.querySelector('[role="img"]')!.className).toContain("theme-dark-only");
   });
 });

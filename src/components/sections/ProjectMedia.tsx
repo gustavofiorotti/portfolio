@@ -6,15 +6,25 @@ import { BrandLogo } from "@/components/header/BrandLogo";
 import type { Project } from "@/lib/projects";
 
 /** An image that failed before hydration never fires React's onError: check it on mount too. */
-const broken = (img: HTMLImageElement | null) => !!img && img.complete && img.naturalWidth === 0;
+export const isBroken = (img: HTMLImageElement | null) => !!img && img.complete && img.naturalWidth === 0;
 
-/** The card's picture: the site's own logo, one image, or one per theme; the name if it fails. */
+/** What a missing file (a renamed asset, a 404) shows instead of an empty block: the project's name. */
+function Fallback({ label, name, className = "" }: { label: string; name: string; className?: string }) {
+  // the outer box takes the theme class (it sets display), the inner one centers the name
+  return (
+    <div role="img" aria-label={label} className={`h-full w-full ${className}`}>
+      <div className="flex h-full w-full items-center justify-center p-10">
+        <span className="line-clamp-2 text-center font-display text-[clamp(26px,5vw,40px)] font-semibold tracking-[-0.04em] text-muted wrap-anywhere">{name}</span>
+      </div>
+    </div>
+  );
+}
+
+/** The card's picture: the site's own logo, one image, or one per theme; the name if one fails. */
 export function ProjectMedia({ project, alt, name }: { project: Project; alt: string; name: string }) {
-  const [failed, setFailed] = useState(false);
-  const onError = useCallback(() => setFailed(true), []);
-  const check = useCallback((img: HTMLImageElement | null) => {
-    if (broken(img)) setFailed(true);
-  }, []);
+  // failures are kept per file: the hidden theme's image only loads (and can fail) once it shows
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const fail = useCallback((src: string) => setFailed((f) => (f.has(src) ? f : new Set(f).add(src))), []);
   const { image } = project;
 
   if (image.kind === "self") {
@@ -33,26 +43,28 @@ export function ProjectMedia({ project, alt, name }: { project: Project; alt: st
     );
   }
 
-  if (failed) {
-    // a missing file (a renamed asset, a 404) shows the project's name instead of an empty block
-    return (
-      <div role="img" aria-label={alt || name} className="flex h-full w-full items-center justify-center p-10">
-        <span className="line-clamp-2 text-center font-display text-[clamp(26px,5vw,40px)] font-semibold tracking-[-0.04em] text-muted wrap-anywhere">{name}</span>
-      </div>
-    );
-  }
-
   const fit = image.fit === "cover" ? "object-cover" : "object-contain";
+  const label = alt || name;
   // the file's own size goes on the <img>; the box (aspect-video) still decides how it is drawn
-  const common = { width: image.width, height: image.height, sizes: "(max-width: 560px) 100vw, 560px", onError, ref: check };
-  const box = `absolute inset-0 h-full w-full ${fit}`;
-  if (image.kind === "themed") {
-    return (
-      <>
-        <Image src={image.light} alt={alt} {...common} className={`theme-light-only ${box}`} />
-        <Image src={image.dark} alt={alt} {...common} className={`theme-dark-only ${box}`} />
-      </>
+  const picture = (src: string, theme = "") =>
+    failed.has(src) ? (
+      <Fallback key={src} label={label} name={name} className={theme} />
+    ) : (
+      <Image
+        key={src}
+        src={src}
+        alt={alt}
+        width={image.width}
+        height={image.height}
+        sizes="(max-width: 560px) 100vw, 560px"
+        onError={() => fail(src)}
+        ref={(img) => {
+          if (isBroken(img)) fail(src);
+        }}
+        className={`${theme} absolute inset-0 h-full w-full ${fit}`}
+      />
     );
-  }
-  return <Image src={image.src} alt={alt} {...common} className={box} />;
+
+  if (image.kind === "themed") return <>{[picture(image.light, "theme-light-only"), picture(image.dark, "theme-dark-only")]}</>;
+  return picture(image.src);
 }

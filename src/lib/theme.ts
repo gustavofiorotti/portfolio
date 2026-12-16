@@ -2,7 +2,10 @@ export type Theme = "light" | "dark";
 export const THEME_KEY = "theme";
 export const INTRO_KEY = "intro-seen";
 
-/** The page background of each theme (--bg in globals.css; a test keeps them equal), for <meta name="theme-color">. */
+/**
+ * The page background of each theme, for <meta name="theme-color">. The one place colors are
+ * written outside globals.css: a meta tag cannot read a CSS variable. A test keeps them equal to --bg.
+ */
 export const THEME_COLOR: Record<Theme, string> = { light: "#fafaf9", dark: "#131211" };
 
 /** Browser chrome (Safari's tab bar, Android's status bar) follows the theme chosen on the page. */

@@ -79,7 +79,7 @@ export function ProjectCard({ project }: { project: Project }) {
               does not stretch its neighbor in the row; long words and URLs break instead of
               overflowing (wrap-anywhere, since break-words does not shrink a flex item) */}
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h3 className="m-0 line-clamp-2 min-w-0 font-display text-[26px] font-semibold tracking-[-0.03em] wrap-anywhere" title={name}>
+            <h3 className="m-0 line-clamp-2 min-w-0 font-display text-[26px] font-semibold tracking-[-0.03em] wrap-anywhere">
               <a
                 href={href}
                 target="_blank"

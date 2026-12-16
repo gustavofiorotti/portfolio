@@ -8,23 +8,18 @@ import { GithubActivity } from "@/components/sections/GithubActivity";
 import { Projects } from "@/components/sections/Projects";
 import { HeroActions } from "./HeroActions";
 import { Intro } from "./Intro";
+import { MAIN_ID, SkipLink } from "./SkipLink";
 import { MascotStage } from "@/components/mascot/MascotStage";
 
 export async function HomePage({ locale }: { locale: Locale }) {
   const t = await getTranslations({ locale });
   return (
     <>
-      {/* first stop of the Tab key: jumps over the header straight to the content */}
-      <a
-        href="#conteudo"
-        className="sr-only rounded-full bg-fg px-4 py-2 text-sm font-semibold text-bg focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:outline-2 focus:outline-offset-2 focus:outline-fg"
-      >
-        {t("nav.skipToContent")}
-      </a>
+      <SkipLink label={t("nav.skipToContent")} />
       <Intro />
       <Header />
       <MascotStage />
-      <main id="conteudo" tabIndex={-1} className="outline-none">
+      <main id={MAIN_ID} tabIndex={-1} className="outline-none">
         <section id="topo" className="mx-auto flex max-w-[1120px] flex-col items-center gap-7 px-6 pt-40 pb-24 text-center">
           <h1 className="font-display text-[clamp(56px,10vw,136px)] leading-[0.94] font-semibold tracking-[-0.055em]">
             <span className="block">Gustavo</span>

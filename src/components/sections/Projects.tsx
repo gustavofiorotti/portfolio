@@ -66,8 +66,10 @@ export function Projects() {
         {filtering && shown.length > 0 && <ClearFiltersButton label={t("clearFilters")} onClear={clear} />}
       </div>
 
+      {/* the grid is a named container: the cards clamp their description by its width, i.e. by
+          how many columns it has (2 from 2 × 480 + 24 = 984px; see ProjectCard) */}
       {shown.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,480px),1fr))] gap-6">
+        <div className="@container/projects grid grid-cols-[repeat(auto-fill,minmax(min(100%,480px),1fr))] gap-6">
           {shown.map((project, i) => (
             // the entry animation lives on this wrapper, never on the card that tilts
             <motion.div

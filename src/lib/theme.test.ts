@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { THEME_KEY, themeInitScript } from "./theme";
+import { THEME_COLOR, THEME_KEY, themeInitScript } from "./theme";
 
 const run = () => new Function(themeInitScript)();
 
@@ -56,5 +57,30 @@ describe("opening flag", () => {
     sessionStorage.setItem("intro-seen", "1");
     run();
     expect(document.documentElement.dataset.intro).toBeUndefined();
+  });
+});
+
+describe("theme-color", () => {
+  afterEach(() => {
+    localStorage.clear();
+    document.head.innerHTML = "";
+    delete document.documentElement.dataset.theme;
+    vi.unstubAllGlobals();
+  });
+
+  it("matches --bg of each theme in globals.css", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const bg = (block: string) => css.match(new RegExp(`${block}\\s*\\{[^}]*?--bg:\\s*(#[0-9a-f]{6})`, "i"))?.[1];
+    expect(bg(":root")).toBe(THEME_COLOR.light);
+    expect(bg(':root\\[data-theme="dark"\\]')).toBe(THEME_COLOR.dark);
+  });
+
+  it("follows the saved theme, not the system one", () => {
+    document.head.innerHTML = '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131211">';
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    localStorage.setItem(THEME_KEY, "dark");
+    run();
+    const colors = [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute("content"));
+    expect(colors).toEqual([THEME_COLOR.dark, THEME_COLOR.dark]);
   });
 });

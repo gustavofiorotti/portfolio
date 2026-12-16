@@ -1,7 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/locales";
 import { SITE_URL } from "@/lib/site";
+import { THEME_COLOR } from "@/lib/theme";
+
+/**
+ * theme-color before any script runs follows the system theme; the inline theme script and every
+ * switch then set both tags to the theme the page actually shows.
+ */
+export const siteViewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
+};
 
 /**
  * Title, description and share card for a locale. The share card is the image with only his name

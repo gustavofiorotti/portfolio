@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { isWebKitEngine } from "./browser";
-import { THEME_KEY, type Theme } from "./theme";
+import { THEME_COLOR, THEME_KEY, type Theme } from "./theme";
 
 const THEME_EVENT = "themechange";
 
@@ -21,6 +21,7 @@ function applyTheme(theme: Theme) {
   const html = document.documentElement;
   html.classList.add("theme-switching");
   html.dataset.theme = theme;
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", THEME_COLOR[theme]));
   void html.offsetHeight; // commit the new colors while transitions are off
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }));
 }

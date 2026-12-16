@@ -75,8 +75,9 @@ export function ProjectCard({ project }: { project: Project }) {
         </div>
         <div className="flex flex-col gap-3 px-[26px] pt-6 pb-[26px]">
           {/* the period sits beside the title while both fit and wraps below it otherwise: it is
-              never cut. The title stops at 2 lines and the description at 4, so one long text
-              does not stretch its neighbor in the row; long words and URLs break instead of
+              never cut. The title stops at 2 lines; the description at 4 when the grid has 2
+              columns (one long text would stretch its neighbor in the row) and at 8 in a single
+              column, where the approved texts must not be cut (Gustavo, 16/12); long words and URLs break instead of
               overflowing (wrap-anywhere, since break-words does not shrink a flex item) */}
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="m-0 line-clamp-2 min-w-0 font-display text-[26px] font-semibold tracking-[-0.03em] wrap-anywhere">
@@ -92,7 +93,7 @@ export function ProjectCard({ project }: { project: Project }) {
             </h3>
             {period && <span className="max-w-full font-mono text-xs text-muted wrap-anywhere">{period}</span>}
           </div>
-          {desc && <p className="m-0 line-clamp-4 text-[15px] leading-relaxed text-muted wrap-anywhere">{desc}</p>}
+          {desc && <p className="m-0 line-clamp-8 text-[15px] @min-[984px]/projects:line-clamp-4 leading-relaxed text-muted wrap-anywhere">{desc}</p>}
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label={t("stack")}>
             {project.tags.map((tag) => (
               <li key={tag} className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">

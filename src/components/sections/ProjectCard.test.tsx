@@ -25,13 +25,14 @@ describe("ProjectCard (worst-case texts)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("clamps the title to 2 lines and the description to 4, breaking long words", () => {
+  it("clamps the title to 2 lines and the description to 4 in two columns (8 in one), breaking long words", () => {
     const { container } = renderCard(juridique, { desc: "https://example.com/" + "a".repeat(300) });
     const h3 = container.querySelector("h3")!;
     expect(h3.className).toContain("line-clamp-2");
     expect(h3.className).toContain("wrap-anywhere");
     const p = container.querySelector("p")!;
-    expect(p.className).toContain("line-clamp-4");
+    expect(p.className).toContain("line-clamp-8");
+    expect(p.className).toContain("@min-[984px]/projects:line-clamp-4");
     expect(p.className).toContain("wrap-anywhere");
   });
 

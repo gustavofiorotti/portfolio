@@ -1,47 +1,16 @@
 "use client";
 
-import Image from "next/image";
 import { useRef, useState, type PointerEvent } from "react";
 import { motion, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { useLocale, useTranslations } from "next-intl";
 import { projectName, type Project } from "@/lib/projects";
-import { BrandLogo } from "@/components/header/BrandLogo";
 import { MorphLink } from "@/components/ui/MorphLink";
+import { ProjectMedia } from "./ProjectMedia";
 import { useTouchTilt } from "./useTouchTilt";
 
 // back-to-rest spring with a little overshoot, like the mockup's cubic-bezier(.34,1.56,.64,1)
 const SPRING = { stiffness: 260, damping: 20, mass: 0.6 };
 const HOVER_SHADOW = "0 34px 70px -34px var(--shadow-lift)";
-
-function ProjectMedia({ project, alt }: { project: Project; alt: string }) {
-  const { image } = project;
-  if (image.kind === "self") {
-    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-4">
-        {/* its own clock (8.6 s, started half a cycle in), so it never mirrors the header logo */}
-        <BrandLogo size={76} cycle={8.6} phase={4.3} />
-        <span className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 font-mono text-[15px] font-medium text-fg">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <rect x="5" y="11" width="14" height="10" rx="2" />
-            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-          </svg>
-          gus.poke.site
-        </span>
-      </div>
-    );
-  }
-  const fit = image.fit === "cover" ? "object-cover" : "object-contain";
-  const sizes = "(max-width: 560px) 100vw, 560px";
-  if (image.kind === "themed") {
-    return (
-      <>
-        <Image src={image.light} alt={alt} fill sizes={sizes} className={`theme-light-only ${fit}`} />
-        <Image src={image.dark} alt={alt} fill sizes={sizes} className={`theme-dark-only ${fit}`} />
-      </>
-    );
-  }
-  return <Image src={image.src} alt={alt} fill sizes={sizes} className={fit} />;
-}
 
 /** Large project card: 3D tilt following the mouse, scale 1.025, image parallax and a one-shot sheen. */
 export function ProjectCard({ project }: { project: Project }) {
@@ -60,6 +29,10 @@ export function ProjectCard({ project }: { project: Project }) {
   const key = `items.${project.id}` as const;
   const href = project.online ?? project.code;
   const note = t.has(`${key}.note`) ? t(`${key}.note`) : null;
+  // an empty field is left out, so it never leaves a gap behind
+  const period = t.has(`${key}.period`) ? t(`${key}.period`).trim() : "";
+  const desc = t.has(`${key}.desc`) ? t(`${key}.desc`).trim() : "";
+  const name = projectName(project, locale);
 
   function onMove(e: PointerEvent<HTMLElement>) {
     if (reduce || e.pointerType !== "mouse") return;
@@ -92,7 +65,7 @@ export function ProjectCard({ project }: { project: Project }) {
       <div className="flex h-full flex-col overflow-hidden rounded-[27px]">
         <div className="relative aspect-video overflow-hidden bg-card">
           <motion.div className="absolute -inset-3" style={{ x: imgX, y: imgY }}>
-            <ProjectMedia project={project} alt={t(`${key}.alt`)} />
+            <ProjectMedia project={project} alt={t(`${key}.alt`)} name={name} />
           </motion.div>
           {project.image.kind === "self" && (
             <span className="absolute top-4 left-4 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent">
@@ -101,21 +74,25 @@ export function ProjectCard({ project }: { project: Project }) {
           )}
         </div>
         <div className="flex flex-col gap-3 px-[26px] pt-6 pb-[26px]">
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 className="m-0 font-display text-[26px] font-semibold tracking-[-0.03em]">
+          {/* the period sits beside the title while both fit and wraps below it otherwise: it is
+              never cut. The title stops at 2 lines and the description at 4, so one long text
+              does not stretch its neighbor in the row; long words and URLs break instead of
+              overflowing (wrap-anywhere, since break-words does not shrink a flex item) */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 className="m-0 line-clamp-2 min-w-0 font-display text-[26px] font-semibold tracking-[-0.03em] wrap-anywhere" title={name}>
               <a
                 href={href}
                 target="_blank"
                 rel="noopener"
                 className="project-stretch outline-none"
-                aria-label={t(project.online ? "ariaOnline" : "ariaCode", { name: projectName(project, locale) })}
+                aria-label={t(project.online ? "ariaOnline" : "ariaCode", { name })}
               >
-                {projectName(project, locale)}
+                {name}
               </a>
             </h3>
-            <span className="font-mono text-xs whitespace-nowrap text-muted">{t(`${key}.period`)}</span>
+            {period && <span className="max-w-full font-mono text-xs text-muted wrap-anywhere">{period}</span>}
           </div>
-          <p className="m-0 text-[15px] leading-relaxed text-muted">{t(`${key}.desc`)}</p>
+          {desc && <p className="m-0 line-clamp-4 text-[15px] leading-relaxed text-muted wrap-anywhere">{desc}</p>}
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label={t("stack")}>
             {project.tags.map((tag) => (
               <li key={tag} className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">

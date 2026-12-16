@@ -8,6 +8,7 @@ import { ToastHost } from "@/components/ui/Toast";
 import { AnimatedFavicon } from "./AnimatedFavicon";
 import { DevTools } from "./DevTools";
 import { ScrollJumps } from "./ScrollJumps";
+import { ThemeColorSync } from "./ThemeColorSync";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const interTight = Inter_Tight({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-inter-tight" });
@@ -32,6 +33,7 @@ export async function RootShell({ locale, children }: { locale: Locale; children
           <ToastHost />
           <AnimatedFavicon />
           <ScrollJumps />
+          <ThemeColorSync />
           {/* visual feedback toolbar for the agent, local dev only */}
           <DevTools />
         </NextIntlClientProvider>

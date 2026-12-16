@@ -53,6 +53,17 @@ describe("setTheme", () => {
     expect(document.documentElement.classList.contains("theme-switching")).toBe(false);
   });
 
+  it("points the browser's theme-color at the new theme's background", async () => {
+    document.head.innerHTML = '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131211">';
+    const { setTheme } = await import("./theme-client");
+    const colors = () => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute("content"));
+    setTheme("dark");
+    expect(colors()).toEqual(["#131211", "#131211"]);
+    setTheme("light");
+    expect(colors()).toEqual(["#fafaf9", "#fafaf9"]);
+    document.head.innerHTML = "";
+  });
+
   it("with View Transitions applies inside the callback and ignores a skipped transition", async () => {
     let done!: () => void;
     const finished = new Promise<void>((r) => (done = r));

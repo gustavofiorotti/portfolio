@@ -1,8 +1,9 @@
 /** Project data that does not depend on the locale. Texts live in messages under `projects.items.<id>`. */
-type ProjectImage =
+/** width and height are the file's own pixels: the <img> carries them, so its box is known early. */
+export type ProjectImage =
   | { kind: "self" }
-  | { kind: "single"; src: string; fit: "cover" | "contain" }
-  | { kind: "themed"; light: string; dark: string; fit: "cover" | "contain" };
+  | { kind: "single"; src: string; fit: "cover" | "contain"; width: number; height: number }
+  | { kind: "themed"; light: string; dark: string; fit: "cover" | "contain"; width: number; height: number };
 
 export type Project = {
   id: "portfolio" | "juridique" | "maonaobra" | "uvvendas" | "banestes";
@@ -42,21 +43,21 @@ export const projects: readonly Project[] = [
     id: "juridique",
     name: "juridiQue",
     tags: ["Python", "Flask", "SQL Server", "Gemini"],
-    image: { kind: "single", src: "/projects/juridique.webp", fit: "cover" },
+    image: { kind: "single", src: "/projects/juridique.webp", fit: "cover", width: 1120, height: 630 },
     code: "https://github.com/gustavofiorotti/juridiQue",
   },
   {
     id: "maonaobra",
     name: "Mão na Obra",
     tags: ["React", "TypeScript", "Vitest"],
-    image: { kind: "single", src: "/projects/maonaobra.webp", fit: "cover" },
+    image: { kind: "single", src: "/projects/maonaobra.webp", fit: "cover", width: 1120, height: 630 },
     online: "https://maonaobra.vercel.app",
   },
   {
     id: "uvvendas",
     name: "UVVendas",
     tags: ["React", "TypeScript", "Tailwind CSS"],
-    image: { kind: "single", src: "/projects/uvvendas.webp", fit: "contain" },
+    image: { kind: "single", src: "/projects/uvvendas.webp", fit: "contain", width: 1120, height: 424 },
     online: "https://ecommerce-uvv.vercel.app",
   },
   {
@@ -68,6 +69,8 @@ export const projects: readonly Project[] = [
       light: "/projects/banestes-light.webp",
       dark: "/projects/banestes-dark.webp",
       fit: "cover",
+      width: 1120,
+      height: 630,
     },
     online: "https://gustavofiorotti.github.io/projetoBanestes",
     code: "https://github.com/gustavofiorotti/projetoBanestes",

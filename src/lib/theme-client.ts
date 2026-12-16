@@ -17,11 +17,18 @@ function currentTheme(): Theme {
 let intended: Theme | null = null; // the theme last asked for, even before the page shows it
 let switchId = 0; // only the latest switch may turn element transitions back on
 
+/** Points every theme-color tag at the theme's background; skips tags already right (no observer loop). */
+export function syncThemeColor(theme: Theme) {
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+    if (m.getAttribute("content") !== THEME_COLOR[theme]) m.setAttribute("content", THEME_COLOR[theme]);
+  });
+}
+
 function applyTheme(theme: Theme) {
   const html = document.documentElement;
   html.classList.add("theme-switching");
   html.dataset.theme = theme;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", THEME_COLOR[theme]));
+  syncThemeColor(theme);
   void html.offsetHeight; // commit the new colors while transitions are off
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }));
 }

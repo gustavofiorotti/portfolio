@@ -57,6 +57,20 @@ describe("searchScore by category", () => {
     expect(lucy("pr")).toBe(score("Lucy: ver online", "pr"));
   });
 
+  it("a word that only starts with the category does not list it", () => {
+    const linkedin = item("Abrir LinkedIn", "link", "links", "link");
+    expect(github("linkedin")).toBe(0);
+    expect(github("linkx")).toBe(0);
+    expect(lucy("projetor")).toBe(0);
+    expect(linkedin("linkedin")).toBeGreaterThan(0);
+  });
+
+  it("takes the category's own plural without a plural name", () => {
+    const actionOnly = item("Copiar e-mail", "ação");
+    expect(actionOnly("acoes")).toBeGreaterThan(0);
+    expect(github("links")).toBeGreaterThan(0);
+  });
+
   it("a label that has the word still matches outside its category", () => {
     expect(github("link")).toBeGreaterThan(0);
     expect(siteLink("link")).toBeGreaterThan(0);

@@ -38,10 +38,16 @@ export const categoryKeywords = (...names: string[]) => names.map((n) => CATEGOR
 /** Shortest start of a category name that selects it, so "pr" does not already hide the menu. */
 const MIN_CATEGORY_PREFIX = 3;
 
-/** True when word names the category: a start of it ("proj") or the name with an ending ("projetos"). */
+/** The category's own plural endings (s, es, and ão → ões): "links", "idiomas", "acoes". */
+const pluralForms = (category: string) => [`${category}s`, `${category}es`, ...(category.endsWith("ao") ? [`${category.slice(0, -2)}oes`] : [])];
+
+/**
+ * True when word names the category: the start of it as typed ("lin", "proj") or one of its plurals
+ * ("projetos", "acoes"). A word that only starts with the category ("linkedin", "projetor") does not.
+ */
 function namesCategory(word: string, category: string): boolean {
   if (word.length < MIN_CATEGORY_PREFIX) return false;
-  return category.startsWith(word) || word.startsWith(category);
+  return category.startsWith(word) || pluralForms(category).includes(word);
 }
 
 /**

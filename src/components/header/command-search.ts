@@ -23,9 +23,40 @@ function lettersFit(query: string, text: string): boolean {
  * "luz" and the theme item showed up instead of "Nada encontrado". A match now needs every
  * letter of the search, as many times as typed, in the item's label or in one of its keywords.
  */
-export function searchScore(value: string, search: string, keywords?: string[]): number {
+function textScore(value: string, search: string, keywords: string[]): number {
   const score = defaultFilter(value, search, keywords);
   if (!score) return 0;
   const query = plain(search);
-  return [value, ...(keywords ?? [])].some((text) => lettersFit(query, plain(text))) ? score : 0;
+  return [value, ...keywords].some((text) => lettersFit(query, plain(text))) ? score : 0;
+}
+
+/** Marks a keyword as a category name: it is matched as a word, never fuzzily. */
+const CATEGORY_MARK = "\u0000category:";
+/** The keywords that tag an item with its category names (e.g. "project" and "projeto"). */
+export const categoryKeywords = (...names: string[]) => names.map((n) => CATEGORY_MARK + plain(n));
+
+/** Shortest start of a category name that selects it, so "pr" does not already hide the menu. */
+const MIN_CATEGORY_PREFIX = 3;
+
+/** True when word names the category: a start of it ("proj") or the name with an ending ("projetos"). */
+function namesCategory(word: string, category: string): boolean {
+  if (word.length < MIN_CATEGORY_PREFIX) return false;
+  return category.startsWith(word) || word.startsWith(category);
+}
+
+/**
+ * Score for one item. The search may start with a category name ("projeto", "ação", "navegar",
+ * or the English one): then every item of that category matches, and the rest of the search
+ * ("projeto lucy") narrows them by label. An item still matches by its label alone, so "link"
+ * keeps "Copiar link do site" next to the links.
+ */
+export function searchScore(value: string, search: string, keywords: string[] = []): number {
+  const categories = keywords.filter((k) => k.startsWith(CATEGORY_MARK)).map((k) => k.slice(CATEGORY_MARK.length));
+  const words = keywords.filter((k) => !k.startsWith(CATEGORY_MARK));
+  const byText = textScore(value, search, words);
+  const [first = "", ...rest] = plain(search).trim().split(/\s+/);
+  if (!categories.some((c) => namesCategory(first, c))) return byText;
+  const narrow = rest.join(" ");
+  const byCategory = narrow ? textScore(value, narrow, words) : 1;
+  return Math.max(byText, byCategory);
 }

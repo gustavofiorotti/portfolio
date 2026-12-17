@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plain, searchScore } from "./command-search";
+import { categoryKeywords, plain, searchScore } from "./command-search";
 
 const score = (label: string, search: string) => searchScore(label, search, [plain(label)]);
 
@@ -27,5 +27,38 @@ describe("searchScore", () => {
 
   it("an empty search matches everything, as in cmdk", () => {
     expect(score("Abrir X", "")).toBeGreaterThan(0);
+  });
+});
+
+describe("searchScore by category", () => {
+  const item = (label: string, ...names: string[]) => (search: string) => searchScore(label, search, [plain(label), ...categoryKeywords(...names)]);
+  const lucy = item("Lucy: ver online", "projeto", "project");
+  const email = item("Copiar e-mail", "ação", "ações", "action");
+  const siteLink = item("Copiar link do site", "ação", "action");
+  const github = item("Abrir GitHub", "link", "link");
+
+  it("the category name lists every item of it, in either language", () => {
+    for (const search of ["projeto", "Projeto", "project", "proj", "projetos", " projeto "]) expect(lucy(search), search).toBeGreaterThan(0);
+    for (const search of ["ação", "acao", "acoes", "action"]) expect(email(search), search).toBeGreaterThan(0);
+    expect(email("projeto")).toBe(0);
+  });
+
+  it("the rest of the search narrows the category by label", () => {
+    expect(lucy("projeto lucy")).toBeGreaterThan(0);
+    expect(lucy("projeto online")).toBeGreaterThan(0);
+    expect(lucy("projeto código")).toBe(0);
+    expect(email("ação e-mail")).toBeGreaterThan(0);
+    expect(email("ação tema")).toBe(0);
+  });
+
+  it("needs three letters before a prefix counts as a category", () => {
+    // below that, only the label counts, as without categories
+    expect(email("ac")).toBe(score("Copiar e-mail", "ac"));
+    expect(lucy("pr")).toBe(score("Lucy: ver online", "pr"));
+  });
+
+  it("a label that has the word still matches outside its category", () => {
+    expect(github("link")).toBeGreaterThan(0);
+    expect(siteLink("link")).toBeGreaterThan(0);
   });
 });

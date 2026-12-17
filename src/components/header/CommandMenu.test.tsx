@@ -137,4 +137,25 @@ describe("CommandMenu", () => {
     expect(options.some((o) => o?.startsWith("Ver currículo"))).toBe(true);
     expect(options.some((o) => o?.startsWith("Baixar currículo"))).toBe(true);
   });
+
+  it("typing a category lists only its group, and the rest of the search narrows it", async () => {
+    setup("MacIntel", true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Abrir menu de comandos (⌘K)" })));
+    const search = screen.getByPlaceholderText("O que você procura?");
+    await act(async () => fireEvent.change(search, { target: { value: "projeto" } }));
+    const projects = screen.getAllByRole("option").map((o) => o.textContent);
+    // "Ir para Projetos" stays: its own label has the word
+    expect(projects.filter((o) => o !== "Ir para Projetos").every((o) => / ver (online|código)$/.test(o ?? ""))).toBe(true);
+    expect(projects.length).toBeGreaterThan(2);
+    // cmdk keeps empty groups mounted, only hidden
+    const shown = (heading: string) => !screen.getByText(heading).closest<HTMLElement>("[cmdk-group]")?.hidden;
+    expect(shown("projeto")).toBe(true);
+    expect(shown("ação")).toBe(false);
+    await act(async () => fireEvent.change(search, { target: { value: "ações" } }));
+    const actions = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(actions).toEqual(expect.arrayContaining(["Copiar e-mail", "Ver currículo"]));
+    expect(actions.some((o) => o?.startsWith("Abrir"))).toBe(false);
+    await act(async () => fireEvent.change(search, { target: { value: "projeto código" } }));
+    expect(screen.getAllByRole("option").every((o) => o.textContent?.endsWith("ver código"))).toBe(true);
+  });
 });

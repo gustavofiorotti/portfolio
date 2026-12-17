@@ -158,4 +158,34 @@ describe("CommandMenu", () => {
     await act(async () => fireEvent.change(search, { target: { value: "projeto código" } }));
     expect(screen.getAllByRole("option").every((o) => o.textContent?.endsWith("ver código"))).toBe(true);
   });
+
+  it("types the start of a category by hand, and a word that only starts with one does not list it", async () => {
+    setup("MacIntel", true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Abrir menu de comandos (⌘K)" })));
+    const search = screen.getByPlaceholderText("O que você procura?");
+    const options = () => screen.queryAllByRole("option").map((o) => o.textContent);
+    await act(async () => fireEvent.change(search, { target: { value: "lin" } }));
+    expect(options()).toEqual(expect.arrayContaining(["Abrir LinkedIn", "Abrir GitHub", "Abrir X", "Abrir Instagram"]));
+    await act(async () => fireEvent.change(search, { target: { value: "nav" } }));
+    expect(options().filter((o) => o?.startsWith("Ir para")).length).toBeGreaterThan(2);
+    await act(async () => fireEvent.change(search, { target: { value: "linkedin" } }));
+    expect(options()).toEqual(["Abrir LinkedIn"]);
+  });
+
+  it("understands the English category names on the English site", async () => {
+    setup("MacIntel", true, "en");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open command menu (⌘K)" })));
+    const search = screen.getByPlaceholderText("What are you looking for?");
+    const options = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
+    for (const word of ["project", "projects"]) {
+      await act(async () => fireEvent.change(search, { target: { value: word } }));
+      expect(options().filter((o) => !o.startsWith("Go to")).every((o) => / view (live|code)$/.test(o)), word).toBe(true);
+      expect(options().length, word).toBeGreaterThan(2);
+    }
+    await act(async () => fireEvent.change(search, { target: { value: "navigation" } }));
+    expect(options().filter((o) => o.startsWith("Go to")).length).toBeGreaterThan(2);
+    await act(async () => fireEvent.change(search, { target: { value: "action" } }));
+    expect(options()).toEqual(expect.arrayContaining(["Copy e-mail", "View résumé"]));
+    expect(options().some((o) => o.startsWith("Open "))).toBe(false);
+  });
 });

@@ -296,6 +296,13 @@ html { scroll-behavior: smooth; }
   .cmd-content[data-state],
   .cmd-overlay[data-state] { animation: none; }
 }
+/* group titles: the category names the search also understands ("projeto", "ação"...) */
+.cmd-group [cmdk-group-heading] {
+  padding: 10px 12px 4px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
 .cmd-item[data-selected="true"] {
   background: var(--chip);
 }

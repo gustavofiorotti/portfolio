@@ -58,6 +58,13 @@
       "link": "link",
       "language": "language",
       "project": "project"
+    },
+    "groupsPlural": {
+      "navigate": "navigation",
+      "action": "actions",
+      "link": "links",
+      "language": "languages",
+      "project": "projects"
     }
   },
   "projects": {

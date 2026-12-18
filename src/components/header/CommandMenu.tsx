@@ -1,11 +1,11 @@
 "use client";
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, use, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { homePath, type Locale } from "@/i18n/locales";
 import { CONTACT, SOCIAL_LINKS, type SocialId } from "@/lib/contact";
-import { plain, searchScore } from "./command-search";
+import { categoryKeywords, plain, searchScore } from "./command-search";
 import { copyText } from "@/lib/copy";
 import { smoothScrollTo } from "@/lib/motion-utils";
 import { toggleTheme, useTheme } from "@/lib/theme-client";
@@ -126,38 +126,42 @@ export function CommandMenu() {
         </div>
         <Command.List className="cmd-list overflow-y-auto overscroll-contain p-2">
           <Command.Empty className="px-3 py-5 text-sm text-muted">{t("empty")}</Command.Empty>
-          {SECTION_IDS.map((id) => (
-            <Item key={id} label={t("goTo", { section: nav(id) })} group={t("groups.navigate")} onSelect={run(() => smoothScrollTo(id, 72))} />
-          ))}
-          {PROJECT_LINKS.map((p) => (
+          <Group id="navigate">
+            {SECTION_IDS.map((id) => (
+              <Item key={id} label={t("goTo", { section: nav(id) })} onSelect={run(() => smoothScrollTo(id, 72))} />
+            ))}
+          </Group>
+          <Group id="project">
+            {PROJECT_LINKS.map((p) => (
+              <Item
+                key={p.key}
+                label={t(p.kind === "online" ? "projectOnline" : "projectCode", { name: projectName(p, locale) })}
+                onSelect={run(() => openTab(p.href))}
+              />
+            ))}
+          </Group>
+          <Group id="action">
+            <Item label={t("copyEmail")} onSelect={run(async () => showToast((await copyText(CONTACT.email)) ? t("emailCopied") : CONTACT.email))} />
             <Item
-              key={p.key}
-              label={t(p.kind === "online" ? "projectOnline" : "projectCode", { name: projectName(p, locale) })}
-              group={t("groups.project")}
-              onSelect={run(() => openTab(p.href))}
+              label={t("copySiteLink")}
+              onSelect={run(async () => {
+                const url = siteUrl(homePath(locale));
+                showToast((await copyText(url)) ? t("siteLinkCopied") : url);
+              })}
             />
-          ))}
-          <Item
-            label={t("copyEmail")}
-            group={t("groups.action")}
-            onSelect={run(async () => showToast((await copyText(CONTACT.email)) ? t("emailCopied") : CONTACT.email))}
-          />
-          <Item
-            label={t("copySiteLink")}
-            group={t("groups.action")}
-            onSelect={run(async () => {
-              const url = siteUrl(homePath(locale));
-              showToast((await copyText(url)) ? t("siteLinkCopied") : url);
-            })}
-          />
-          <Item label={t("viewResume")} group={t("groups.action")} onSelect={() => runAfterClose(openResume)} />
-          <Item label={t("downloadResume")} group={t("groups.action")} onSelect={run(() => downloadFile(resumeDownload(RESUME_URLS[locale])))} />
-          <Item label={dark ? t("lightOn") : t("lightOff")} group={t("groups.action")} onSelect={run(toggleTheme)} />
-          {/* sound on/off goes here, next to the theme switch, once the site has sounds */}
-          {SOCIAL_LINKS.map(({ id, href }) => (
-            <Item key={id} label={t(SOCIAL_LABEL[id])} group={t("groups.link")} onSelect={run(() => openTab(href))} />
-          ))}
-          <Item label={t("otherLanguage")} group={t("groups.language")} onSelect={run(() => router.push(homePath(other)))} />
+            <Item label={t("viewResume")} onSelect={() => runAfterClose(openResume)} />
+            <Item label={t("downloadResume")} onSelect={run(() => downloadFile(resumeDownload(RESUME_URLS[locale])))} />
+            <Item label={dark ? t("lightOn") : t("lightOff")} onSelect={run(toggleTheme)} />
+            {/* sound on/off goes here, next to the theme switch, once the site has sounds */}
+          </Group>
+          <Group id="link">
+            {SOCIAL_LINKS.map(({ id, href }) => (
+              <Item key={id} label={t(SOCIAL_LABEL[id])} onSelect={run(() => openTab(href))} />
+            ))}
+          </Group>
+          <Group id="language">
+            <Item label={t("otherLanguage")} onSelect={run(() => router.push(homePath(other)))} />
+          </Group>
         </Command.List>
         <div className="cmd-keys flex gap-4 border-t border-line px-4 py-2.5 font-mono text-xs text-muted">
           <span>↑↓ {t("hintNavigate")}</span>
@@ -181,12 +185,27 @@ function downloadFile(href: string) {
   a.remove();
 }
 
-function Item({ label, group, onSelect }: { label: string; group: string; onSelect: () => void }) {
+type GroupId = "navigate" | "project" | "action" | "link" | "language";
+// each item knows its group's names (the shown one, its plural and the English id), to be found by them
+const GroupContext = createContext<string[]>([]);
+
+/** A titled block of the menu; typing its name ("projeto", "ação"...) lists only its items. */
+function Group({ id, children }: { id: GroupId; children: ReactNode }) {
+  const t = useTranslations("cmd");
+  const name = t(`groups.${id}`);
+  return (
+    <Command.Group heading={name} className="cmd-group">
+      <GroupContext value={categoryKeywords(name, t(`groupsPlural.${id}`), id)}>{children}</GroupContext>
+    </Command.Group>
+  );
+}
+
+function Item({ label, onSelect }: { label: string; onSelect: () => void }) {
+  const category = use(GroupContext);
   return (
     // keywords without accents, so "curriculo" or "codigo" still find "currículo" and "código"
-    <Command.Item value={label} keywords={[plain(label)]} onSelect={onSelect} className="cmd-item flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-[15px]">
-      <span>{label}</span>
-      <span className="font-mono text-xs text-muted">{group}</span>
+    <Command.Item value={label} keywords={[plain(label), ...category]} onSelect={onSelect} className="cmd-item flex cursor-pointer items-center rounded-xl px-3 py-2.5 text-[15px]">
+      {label}
     </Command.Item>
   );
 }

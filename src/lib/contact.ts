@@ -1,7 +1,7 @@
 /** Public contact points, in the order the dock shows them (by importance). */
 export const CONTACT = {
   email: "zgustavof@gmail.com",
-  linkedin: "https://www.linkedin.com/in/gustavofiorotti",
+  linkedin: "https://www.linkedin.com/in/fiorotti",
   x: "https://x.com/gufiorotti",
   github: "https://github.com/gustavofiorotti",
   instagram: "https://www.instagram.com/gufiorotti",

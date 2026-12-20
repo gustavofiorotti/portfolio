@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from "react";
 import pt from "@/messages/pt.json";
 import en from "@/messages/en.json";
 import { BrandLogo } from "@/components/header/BrandLogo";
 import { AddressLine } from "./AddressLine";
-import { ANGRY_MS, FALLEN_LEVEL, LIT_MS, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple, type Fallen, type Topple } from "./bobby-slam";
+import { FALLEN_LEVEL } from "./bobby-slam";
 import { DIGITS, planBurst } from "./led-flicker";
 import { localeFromPath, notFoundTitle } from "./locale";
+import { useBobbySlam } from "./useBobbySlam";
 import { useDarkRoom } from "./useDarkRoom";
 import "@/components/mascot/switch.css";
 import "./not-found.css";
@@ -15,8 +16,6 @@ import "./not-found.css";
 const TEXT = { pt: pt.notFound, en: en.notFound };
 const HOME = { pt: "/", en: "/en" };
 
-
-type Mood = "calm" | "shock" | "angry" | "smug";
 
 const noSubscribe = () => () => {};
 const REDUCE = "(prefers-reduced-motion: reduce)";
@@ -46,15 +45,8 @@ export function NotFoundScene() {
   const path = useSyncExternalStore(noSubscribe, () => window.location.pathname, () => "");
   const locale = path ? localeFromPath(path) : "pt";
   const reduce = useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE).matches, () => false);
-  const [lit, setLit] = useState(false);
-  const [mood, setMood] = useState<Mood>("calm");
-  const [lean, setLean] = useState(false);
   const [blink, setBlink] = useState(false);
   const [squint, setSquint] = useState(false);
-  const [away, setAway] = useState(false);
-  const [fallen, setFallen] = useState<Fallen | null>(null);
-  const [knocked, setKnocked] = useState<Topple["knocked"]>({});
-  const [tilt, setTilt] = useState(false);
 
   const root = useRef<HTMLDivElement>(null);
   const ledBox = useRef<HTMLDivElement>(null);
@@ -63,13 +55,11 @@ export function NotFoundScene() {
   const hand = useRef<HTMLSpanElement>(null);
   const four = useRef<HTMLSpanElement>(null);
   const home = useRef<HTMLDivElement>(null);
-  const letters = useRef<(HTMLSpanElement | null)[]>([]);
-  const timers = useRef<number[]>([]);
-  // how many times Bobby has turned the light off in this visit
-  const offs = useRef(0);
   const room = useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace: setSquint });
 
   const { canvas, aim: aimAt, setDark, dip, setLed: spill } = room;
+  const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home }), []);
+  const { lit, mood, lean, away, fallen, knocked, tilt, press } = useBobbySlam(slamRefs, { reduce, setDark, dip });
   const setLed = useCallback(
     (digit: number, level: number) => {
       spill(digit, level);
@@ -124,95 +114,6 @@ export function NotFoundScene() {
     };
   }, [reduce]);
 
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-
-  const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
-
-  const press = () => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    if (lit) {
-      // the visitor can turn it off too
-      setDark(true);
-      setLit(false);
-      setLean(false);
-      setMood("calm");
-      return;
-    }
-    // the visitor turns the light on; Bobby only ever turns it off, angry
-    const slam = offs.current === 1;
-    setDark(false);
-    setLit(true);
-    setLean(false);
-    setMood("shock");
-    // the room light catches with a single dip, never a strobe
-    if (!reduce) later(dip, 160);
-    later(() => setMood("angry"), ANGRY_MS);
-    later(() => {
-      if (!reduce) {
-        setLean(true);
-        reach(slam);
-      }
-    }, LIT_MS);
-    const off = offDelay(slam, reduce);
-    later(lightsOff, off);
-    later(() => setMood("smug"), off + 1400);
-    later(() => setMood("calm"), off + 4200);
-  };
-
-  const lightsOff = () => {
-    setDark(true);
-    setLit(false);
-    setLean(false);
-    setMood("angry");
-    offs.current += 1;
-    if (offs.current === 2) topple();
-  };
-
-  /**
-   * Bobby's right hand flies to the top half of the rocker and back, squashing on it. While it is
-   * away his picture loses the part the hand covered and fur from beside it fills the spot
-   * (data-away), so nothing of the hand stays on his body.
-   */
-  const reach = (slam: boolean) => {
-    const el = hand.current;
-    const target = switchBox.current?.querySelector(".mascot-half-top") ?? switchBox.current;
-    if (!el || !target || typeof el.animate !== "function") return;
-    const from = el.getBoundingClientRect();
-    const to = target.getBoundingClientRect();
-    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    const ms = slam ? SLAM_MS : REACH_MS;
-    setAway(true);
-    el.animate(handKeyframes(dx, dy, slam), { duration: ms });
-    later(() => setAway(false), ms);
-  };
-
-  /** The second slam: the last 4 falls to the floor, knocking the address and the button. */
-  const topple = () => {
-    const el = four.current;
-    const page = root.current;
-    if (!el || !page) return;
-    const plan = planTopple({
-      four: el.getBoundingClientRect(),
-      letters: letters.current.filter((l): l is HTMLSpanElement => !!l).map((l) => l.getBoundingClientRect()),
-      home: home.current?.getBoundingClientRect() ?? null,
-      floor: page.getBoundingClientRect(),
-      phone: window.innerWidth < 768,
-    });
-    // reduced motion: the end state, at once
-    if (reduce || typeof el.animate !== "function") {
-      setKnocked(plan.knocked);
-      setTilt(true);
-      setFallen(plan.fallen);
-      return;
-    }
-    el.animate(fallKeyframes(plan.fallen), { duration: plan.landAt });
-    later(() => setKnocked(plan.knocked), plan.knockAt);
-    later(() => setTilt(true), plan.tiltAt);
-    later(() => setFallen(plan.fallen), plan.landAt);
-  };
-
   const aim = (e: PointerEvent) => aimAt(e.clientX, e.clientY);
   // keyboard users get the flashlight on the control they reach, so its focus ring shows
   const aimFocus = (e: FocusEvent<HTMLElement>) => {
@@ -250,7 +151,7 @@ export function NotFoundScene() {
         <h1 className="sr-only">
           <Both k="title" />
         </h1>
-        <AddressLine path={path} knocked={knocked} letterRef={(i) => (el) => void (letters.current[i] = el)} />
+        <AddressLine path={path} knocked={knocked} />
         <p className="nf-message">
           <Both k="message" />
         </p>

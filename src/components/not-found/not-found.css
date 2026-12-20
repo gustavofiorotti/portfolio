@@ -126,6 +126,8 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   /* lit by the sign above it */
   opacity: calc(0.72 + 0.28 * var(--led));
 }
+/* room under the last line for the letters the fallen 4 knocked down, short of a hidden third line */
+.nf-path[data-knocked="true"] { padding-bottom: 0.12em; margin-bottom: -0.12em; }
 .nf-host { color: var(--muted); }
 
 .nf-message {

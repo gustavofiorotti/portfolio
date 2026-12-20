@@ -1,0 +1,150 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { ANGRY_MS, LIT_MS, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple, type Fallen, type Topple } from "./bobby-slam";
+
+export type Mood = "calm" | "shock" | "angry" | "smug";
+
+type Refs = {
+  root: RefObject<HTMLElement | null>;
+  switchBox: RefObject<HTMLElement | null>;
+  hand: RefObject<HTMLElement | null>;
+  four: RefObject<HTMLElement | null>;
+  home: RefObject<HTMLElement | null>;
+};
+
+/** Where the last 4 lies once it has fallen, measured from where it stood on the sign. */
+function measureTopple({ root, home }: Refs, el: HTMLElement): Topple | null {
+  const page = root.current;
+  if (!page) return null;
+  return planTopple({
+    four: el.getBoundingClientRect(),
+    letters: [...page.querySelectorAll(".nf-letter")].map((l) => l.getBoundingClientRect()),
+    home: home.current?.getBoundingClientRect() ?? null,
+    floor: page.getBoundingClientRect(),
+    phone: window.innerWidth < 768,
+  });
+}
+
+/**
+ * The room light and Bobby (bobby-slam.ts): the visitor turns the light on, Bobby angrily turns it
+ * off; the second time he slams the switch and the last 4 falls, knocking the address and the home
+ * button until the page reloads. While his hand or the 4 is moving the switch ignores clicks, so a
+ * click can't cut the sequence short (a hand stuck away, a 4 that never lands).
+ */
+export function useBobbySlam(refs: Refs, { reduce, setDark, dip }: { reduce: boolean; setDark: (dark: boolean) => void; dip: () => void }) {
+  const [lit, setLit] = useState(false);
+  const [mood, setMood] = useState<Mood>("calm");
+  const [lean, setLean] = useState(false);
+  const [away, setAway] = useState(false);
+  const [fallen, setFallen] = useState<Fallen | null>(null);
+  const [knocked, setKnocked] = useState<Topple["knocked"]>({});
+  const [tilt, setTilt] = useState(false);
+  const timers = useRef<number[]>([]);
+  // how many times Bobby has turned the light off in this visit
+  const offs = useRef(0);
+  // the hand on its way to the switch, or the 4 falling
+  const busy = useRef(false);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // a turned phone or a resized window: lay the fallen 4 on the new floor
+  useEffect(() => {
+    if (!fallen) return;
+    const onResize = () => {
+      const el = refs.four.current;
+      if (!el || busy.current) return;
+      const was = el.style.transform;
+      el.style.transform = "none";
+      const plan = measureTopple(refs, el);
+      el.style.transform = was;
+      if (plan) setFallen(plan.fallen);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [fallen, refs]);
+
+  const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
+
+  const reach = (slam: boolean) => {
+    const el = refs.hand.current;
+    const target = refs.switchBox.current?.querySelector(".mascot-half-top") ?? refs.switchBox.current;
+    if (!el || !target || typeof el.animate !== "function") return;
+    const from = el.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const ms = slam ? SLAM_MS : REACH_MS;
+    busy.current = true;
+    setAway(true);
+    el.animate(handKeyframes(dx, dy, slam), { duration: ms });
+    later(() => {
+      setAway(false);
+      // a falling 4 keeps the switch busy until it lands
+      if (offs.current !== 2 || reduce) busy.current = false;
+    }, ms);
+  };
+
+  const topple = () => {
+    const el = refs.four.current;
+    const plan = el && measureTopple(refs, el);
+    if (!el || !plan) return;
+    // reduced motion: the end state, at once
+    if (reduce || typeof el.animate !== "function") {
+      setKnocked(plan.knocked);
+      setTilt(true);
+      setFallen(plan.fallen);
+      return;
+    }
+    busy.current = true;
+    el.animate(fallKeyframes(plan.fallen), { duration: plan.landAt });
+    later(() => setKnocked(plan.knocked), plan.knockAt);
+    later(() => setTilt(true), plan.tiltAt);
+    later(() => {
+      setFallen(plan.fallen);
+      busy.current = false;
+    }, plan.landAt);
+  };
+
+  const lightsOff = () => {
+    setDark(true);
+    setLit(false);
+    setLean(false);
+    setMood("angry");
+    offs.current += 1;
+    if (offs.current === 2) topple();
+  };
+
+  const press = () => {
+    if (busy.current) return;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    if (lit) {
+      // the visitor can turn it off too, before Bobby gets there
+      setDark(true);
+      setLit(false);
+      setLean(false);
+      setMood("calm");
+      return;
+    }
+    // the visitor turns the light on; Bobby only ever turns it off, angry
+    const slam = offs.current === 1;
+    setDark(false);
+    setLit(true);
+    setLean(false);
+    setMood("shock");
+    // the room light catches with a single dip, never a strobe
+    if (!reduce) later(dip, 160);
+    later(() => setMood("angry"), ANGRY_MS);
+    later(() => {
+      if (!reduce) {
+        setLean(true);
+        reach(slam);
+      }
+    }, LIT_MS);
+    const off = offDelay(slam, reduce);
+    later(lightsOff, off);
+    later(() => setMood("smug"), off + 1400);
+    later(() => setMood("calm"), off + 4200);
+  };
+
+  return { lit, mood, lean, away, fallen, knocked, tilt, press };
+}

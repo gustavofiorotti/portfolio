@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LIT_MS, offDelay } from "./bobby-slam";
+import { LOOSE_LETTERS } from "./AddressLine";
 import { NotFoundScene } from "./NotFoundScene";
 
 const OFF_MS = offDelay(false, false);
@@ -159,5 +160,54 @@ describe("NotFoundScene", () => {
     act(() => void vi.advanceTimersByTime(LIT_MS));
     expect(root.getAttribute("data-tilt")).toBe("true");
     expect(container.querySelector<HTMLElement>('.nf-digit[data-digit="2"]')!.style.transform).toMatch(/rotate\(96deg\)/);
+  });
+
+  it("ignores the switch while Bobby's hand is out, so the hand always comes back", () => {
+    stubMotion(false);
+    // jsdom has no Web Animations: a stub, so the hand and the fall take their real path
+    Element.prototype.animate = vi.fn() as unknown as Element["animate"];
+    const { container } = render(<NotFoundScene />);
+    const sw = screen.getByRole("button", { name: "Interruptor de luz" });
+    const bobby = container.querySelector(".nf-bobby")!;
+    fireEvent.click(sw);
+    act(() => void vi.advanceTimersByTime(LIT_MS + 200));
+    expect(bobby.getAttribute("data-away")).toBe("true");
+    fireEvent.click(sw);
+    act(() => void vi.advanceTimersByTime(1500));
+    expect(bobby.getAttribute("data-away")).toBe("false");
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("ignores the switch while the 4 falls, so it always lands", () => {
+    stubMotion(false);
+    // jsdom has no Web Animations: a stub, so the hand and the fall take their real path
+    Element.prototype.animate = vi.fn() as unknown as Element["animate"];
+    const { container } = render(<NotFoundScene />);
+    const root = container.firstChild as HTMLElement;
+    const sw = screen.getByRole("button", { name: "Interruptor de luz" });
+    lightAndWait(root, false);
+    fireEvent.click(sw);
+    act(() => void vi.advanceTimersByTime(offDelay(true, false) + 300));
+    // mid-fall
+    fireEvent.click(sw);
+    act(() => void vi.advanceTimersByTime(1500));
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    expect(root.getAttribute("data-tilt")).toBe("true");
+    expect(container.querySelector<HTMLElement>('.nf-digit[data-digit="2"]')!.style.transform).toMatch(/rotate\(96deg\)/);
+  });
+
+  it("draws only the first letters of a long address loose, keeping the whole one for screen readers", () => {
+    stubMotion(false);
+    const long = "/" + "a".repeat(300);
+    window.history.pushState({}, "", long);
+    const { container } = render(<NotFoundScene />);
+    expect(container.querySelectorAll(".nf-letter")).toHaveLength(LOOSE_LETTERS);
+    expect(container.querySelector(".nf-path .sr-only")?.textContent).toBe("gus.poke.site" + long);
+    expect(container.querySelector(".nf-path [aria-hidden]")?.textContent).toBe("gus.poke.site" + long);
+    window.history.pushState({}, "", "/projetos/antigo");
+  });
+
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).animate;
   });
 });

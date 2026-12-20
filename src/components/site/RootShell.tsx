@@ -1,18 +1,14 @@
 import type { ReactNode } from "react";
-import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
 import type { Locale } from "@/i18n/locales";
+import { fontVariables } from "@/lib/fonts";
 import { themeInitScript } from "@/lib/theme";
 import { ToastHost } from "@/components/ui/Toast";
 import { AnimatedFavicon } from "./AnimatedFavicon";
 import { DevTools } from "./DevTools";
 import { ScrollJumps } from "./ScrollJumps";
 import { ThemeColorSync } from "./ThemeColorSync";
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const interTight = Inter_Tight({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-inter-tight" });
-const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
 /** <html> and <body> shared by the PT and EN root layouts. */
 export async function RootShell({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -21,7 +17,7 @@ export async function RootShell({ locale, children }: { locale: Locale; children
   return (
     <html
       lang={locale === "pt" ? "pt-BR" : "en"}
-      className={`${inter.variable} ${interTight.variable} ${mono.variable}`}
+      className={fontVariables}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >

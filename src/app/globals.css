@@ -37,6 +37,12 @@
   --sw-down: linear-gradient(180deg, #d3d0c9 0%, #cac6be 100%);
   --sw-down-shadow: inset 0 3px 5px rgb(60 50 40 / 0.35);
   --sw-band: var(--accent);
+  /* 404 (not-found.css): the LED sign, its unlit panel and its warm light; Bobby's eyes */
+  --led-face: #f7f4ef;
+  --led-off: #2a2724;
+  --led-glow: #ffeedc;
+  --bobby-eye: #1a1311;
+  --room-dark: #070606;
   color-scheme: light;
 }
 

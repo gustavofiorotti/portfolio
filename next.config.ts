@@ -6,6 +6,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   output: "export",
   images: { unoptimized: true },
+  // one 404 page for both root layouts (app/global-not-found.tsx)
+  experimental: { globalNotFound: true },
   turbopack: {
     rules: {
       "*.css": {

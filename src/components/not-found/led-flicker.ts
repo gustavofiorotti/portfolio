@@ -16,10 +16,11 @@ export const DARK_LEVEL = 0.3;
 /**
  * One defect in one digit, followed by its quiet hold, ending lit: 1 to 3 short drops (each period
  * at least MIN_BLINK_GAP_MS) or a brownout that sags and recovers without going dark. Only one
- * digit fails at a time, so the whole sign never blinks at once.
+ * digit fails at a time, so the whole sign never blinks at once. `digits` limits it to the first ones
+ * (after the last 4 has fallen off the sign).
  */
-export function planBurst(rand: () => number = Math.random): Burst {
-  const digit = Math.min(DIGITS - 1, Math.floor(rand() * DIGITS));
+export function planBurst(rand: () => number = Math.random, digits: number = DIGITS): Burst {
+  const digit = Math.min(digits - 1, Math.floor(rand() * digits));
   const steps: FlickerStep[] = [];
   if (rand() < 0.3) {
     // brownout: the sign dims, catches, dims again, never a blink

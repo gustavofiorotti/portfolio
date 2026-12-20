@@ -47,6 +47,14 @@ describe("NotFoundScene", () => {
     expect(screen.getByRole("button", { name: "Light switch" })).toBeTruthy();
   });
 
+  it("lets Tab reach Voltar ao início before the switch", () => {
+    stubMotion(false);
+    render(<NotFoundScene />);
+    const home = screen.getByRole("link", { name: "Voltar ao início" });
+    const sw = screen.getByRole("button", { name: "Interruptor de luz" });
+    expect(home.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("turns the room light on for a few seconds, then Bobby turns it off", () => {
     stubMotion(false);
     render(<NotFoundScene />);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from "react";
 import pt from "@/messages/pt.json";
 import en from "@/messages/en.json";
 import { planBurst } from "./led-flicker";
@@ -141,43 +141,15 @@ export function NotFoundScene() {
   };
 
   const aim = (e: PointerEvent) => aimAt(e.clientX, e.clientY);
+  // keyboard users get the flashlight on the control they reach, so its focus ring shows
+  const aimFocus = (e: FocusEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    aimAt(r.left + r.width / 2, r.top + r.height / 2);
+  };
 
   return (
     <div ref={root} className="nf-root" data-lit={lit} onPointerMove={aim} onPointerDown={aim}>
       <title>{notFoundTitle(TEXT[locale].title)}</title>
-      <div className="nf-corner">
-        <div
-          className="nf-bobby"
-          data-mood={mood}
-          data-lean={lean}
-          data-squint={squint && !lit}
-          data-blink={blink}
-          aria-hidden="true"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are unoptimized */}
-          <img src="/not-found/bobby.webp" alt="" width={720} height={720} draggable={false} />
-          <div ref={faceBox} className="nf-face" />
-          <span className="nf-eye nf-eye-l" />
-          <span className="nf-eye nf-eye-r" />
-        </div>
-        <div ref={switchBox} className="nf-switch-slot">
-          <button
-            type="button"
-            className="mascot-switch is-plain"
-            onClick={press}
-            aria-pressed={lit}
-            aria-label={TEXT[locale].lightSwitch}
-          >
-            <span className="mascot-well">
-              <span className="mascot-rocker" data-on={!lit}>
-                <span className="mascot-half mascot-half-top" />
-                <span className="mascot-half mascot-half-bottom" />
-              </span>
-            </span>
-          </button>
-        </div>
-      </div>
-
       <canvas ref={canvas} className="nf-dark" aria-hidden="true" />
 
       <a className="nf-brand" href={HOME[locale]} aria-label={TEXT[locale].brand}>
@@ -205,14 +177,48 @@ export function NotFoundScene() {
           <Both k="message" />
         </p>
         <div className="nf-actions">
-          <a className="nf-home" data-l="pt" href={HOME.pt}>
+          <a className="nf-home" data-l="pt" href={HOME.pt} onFocus={aimFocus}>
             {TEXT.pt.home}
           </a>
-          <a className="nf-home" data-l="en" href={HOME.en} lang="en">
+          <a className="nf-home" data-l="en" href={HOME.en} lang="en" onFocus={aimFocus}>
             {TEXT.en.home}
           </a>
         </div>
       </main>
+
+      <div className="nf-corner">
+        <div
+          className="nf-bobby"
+          data-mood={mood}
+          data-lean={lean}
+          data-squint={squint && !lit}
+          data-blink={blink}
+          aria-hidden="true"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are unoptimized */}
+          <img src="/not-found/bobby.webp" alt="" width={720} height={720} draggable={false} />
+          <div ref={faceBox} className="nf-face" />
+          <span className="nf-eye nf-eye-l" />
+          <span className="nf-eye nf-eye-r" />
+        </div>
+        <div ref={switchBox} className="nf-switch-slot">
+          <button
+            type="button"
+            className="mascot-switch is-plain"
+            onClick={press}
+            onFocus={aimFocus}
+            aria-pressed={lit}
+            aria-label={TEXT[locale].lightSwitch}
+          >
+            <span className="mascot-well">
+              <span className="mascot-rocker" data-on={!lit}>
+                <span className="mascot-half mascot-half-top" />
+                <span className="mascot-half mascot-half-bottom" />
+              </span>
+            </span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

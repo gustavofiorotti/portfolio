@@ -3,15 +3,22 @@
 .nf-root {
   --led: 1;
   --bob: clamp(170px, min(22vw, 36vh), 330px);
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
-  /* dragging a finger moves the flashlight instead of scrolling the page */
-  touch-action: none;
+  /* a finger dragged over the page moves the flashlight; pinch-zoom still works */
+  touch-action: pinch-zoom;
   transition: background 0.3s ease;
+}
+/* short screens (phone on its side, zoom): the page scrolls, so vertical drags scroll it */
+@media (max-height: 599px) {
+  .nf-root { touch-action: pan-y pinch-zoom; }
 }
 .nf-root[data-lit="true"] { background: var(--surface); }
 
@@ -22,7 +29,7 @@ html[data-locale="en"] [data-l="en"] { display: inline; }
 html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 
 .nf-dark {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 2;
   width: 100%;
@@ -31,10 +38,10 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 }
 
 .nf-brand {
-  position: absolute;
-  top: 24px;
-  left: clamp(24px, 7vw, 120px);
+  position: relative;
   z-index: 3;
+  align-self: flex-start;
+  margin: 24px 0 0 clamp(24px, 7vw, 120px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -46,12 +53,10 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 }
 
 .nf-content {
-  position: absolute;
+  position: relative;
   z-index: 3;
-  left: clamp(24px, 7vw, 120px);
-  right: 24px;
-  top: clamp(88px, 15vh, 170px);
   max-width: 880px;
+  margin: clamp(36px, calc(15vh - 50px), 120px) 24px 0 clamp(24px, 7vw, 120px);
 }
 
 /* the LED sign: heavy block letters, lit face over its own unlit panel */
@@ -132,16 +137,32 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   .nf-home:hover { transform: translateY(-1px); box-shadow: 0 10px 26px var(--shadow-lift); }
 }
 .nf-home:active { transform: scale(0.98); }
-.nf-home:focus-visible, .nf-brand:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+/* keyboard focus: a thick ring, and the flashlight turns to the focused control (NotFoundScene) */
+.nf-home:focus-visible, .nf-brand:focus-visible, .nf-switch-slot .mascot-switch:focus-visible {
+  outline: 3px solid var(--fg);
+  outline-offset: 4px;
+}
 
 /* Bobby and his switch, under the dark, in the lower right */
 .nf-corner {
-  position: absolute;
+  position: relative;
   z-index: 1;
-  right: clamp(16px, 6vw, 110px);
-  bottom: clamp(24px, 9vh, 100px);
+  align-self: flex-end;
   display: flex;
   align-items: center;
+  margin: 32px clamp(16px, 6vw, 110px) clamp(24px, 9vh, 100px) 0;
+  margin-top: auto;
+  padding-top: 32px;
+}
+/* wide and tall: the corner sits on its own, beside the text instead of under it */
+@media (min-width: 768px) and (min-height: 600px) {
+  .nf-corner {
+    position: absolute;
+    right: clamp(16px, 6vw, 110px);
+    bottom: clamp(24px, 9vh, 100px);
+    margin: 0;
+    padding: 0;
+  }
 }
 .nf-bobby {
   position: relative;
@@ -181,9 +202,16 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 
 @media (max-width: 767px) {
   .nf-root { --bob: 170px; }
-  .nf-content { top: 92px; }
+  .nf-content { margin-top: 40px; }
   .nf-led { font-size: min(46vw, 210px); }
-  .nf-corner { right: 20px; bottom: 28px; }
+  .nf-corner { margin-right: 20px; margin-bottom: 28px; }
+}
+
+/* short screens: a smaller sign and less air, so Voltar ao início is in the first view */
+@media (max-height: 599px) {
+  .nf-brand { margin-top: 16px; }
+  .nf-content { margin-top: 20px; }
+  .nf-led { font-size: min(46vw, 210px, 36vh); }
 }
 
 @media (prefers-reduced-motion: reduce) {

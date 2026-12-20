@@ -1,6 +1,12 @@
 /** One step of the faulty LED sign: hold `level` (0 dark … 1 fully lit) for `ms`. */
 export type FlickerStep = { level: number; ms: number };
 
+/** A defect in one digit of "404" (0, 1 or 2): the other two stay steady meanwhile. */
+export type Burst = { digit: number; steps: FlickerStep[] };
+
+/** The sign's digits. */
+export const DIGITS = 3;
+
 /** Start to start, two dark pulses are never closer than this: at most 2.5 blinks per second. */
 export const MIN_BLINK_GAP_MS = 400;
 
@@ -8,10 +14,12 @@ export const MIN_BLINK_GAP_MS = 400;
 export const DARK_LEVEL = 0.3;
 
 /**
- * One defect followed by its quiet hold, ending lit: 1 to 3 short drops (each period at least
- * MIN_BLINK_GAP_MS) or a brownout that sags and recovers without going dark.
+ * One defect in one digit, followed by its quiet hold, ending lit: 1 to 3 short drops (each period
+ * at least MIN_BLINK_GAP_MS) or a brownout that sags and recovers without going dark. Only one
+ * digit fails at a time, so the whole sign never blinks at once.
  */
-export function planBurst(rand: () => number = Math.random): FlickerStep[] {
+export function planBurst(rand: () => number = Math.random): Burst {
+  const digit = Math.min(DIGITS - 1, Math.floor(rand() * DIGITS));
   const steps: FlickerStep[] = [];
   if (rand() < 0.3) {
     // brownout: the sign dims, catches, dims again, never a blink
@@ -27,7 +35,7 @@ export function planBurst(rand: () => number = Math.random): FlickerStep[] {
     }
   }
   steps.push({ level: 1, ms: 1800 + rand() * 3400 });
-  return steps;
+  return { digit, steps };
 }
 
 /** Times (ms from the first step) at which the sign goes dark, for checking the blink rate. */

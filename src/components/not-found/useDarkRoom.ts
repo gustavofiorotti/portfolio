@@ -13,8 +13,8 @@ export type DarkRoom = {
   setDark: (dark: boolean) => void;
   /** The single dip of a room light catching. */
   dip: () => void;
-  /** The LED level (0…1), for the light it spills around. */
-  setLed: (level: number) => void;
+  /** One digit's LED level (0…1), for the light it spills around. */
+  setLed: (digit: number, level: number) => void;
 };
 
 type Options = {
@@ -43,7 +43,7 @@ export function useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace }: Opti
   const target = useRef<Point | null>(null);
   const darkTarget = useRef(1);
   const dark = useRef(1);
-  const led = useRef(1);
+  const led = useRef([1, 1, 1]);
   const onFaceRef = useRef(onFace);
   useEffect(() => {
     onFaceRef.current = onFace;
@@ -109,22 +109,26 @@ export function useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace }: Opti
         beam.addColorStop(1, "rgb(0 0 0 / 0)");
         ctx.fillStyle = beam;
         ctx.fillRect(0, 0, w, h);
-        // the LED lights its surroundings a little, more or less as it flickers
-        const sign = center(ledBox.current);
-        if (sign) {
-          const reach = Math.max(sign.r.width, sign.r.height) * 0.95;
-          const lift = ctx.createRadialGradient(sign.x, sign.y, reach * 0.1, sign.x, sign.y, reach);
-          lift.addColorStop(0, `rgb(0 0 0 / ${0.22 * led.current * d})`);
+        // each digit lights its surroundings a little, more or less as it flickers
+        const digits = ledBox.current?.querySelectorAll<HTMLElement>("[data-digit]") ?? [];
+        digits.forEach((el, i) => {
+          const g = center(el);
+          const level = led.current[i] ?? 1;
+          if (!g || level <= 0) return;
+          const reach = g.r.height * 0.95;
+          ctx.globalCompositeOperation = "destination-out";
+          const lift = ctx.createRadialGradient(g.x, g.y, reach * 0.1, g.x, g.y, reach);
+          lift.addColorStop(0, `rgb(0 0 0 / ${0.14 * level * d})`);
           lift.addColorStop(1, "rgb(0 0 0 / 0)");
           ctx.fillStyle = lift;
           ctx.fillRect(0, 0, w, h);
           ctx.globalCompositeOperation = "source-over";
-          const tint = ctx.createRadialGradient(sign.x, sign.y, reach * 0.1, sign.x, sign.y, reach);
-          tint.addColorStop(0, `rgb(${LED_SPILL} / ${0.05 * led.current * d})`);
+          const tint = ctx.createRadialGradient(g.x, g.y, reach * 0.1, g.x, g.y, reach);
+          tint.addColorStop(0, `rgb(${LED_SPILL} / ${0.03 * level * d})`);
           tint.addColorStop(1, `rgb(${LED_SPILL} / 0)`);
           ctx.fillStyle = tint;
           ctx.fillRect(0, 0, w, h);
-        }
+        });
         ctx.globalCompositeOperation = "source-over";
         const sw = center(switchBox.current);
         if (sw) {
@@ -153,8 +157,8 @@ export function useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace }: Opti
   const dip = useCallback(() => {
     dark.current = 0.55;
   }, []);
-  const setLed = useCallback((level: number) => {
-    led.current = level;
+  const setLed = useCallback((digit: number, level: number) => {
+    led.current[digit] = level;
   }, []);
 
   return { canvas, aim, setDark, dip, setLed };

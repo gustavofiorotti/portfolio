@@ -1,7 +1,11 @@
-/* The 404 (global-not-found): always the dark theme, one screen, no scroll. --led (0…1) is the
-   LED sign's level, set by NotFoundScene as it flickers; the light it spills follows it. */
+/* The 404 (global-not-found): always the dark theme. --l0, --l1, --l2 (0…1) are the levels of
+   the three LED digits, set by NotFoundScene as one of them fails; --led is the sign's average,
+   for the light it throws on the text near it. */
 .nf-root {
-  --led: 1;
+  --l0: 1;
+  --l1: 1;
+  --l2: 1;
+  --led: calc((var(--l0) + var(--l1) + var(--l2)) / 3);
   --bob: clamp(170px, min(22vw, 36vh), 330px);
   position: relative;
   display: flex;
@@ -74,23 +78,27 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   user-select: none;
   -webkit-user-select: none;
 }
+.nf-digit { position: relative; display: inline-block; }
+.nf-digit[data-digit="0"] { --l: var(--l0); }
+.nf-digit[data-digit="1"] { --l: var(--l1); }
+.nf-digit[data-digit="2"] { --l: var(--l2); }
 .nf-led-lit {
   position: absolute;
   inset: 0;
   color: var(--led-face);
-  opacity: var(--led);
+  opacity: var(--l);
   text-shadow:
     0 0 2px color-mix(in srgb, var(--led-glow) 90%, transparent),
     0 0 22px color-mix(in srgb, var(--led-glow) 50%, transparent),
     0 0 70px color-mix(in srgb, var(--led-glow) 28%, transparent);
 }
-/* the light it throws on the wall around it */
+/* the light each digit throws on the wall around it */
 .nf-spill {
   position: absolute;
-  inset: -45% -35%;
+  inset: -45% -60%;
   z-index: -1;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--led-glow) 11%, transparent), transparent);
-  opacity: var(--led);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--led-glow) 8%, transparent), transparent);
+  opacity: var(--l);
   pointer-events: none;
 }
 

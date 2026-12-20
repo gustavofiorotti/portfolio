@@ -6,15 +6,16 @@ function stubMotion(reduce: boolean) {
   vi.stubGlobal("matchMedia", () => ({ matches: reduce, addEventListener: () => {}, removeEventListener: () => {} }));
 }
 
-/** LED levels seen on the root over `ms` of fake time, sampled every 20 ms. */
+/** Digit levels ("l0,l1,l2") seen on the root over `ms` of fake time, sampled every 20 ms. */
 function sampleLed(root: HTMLElement, ms: number) {
   const seen = new Set<string>();
   for (let t = 0; t < ms; t += 20) {
     act(() => void vi.advanceTimersByTime(20));
-    seen.add(root.style.getPropertyValue("--led"));
+    seen.add([0, 1, 2].map((i) => root.style.getPropertyValue(`--l${i}`)).join(","));
   }
   return seen;
 }
+const STEADY = "1.000,1.000,1.000";
 
 describe("NotFoundScene", () => {
   beforeEach(() => {
@@ -74,17 +75,21 @@ describe("NotFoundScene", () => {
     const { container } = render(<NotFoundScene />);
     fireEvent.click(screen.getByRole("button", { name: "Interruptor de luz" }));
     const seen = sampleLed(container.firstChild as HTMLElement, LIT_MS - 100);
-    expect([...seen]).toEqual(["1.000"]);
+    expect([...seen]).toEqual([STEADY]);
   });
 
-  it("flickers in the dark, and never with reduced motion", () => {
+  it("fails one digit at a time in the dark, and never with reduced motion", () => {
     stubMotion(false);
     const lively = render(<NotFoundScene />);
-    expect([...sampleLed(lively.container.firstChild as HTMLElement, 12000)].some((v) => Number(v) < 1)).toBe(true);
+    const states = [...sampleLed(lively.container.firstChild as HTMLElement, 15000)].map((s) => s.split(",").map(Number));
+    const failing = states.filter((levels) => levels.some((v) => v < 1));
+    expect(failing.length).toBeGreaterThan(0);
+    // while one digit fails, the other two hold
+    expect(failing.every((levels) => levels.filter((v) => v < 1).length === 1)).toBe(true);
     lively.unmount();
 
     stubMotion(true);
     const calm = render(<NotFoundScene />);
-    expect([...sampleLed(calm.container.firstChild as HTMLElement, 12000)]).toEqual(["1.000"]);
+    expect([...sampleLed(calm.container.firstChild as HTMLElement, 12000)]).toEqual([STEADY]);
   });
 });

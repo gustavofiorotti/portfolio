@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from "react";
 import pt from "@/messages/pt.json";
 import en from "@/messages/en.json";
-import { planBurst } from "./led-flicker";
+import { DIGITS, planBurst } from "./led-flicker";
 import { localeFromPath, notFoundTitle } from "./locale";
 import { useDarkRoom } from "./useDarkRoom";
 import "@/components/mascot/switch.css";
@@ -59,35 +59,39 @@ export function NotFoundScene() {
 
   const { canvas, aim: aimAt, setDark, dip, setLed: spill } = room;
   const setLed = useCallback(
-    (level: number) => {
-      spill(level);
-      root.current?.style.setProperty("--led", level.toFixed(3));
+    (digit: number, level: number) => {
+      spill(digit, level);
+      root.current?.style.setProperty(`--l${digit}`, level.toFixed(3));
     },
     [spill],
   );
+  const steadyLed = useCallback(() => {
+    for (let i = 0; i < DIGITS; i++) setLed(i, 1);
+  }, [setLed]);
 
-  // the faulty LED: bursts of drops and brownouts, never with the room lit or with reduced motion
+  // the faulty LED: one digit at a time drops out or browns out while the others hold; never with
+  // the room lit or with reduced motion
   useEffect(() => {
-    setLed(1);
+    steadyLed();
     if (lit || reduce) return;
     let t = 0;
-    let steps = planBurst();
+    let burst = planBurst();
     let i = 0;
     const next = () => {
-      if (i >= steps.length) {
-        steps = planBurst();
+      if (i >= burst.steps.length) {
+        burst = planBurst();
         i = 0;
       }
-      const step = steps[i++];
-      setLed(step.level);
+      const step = burst.steps[i++];
+      setLed(burst.digit, step.level);
       t = window.setTimeout(next, step.ms);
     };
     t = window.setTimeout(next, 900);
     return () => {
       clearTimeout(t);
-      setLed(1);
+      steadyLed();
     };
-  }, [lit, reduce, setLed]);
+  }, [lit, reduce, setLed, steadyLed]);
 
   // Bobby blinks now and then
   useEffect(() => {
@@ -160,11 +164,13 @@ export function NotFoundScene() {
 
       <main className="nf-content">
         <div ref={ledBox} className="nf-led" role="img" aria-label="404">
-          <span className="nf-spill" aria-hidden="true" />
-          <span aria-hidden="true">404</span>
-          <span className="nf-led-lit" aria-hidden="true">
-            404
-          </span>
+          {["4", "0", "4"].map((glyph, i) => (
+            <span key={i} className="nf-digit" data-digit={i} aria-hidden="true">
+              <span className="nf-spill" />
+              {glyph}
+              <span className="nf-led-lit">{glyph}</span>
+            </span>
+          ))}
         </div>
         <h1 className="sr-only">
           <Both k="title" />

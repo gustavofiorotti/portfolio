@@ -1,0 +1,214 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import pt from "@/messages/pt.json";
+import en from "@/messages/en.json";
+import { planBurst } from "./led-flicker";
+import { localeFromPath } from "./locale";
+import { useDarkRoom } from "./useDarkRoom";
+import "@/components/mascot/switch.css";
+import "./not-found.css";
+
+const TEXT = { pt: pt.notFound, en: en.notFound };
+const HOME = { pt: "/", en: "/en" };
+
+/** How long the room light stays on before Bobby turns it off again. */
+export const LIT_MS = 4200;
+
+type Mood = "calm" | "shock" | "angry" | "smug";
+
+const noSubscribe = () => () => {};
+const REDUCE = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(cb: () => void) {
+  const mq = window.matchMedia(REDUCE);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+/** Both languages are in the HTML; CSS shows the one <html data-locale> asks for (locale.ts). */
+function Both({ k }: { k: keyof typeof pt.notFound }) {
+  return (
+    <>
+      <span data-l="pt">{TEXT.pt[k]}</span>
+      <span data-l="en" lang="en">{TEXT.en[k]}</span>
+    </>
+  );
+}
+
+/**
+ * The 404: Bobby turned off the lights. A faulty LED "404" lights a little of the dark room; the
+ * cursor or finger is a flashlight. Finding Bobby and his switch turns the room light on for a
+ * few seconds (the LED holds steady), then he turns it off again and the LED goes back to failing.
+ */
+export function NotFoundScene() {
+  const path = useSyncExternalStore(noSubscribe, () => window.location.pathname, () => "");
+  const locale = path ? localeFromPath(path) : "pt";
+  const reduce = useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE).matches, () => false);
+  const [lit, setLit] = useState(false);
+  const [mood, setMood] = useState<Mood>("calm");
+  const [lean, setLean] = useState(false);
+  const [blink, setBlink] = useState(false);
+  const [squint, setSquint] = useState(false);
+
+  const root = useRef<HTMLDivElement>(null);
+  const ledBox = useRef<HTMLDivElement>(null);
+  const switchBox = useRef<HTMLDivElement>(null);
+  const faceBox = useRef<HTMLDivElement>(null);
+  const timers = useRef<number[]>([]);
+  const room = useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace: setSquint });
+
+  const { canvas, aim: aimAt, setDark, dip, setLed: spill } = room;
+  const setLed = useCallback(
+    (level: number) => {
+      spill(level);
+      root.current?.style.setProperty("--led", level.toFixed(3));
+    },
+    [spill],
+  );
+
+  // the faulty LED: bursts of drops and brownouts, never with the room lit or with reduced motion
+  useEffect(() => {
+    setLed(1);
+    if (lit || reduce) return;
+    let t = 0;
+    let steps = planBurst();
+    let i = 0;
+    const next = () => {
+      if (i >= steps.length) {
+        steps = planBurst();
+        i = 0;
+      }
+      const step = steps[i++];
+      setLed(step.level);
+      t = window.setTimeout(next, step.ms);
+    };
+    t = window.setTimeout(next, 900);
+    return () => {
+      clearTimeout(t);
+      setLed(1);
+    };
+  }, [lit, reduce, setLed]);
+
+  // Bobby blinks now and then
+  useEffect(() => {
+    if (reduce) return;
+    let t = 0;
+    const loop = () => {
+      setBlink(true);
+      window.setTimeout(() => setBlink(false), 150);
+      t = window.setTimeout(loop, 2800 + Math.random() * 3000);
+    };
+    t = window.setTimeout(loop, 1800);
+    return () => clearTimeout(t);
+  }, [reduce]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
+
+  const press = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    if (lit) {
+      // the visitor can turn it off too
+      setDark(true);
+      setLit(false);
+      setLean(false);
+      setMood("calm");
+      return;
+    }
+    setDark(false);
+    setLit(true);
+    setLean(false);
+    setMood("shock");
+    // the room light catches with a single dip, never a strobe
+    if (!reduce) later(dip, 160);
+    later(() => setMood("angry"), 900);
+    later(() => setLean(true), LIT_MS);
+    later(() => {
+      setDark(true);
+      setLit(false);
+    }, LIT_MS + 350);
+    later(() => {
+      setLean(false);
+      setMood("smug");
+    }, LIT_MS + 650);
+    later(() => setMood("calm"), LIT_MS + 3200);
+  };
+
+  const aim = (e: PointerEvent) => aimAt(e.clientX, e.clientY);
+
+  return (
+    <div ref={root} className="nf-root" data-lit={lit} onPointerMove={aim} onPointerDown={aim}>
+      <title>{`${TEXT[locale].title} · gus.poke.site`}</title>
+      <div className="nf-corner">
+        <div
+          className="nf-bobby"
+          data-mood={mood}
+          data-lean={lean}
+          data-squint={squint && !lit}
+          data-blink={blink}
+          aria-hidden="true"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are unoptimized */}
+          <img src="/not-found/bobby.webp" alt="" width={720} height={720} draggable={false} />
+          <div ref={faceBox} className="nf-face" />
+          <span className="nf-eye nf-eye-l" />
+          <span className="nf-eye nf-eye-r" />
+        </div>
+        <div ref={switchBox} className="nf-switch-slot">
+          <button
+            type="button"
+            className="mascot-switch is-plain"
+            onClick={press}
+            aria-pressed={lit}
+            aria-label={lit ? TEXT[locale].lightOff : TEXT[locale].lightOn}
+          >
+            <span className="mascot-well">
+              <span className="mascot-rocker" data-on={!lit}>
+                <span className="mascot-half mascot-half-top" />
+                <span className="mascot-half mascot-half-bottom" />
+              </span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <canvas ref={canvas} className="nf-dark" aria-hidden="true" />
+
+      <a className="nf-brand" href={HOME[locale]} aria-label={TEXT[locale].brand}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are unoptimized */}
+        <img src="/brand/logo-3d.webp" alt="" width={26} height={26} />
+        <span>gus.poke.site</span>
+      </a>
+
+      <main className="nf-content">
+        <div ref={ledBox} className="nf-led" role="img" aria-label="404">
+          <span className="nf-spill" aria-hidden="true" />
+          <span aria-hidden="true">404</span>
+          <span className="nf-led-lit" aria-hidden="true">
+            404
+          </span>
+        </div>
+        <h1 className="sr-only">
+          <Both k="title" />
+        </h1>
+        <p className="nf-path">
+          <span className="nf-host">gus.poke.site</span>
+          <span>{path}</span>
+        </p>
+        <p className="nf-message">
+          <Both k="message" />
+        </p>
+        <div className="nf-actions">
+          <a className="nf-home" data-l="pt" href={HOME.pt}>
+            {TEXT.pt.home}
+          </a>
+          <a className="nf-home" data-l="en" href={HOME.en} lang="en">
+            {TEXT.en.home}
+          </a>
+        </div>
+      </main>
+    </div>
+  );
+}

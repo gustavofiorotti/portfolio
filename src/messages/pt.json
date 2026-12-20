@@ -289,5 +289,13 @@
     "close": "Fechar",
     "page": "Currículo de Gustavo Fiorotti, página {n} de {total}",
     "dialog": "Prévia do currículo"
+  },
+  "notFound": {
+    "title": "Página não encontrada",
+    "message": "Este endereço está errado ou não existe.",
+    "home": "Voltar ao início",
+    "lightOn": "Acender a luz",
+    "lightOff": "Apagar a luz",
+    "brand": "gus.poke.site, ir para o início"
   }
 }

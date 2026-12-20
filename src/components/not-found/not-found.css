@@ -69,7 +69,8 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   align-items: center;
   max-width: min(880px, calc(100% - 48px));
   margin: auto 24px;
-  padding: 88px 0 48px;
+  /* the same air above and below, so the group sits on the page's middle (the brand is over the top one) */
+  padding: 88px 0;
   text-align: center;
 }
 
@@ -78,8 +79,6 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   position: relative;
   isolation: isolate;
   width: max-content;
-  /* the letter spacing after the last digit would pull the sign off center */
-  translate: 0.03em 0;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: clamp(132px, 22vw, 320px);
@@ -90,6 +89,9 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   -webkit-user-select: none;
 }
 .nf-digit { position: relative; display: inline-block; }
+/* letter spacing also trails the last glyph: without it there, the sign's box ends where its ink ends,
+   so centering the box centers the 404 */
+.nf-digit:last-child { letter-spacing: 0; }
 .nf-digit[data-digit="0"] { --l: var(--l0); }
 .nf-digit[data-digit="1"] { --l: var(--l1); }
 .nf-digit[data-digit="2"] { --l: var(--l2); }

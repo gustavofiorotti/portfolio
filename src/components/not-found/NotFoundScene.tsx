@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from "react";
 import pt from "@/messages/pt.json";
 import en from "@/messages/en.json";
+import { BrandLogo } from "@/components/header/BrandLogo";
 import { DIGITS, planBurst } from "./led-flicker";
 import { localeFromPath, notFoundTitle } from "./locale";
 import { useDarkRoom } from "./useDarkRoom";
@@ -12,8 +13,13 @@ import "./not-found.css";
 const TEXT = { pt: pt.notFound, en: en.notFound };
 const HOME = { pt: "/", en: "/en" };
 
-/** How long the room light stays on before Bobby turns it off again. */
+/** How long the room light stays on before Bobby reaches for the switch. */
 export const LIT_MS = 4200;
+/** Bobby's hand trip to the switch and back; it presses at PRESS_AT of the way. */
+const REACH_MS = 1100;
+const PRESS_AT = 0.55;
+/** When the room goes dark again, from the visitor's press. */
+export const OFF_MS = LIT_MS + Math.round(REACH_MS * PRESS_AT);
 
 type Mood = "calm" | "shock" | "angry" | "smug";
 
@@ -54,6 +60,7 @@ export function NotFoundScene() {
   const ledBox = useRef<HTMLDivElement>(null);
   const switchBox = useRef<HTMLDivElement>(null);
   const faceBox = useRef<HTMLDivElement>(null);
+  const hand = useRef<HTMLSpanElement>(null);
   const timers = useRef<number[]>([]);
   const room = useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace: setSquint });
 
@@ -132,16 +139,44 @@ export function NotFoundScene() {
     // the room light catches with a single dip, never a strobe
     if (!reduce) later(dip, 160);
     later(() => setMood("angry"), 900);
-    later(() => setLean(true), LIT_MS);
+    // Bobby leans in and his right hand flies to the switch, presses it and comes back; with
+    // reduced motion the light just goes off
+    const off = reduce ? LIT_MS + 350 : OFF_MS;
+    later(() => {
+      setLean(true);
+      if (!reduce) reach();
+    }, LIT_MS);
     later(() => {
       setDark(true);
       setLit(false);
-    }, LIT_MS + 350);
+    }, off);
     later(() => {
       setLean(false);
       setMood("smug");
-    }, LIT_MS + 650);
-    later(() => setMood("calm"), LIT_MS + 3200);
+    }, off + 120);
+    later(() => setMood("calm"), off + 2800);
+  };
+
+  /** The hand's trip to the top half of the rocker (the lit side) and back, with a squash on the press. */
+  const reach = () => {
+    const el = hand.current;
+    const target = switchBox.current?.querySelector(".mascot-half-top") ?? switchBox.current;
+    if (!el || !target || typeof el.animate !== "function") return;
+    const from = el.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const at = (x: number, y: number, sx = 1, sy = 1) => `translate(${x}px, ${y}px) scale(${sx}, ${sy})`;
+    el.animate(
+      [
+        { transform: at(0, 0), easing: "cubic-bezier(.3,.7,.2,1)" },
+        { transform: at(dx, dy), offset: PRESS_AT - 0.1, easing: "ease-in" },
+        { transform: at(dx, dy + 4, 1.1, 0.84), offset: PRESS_AT, easing: "ease-out" },
+        { transform: at(dx, dy), offset: PRESS_AT + 0.1, easing: "cubic-bezier(.4,0,.2,1)" },
+        { transform: at(0, 0) },
+      ],
+      { duration: REACH_MS },
+    );
   };
 
   const aim = (e: PointerEvent) => aimAt(e.clientX, e.clientY);
@@ -157,8 +192,7 @@ export function NotFoundScene() {
       <canvas ref={canvas} className="nf-dark" aria-hidden="true" />
 
       <a className="nf-brand" href={HOME[locale]} aria-label={TEXT[locale].brand}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are unoptimized */}
-        <img src="/brand/logo-3d.webp" alt="" width={26} height={26} />
+        <BrandLogo />
         <span>gus.poke.site</span>
       </a>
 
@@ -224,6 +258,8 @@ export function NotFoundScene() {
             </span>
           </button>
         </div>
+        {/* his right hand, a copy of that part of the picture, so it can travel to the switch */}
+        <span ref={hand} className="nf-hand" aria-hidden="true" />
       </div>
     </div>
   );

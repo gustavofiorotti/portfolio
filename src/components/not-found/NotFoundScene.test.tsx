@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIT_MS, NotFoundScene } from "./NotFoundScene";
+import { LIT_MS, NotFoundScene, OFF_MS } from "./NotFoundScene";
 
 function stubMotion(reduce: boolean) {
   vi.stubGlobal("matchMedia", () => ({ matches: reduce, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -48,6 +48,13 @@ describe("NotFoundScene", () => {
     expect(screen.getByRole("button", { name: "Light switch" })).toBeTruthy();
   });
 
+  it("shows the site's brand logo, the plush with its eyes", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    expect(container.querySelector(".nf-brand image")?.getAttribute("href")).toBe("/brand/logo-3d.webp");
+    expect(container.querySelectorAll(".nf-brand ellipse")).toHaveLength(2);
+  });
+
   it("lets Tab reach Voltar ao início before the switch", () => {
     stubMotion(false);
     render(<NotFoundScene />);
@@ -66,7 +73,10 @@ describe("NotFoundScene", () => {
     expect(sw.getAttribute("aria-label")).toBe("Interruptor de luz");
     act(() => void vi.advanceTimersByTime(LIT_MS));
     expect(sw.getAttribute("aria-pressed")).toBe("true");
-    act(() => void vi.advanceTimersByTime(400));
+    // his hand reaches the switch and presses it
+    act(() => void vi.advanceTimersByTime(OFF_MS - LIT_MS - 20));
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    act(() => void vi.advanceTimersByTime(40));
     expect(sw.getAttribute("aria-pressed")).toBe("false");
   });
 

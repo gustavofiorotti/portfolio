@@ -10,6 +10,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  align-items: center;
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: clip;
@@ -41,26 +42,35 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   pointer-events: none;
 }
 
+/* the site's brand, as in its header: the plush logo with its eyes, and the name */
 .nf-brand {
-  position: relative;
+  position: absolute;
   z-index: 3;
-  align-self: flex-start;
-  margin: 24px 0 0 clamp(24px, 7vw, 120px);
+  top: 24px;
+  left: clamp(20px, 5vw, 64px);
   display: flex;
   align-items: center;
   gap: 10px;
   color: var(--fg);
-  font-size: 14px;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   text-decoration: none;
-  opacity: calc(0.6 + 0.2 * var(--led));
+  opacity: calc(0.8 + 0.2 * var(--led));
 }
 
+/* the 404 and its text, in the middle of the page */
 .nf-content {
   position: relative;
   z-index: 3;
-  max-width: 880px;
-  margin: clamp(36px, calc(15vh - 50px), 120px) 24px 0 clamp(24px, 7vw, 120px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(880px, calc(100% - 48px));
+  margin: auto 24px;
+  padding: 88px 0 48px;
+  text-align: center;
 }
 
 /* the LED sign: heavy block letters, lit face over its own unlit panel */
@@ -68,7 +78,8 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   position: relative;
   isolation: isolate;
   width: max-content;
-  margin-left: -0.04em;
+  /* the letter spacing after the last digit would pull the sign off center */
+  translate: 0.03em 0;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: clamp(132px, 22vw, 320px);
@@ -158,12 +169,10 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   align-self: flex-end;
   display: flex;
   align-items: center;
-  margin: 32px clamp(16px, 6vw, 110px) clamp(24px, 9vh, 100px) 0;
-  margin-top: auto;
-  padding-top: 32px;
+  margin: 0 clamp(16px, 6vw, 110px) clamp(24px, 9vh, 100px) 0;
 }
-/* wide and tall: the corner sits on its own, beside the text instead of under it */
-@media (min-width: 768px) and (min-height: 600px) {
+/* tall enough: the corner sits on its own, so the 404 stays in the middle of the page */
+@media (min-height: 600px) {
   .nf-corner {
     position: absolute;
     right: clamp(16px, 6vw, 110px);
@@ -179,8 +188,29 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   transform-origin: 50% 90%;
   transition: transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
-.nf-bobby img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
-.nf-bobby[data-lean="true"] { transform: translateX(calc(var(--bob) * 0.16)) rotate(12deg); }
+/* the picture without the part of his right hand outside his body: that hand is .nf-hand */
+.nf-bobby img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  mask-image:
+    radial-gradient(circle calc(var(--bob) * 0.375) at 50.3% 53.1%, var(--bg) 99%, transparent 100%),
+    radial-gradient(circle calc(var(--bob) * 0.072) at 87.2% 63.6%, transparent 96%, var(--bg) 100%);
+}
+.nf-bobby[data-lean="true"] { transform: translateX(calc(var(--bob) * 0.05)) rotate(5deg); }
+.nf-hand {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--bob) * (0.872 - 0.075));
+  top: calc(var(--bob) * (0.636 - 0.075));
+  width: calc(var(--bob) * 0.15);
+  height: calc(var(--bob) * 0.15);
+  background: url("/not-found/bobby.webp") no-repeat calc(var(--bob) * -0.797) calc(var(--bob) * -0.561) / var(--bob) var(--bob);
+  mask-image: radial-gradient(closest-side, var(--bg) 92%, transparent 100%);
+  pointer-events: none;
+}
 .nf-bobby[data-squint="true"] { transform: translateY(-6px); }
 /* where the flashlight makes him squint */
 .nf-face { position: absolute; left: 22%; top: 30%; width: 30%; height: 28%; }
@@ -209,16 +239,15 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 .nf-switch-slot .mascot-switch { right: 0; bottom: 0; }
 
 @media (max-width: 767px) {
-  .nf-root { --bob: 170px; }
-  .nf-content { margin-top: 40px; }
+  .nf-root { --bob: 150px; }
   .nf-led { font-size: min(46vw, 210px); }
-  .nf-corner { margin-right: 20px; margin-bottom: 28px; }
+  .nf-corner { margin-right: 20px; margin-bottom: 24px; }
 }
 
 /* short screens: a smaller sign and less air, so Voltar ao início is in the first view */
 @media (max-height: 599px) {
-  .nf-brand { margin-top: 16px; }
-  .nf-content { margin-top: 20px; }
+  .nf-brand { top: 16px; }
+  .nf-content { padding: 64px 0 24px; }
   .nf-led { font-size: min(46vw, 210px, 36vh); }
 }
 

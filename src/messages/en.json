@@ -289,5 +289,12 @@
     "close": "Close",
     "page": "Gustavo Fiorotti's résumé, page {n} of {total}",
     "dialog": "Résumé preview"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "message": "This address is wrong or doesn’t exist anymore.",
+    "home": "Back to home",
+    "lightSwitch": "Light switch",
+    "brand": "gus.poke.site, go to the home page"
   }
 }

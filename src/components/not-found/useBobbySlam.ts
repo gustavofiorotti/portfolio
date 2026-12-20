@@ -17,7 +17,10 @@ function measureTopple({ root, home }: Refs, el: HTMLElement): Topple | null {
   if (!page) return null;
   return planTopple({
     four: el.getBoundingClientRect(),
-    letters: [...page.querySelectorAll(".nf-letter")].map((l) => l.getBoundingClientRect()),
+    letters: [...page.querySelectorAll<HTMLElement>(".nf-letter")].map((l) => {
+      const { left, right, top, bottom } = l.getBoundingClientRect();
+      return { left, right, top, bottom, key: Number(l.dataset.key) };
+    }),
     home: home.current?.getBoundingClientRect() ?? null,
     floor: page.getBoundingClientRect(),
     phone: window.innerWidth < 768,

@@ -34,8 +34,8 @@ export function handKeyframes(dx: number, dy: number, slam: boolean): Keyframe[]
 }
 
 /** The fallen 4 is all but dark: a trace of glow over its unlit face, enough to read a broken 4. */
-export const FALLEN_LEVEL = 0.05;
-/** Drop (px) and tilt (deg) of each knocked letter, in order: small, so the address still reads. */
+export const FALLEN_LEVEL = 0.02;
+/** Drop (px at 28px text) and tilt (deg) of the knocked letters, repeating in order: small, so the text still reads. */
 export const KNOCKS: ReadonlyArray<readonly [number, number]> = [
   [6, -16], [10, 20], [4, -9], [12, 24], [5, 12], [9, -18], [7, 14],
 ];
@@ -43,10 +43,12 @@ export const KNOCKS: ReadonlyArray<readonly [number, number]> = [
 export const FALL = { wobble: 140, drop: 720, settle: 220, turn: 96 } as const;
 
 type Box = { left: number; right: number; top: number; bottom: number };
+/** A letter the 4 can knock: its box, and the key it is knocked by. */
+export type Letter = Box & { key: number };
 export type Fallen = { dx: number; dy: number; turn: number };
 export type Topple = {
   fallen: Fallen;
-  /** Knocked letters of the address, by index: [drop px, tilt deg]. */
+  /** Knocked letters (address and message), by key: [drop px, tilt deg]. */
   knocked: Record<number, readonly [number, number]>;
   /** When (ms from the slam) the 4 passes the address, the button, and lands. */
   knockAt: number;
@@ -55,10 +57,11 @@ export type Topple = {
 };
 
 /**
- * Where the last 4 lands (lying on the floor, at the bottom of `floor`), which letters of the
- * address it knocks on the way, and when. On a phone it lands to the left, clear of Bobby.
+ * Where the last 4 lands (lying on the floor, at the bottom of `floor`), which letters it knocks on
+ * the way (every one under the band it falls through, whatever its place in the address or the
+ * message), and when. On a phone it lands to the left, clear of Bobby.
  */
-export function planTopple({ four, letters, home, floor, phone }: { four: Box; letters: Box[]; home: Box | null; floor: Box; phone: boolean }): Topple {
+export function planTopple({ four, letters, home, floor, phone }: { four: Box; letters: Letter[]; home: Box | null; floor: Box; phone: boolean }): Topple {
   const w = four.right - four.left;
   const h = four.bottom - four.top;
   const cx = (four.left + four.right) / 2;
@@ -71,14 +74,16 @@ export function planTopple({ four, letters, home, floor, phone }: { four: Box; l
   const hi = Math.max(four.right, landX + h / 2) + 6;
   const knocked: Record<number, readonly [number, number]> = {};
   let k = 0;
-  letters.forEach((b, i) => {
+  for (const b of letters) {
     const x = (b.left + b.right) / 2;
-    if (x > lo && x < hi && k < KNOCKS.length) knocked[i] = KNOCKS[k++];
-  });
+    // a hidden letter (the other language) has an empty box
+    if (b.right > b.left && x > lo && x < hi) knocked[b.key] = KNOCKS[k++ % KNOCKS.length];
+  }
   // a fall from rest: the share of the drop covered grows with the square root of the time
   const span = Math.max(1, landY + w / 2 - four.bottom);
   const when = (y: number) => FALL.wobble + FALL.drop * Math.sqrt(Math.min(1, Math.max(0, (y - four.bottom) / span)));
-  const pathY = letters.length ? (letters[0].top + letters[0].bottom) / 2 : four.bottom;
+  const first = letters.find((b) => b.right > b.left);
+  const pathY = first ? (first.top + first.bottom) / 2 : four.bottom;
   return {
     fallen,
     knocked,

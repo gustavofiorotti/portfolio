@@ -292,7 +292,7 @@
   },
   "notFound": {
     "title": "Page not found",
-    "message": "This address is wrong or doesn’t exist.",
+    "message": "This address is wrong or doesn’t exist anymore.",
     "home": "Back to home",
     "lightSwitch": "Light switch",
     "brand": "gus.poke.site, go to the home page"

@@ -41,8 +41,7 @@ describe("NotFoundScene", () => {
     // screen readers get the whole address; the drawn letters are hidden from them
     expect(container.querySelector(".nf-path .sr-only")?.textContent).toBe("gus.poke.site/projetos/antigo");
     expect(container.querySelector(".nf-path [aria-hidden]")?.textContent).toBe("gus.poke.site/projetos/antigo");
-    expect(screen.getByText("Este endereço está errado ou não existe.")).toBeTruthy();
-    expect(screen.getByText("This address is wrong or doesn’t exist.")).toBeTruthy();
+    expect(container.querySelector(".nf-message .sr-only")?.textContent).toBe("Este endereço está errado ou não existe mais.This address is wrong or doesn’t exist anymore.");
     expect(screen.getByRole("link", { name: "Voltar ao início" }).getAttribute("href")).toBe("/");
     expect(screen.getByRole("link", { name: "Back to home" }).getAttribute("href")).toBe("/en");
   });
@@ -126,6 +125,8 @@ describe("NotFoundScene", () => {
 
   it("the first time only turns it off; the second time the last 4 falls and knocks the address and the button", () => {
     stubMotion(false);
+    // jsdom lays nothing out: every box the same small square, so every letter is under the 4
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, right: 10, top: 0, bottom: 10, width: 10, height: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
     const { container } = render(<NotFoundScene />);
     const root = container.firstChild as HTMLElement;
     const four = () => container.querySelector<HTMLElement>('.nf-digit[data-digit="2"]')!;
@@ -140,6 +141,9 @@ describe("NotFoundScene", () => {
     expect(root.getAttribute("data-tilt")).toBe("true");
     expect(four().style.transform).toMatch(/rotate\(96deg\)/);
     expect(container.querySelectorAll('.nf-letter[data-knocked="true"]').length).toBeGreaterThan(0);
+    // the message too, its whole text still there for screen readers
+    expect(container.querySelectorAll('.nf-message .nf-letter[data-knocked="true"]').length).toBeGreaterThan(0);
+    expect(container.querySelector(".nf-message .sr-only")?.textContent).toContain("não existe mais.");
     // the fallen 4 stays all but dark, the others steady between failures
     expect(Number(root.style.getPropertyValue("--l2"))).toBeLessThan(0.1);
     // crooked, the button is still the same link, by name
@@ -201,7 +205,8 @@ describe("NotFoundScene", () => {
     const long = "/" + "a".repeat(300);
     window.history.pushState({}, "", long);
     const { container } = render(<NotFoundScene />);
-    expect(container.querySelectorAll(".nf-letter")).toHaveLength(LOOSE_LETTERS);
+    // the host and the first LOOSE_LETTERS characters of the path
+    expect(container.querySelectorAll(".nf-path .nf-letter")).toHaveLength("gus.poke.site".length + LOOSE_LETTERS);
     expect(container.querySelector(".nf-path .sr-only")?.textContent).toBe("gus.poke.site" + long);
     expect(container.querySelector(".nf-path [aria-hidden]")?.textContent).toBe("gus.poke.site" + long);
     window.history.pushState({}, "", "/projetos/antigo");

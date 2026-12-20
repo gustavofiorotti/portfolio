@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import pt from "@/messages/pt.json";
 import en from "@/messages/en.json";
 import { BrandLogo } from "@/components/header/BrandLogo";
-import { AddressLine } from "./AddressLine";
+import { AddressLine, KEYS } from "./AddressLine";
+import { KnockLine } from "./KnockLine";
 import { FALLEN_LEVEL } from "./bobby-slam";
 import { DIGITS, planBurst } from "./led-flicker";
 import { localeFromPath, notFoundTitle } from "./locale";
@@ -153,7 +154,18 @@ export function NotFoundScene() {
         </h1>
         <AddressLine path={path} knocked={knocked} />
         <p className="nf-message">
-          <Both k="message" />
+          <span className="sr-only">
+            <Both k="message" />
+          </span>
+          {/* drawn letter by letter, so the fallen 4 can knock the ones under it */}
+          <span aria-hidden="true">
+            <span data-l="pt">
+              <KnockLine text={TEXT.pt.message} start={KEYS.message.pt} knocked={knocked} words />
+            </span>
+            <span data-l="en" lang="en">
+              <KnockLine text={TEXT.en.message} start={KEYS.message.en} knocked={knocked} words />
+            </span>
+          </span>
         </p>
         <div ref={home} className="nf-actions">
           <a className="nf-home" data-l="pt" href={HOME.pt} onFocus={aimFocus}>

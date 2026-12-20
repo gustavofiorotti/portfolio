@@ -167,6 +167,8 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 /* the address after the fallen 4 went through it: a few letters dropped and tilted */
 .nf-letter { display: inline-block; white-space: pre; transition: transform 0.55s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .nf-letter[data-knocked="true"] { transform: translateY(var(--drop)) rotate(var(--tilt)); }
+/* a word of the message holds together; its line breaks at spaces */
+.nf-word { white-space: nowrap; }
 /* and the home button left crooked (still a link, still clickable), until the page reloads */
 .nf-root[data-tilt="true"] .nf-home {
   transform: translate(16px, 8px) rotate(9deg);
@@ -186,7 +188,13 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   align-items: center;
   margin: 0 clamp(16px, 6vw, 110px) clamp(24px, 9vh, 100px) 0;
 }
-/* tall enough: the corner sits on its own, so the 404 stays in the middle of the page */
+/* tall enough: the corner sits on its own, so the 404 stays in the middle of the page. On a narrow
+   screen the page keeps a band at the bottom for it, so the text and the button never cover the
+   switch (the corner is under the text, which would take its taps) */
+@media (max-width: 767px) and (min-height: 600px) {
+  .nf-root { padding-bottom: calc(var(--bob) + clamp(24px, 9vh, 100px)); }
+  .nf-content { padding: 72px 0 12px; }
+}
 @media (min-height: 600px) {
   .nf-corner {
     position: absolute;

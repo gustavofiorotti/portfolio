@@ -21,7 +21,7 @@ describe("bobby slam", () => {
 
   // a 1440 x 900 page: the last 4 at the right of the sign, the address under it, the button lower
   const four = box(800, 180, 190, 262);
-  const letters = Array.from({ length: 16 }, (_, i) => box(560 + i * 17, 480, 17, 36));
+  const letters = Array.from({ length: 16 }, (_, i) => ({ ...box(560 + i * 17, 480, 17, 36), key: 13 + i }));
   const home = box(630, 600, 180, 56);
   const floor = box(0, 0, 1440, 900);
 
@@ -34,12 +34,15 @@ describe("bobby slam", () => {
     expect(cy).toBeGreaterThan(home.bottom);
   });
 
-  it("knocks only letters under its path, a few px and at most ~24°", () => {
-    const { knocked } = planTopple({ four, letters, home, floor, phone: false });
-    const hit = Object.keys(knocked).map(Number);
-    expect(hit.length).toBeGreaterThan(0);
-    expect(hit.length).toBeLessThanOrEqual(KNOCKS.length);
-    expect(hit).not.toContain(0);
+  it("knocks every letter under the band it falls through, and only those, a few px and at most ~24°", () => {
+    const { knocked, fallen } = planTopple({ four, letters, home, floor, phone: false });
+    const landX = (four.left + four.right) / 2 + fallen.dx;
+    const lo = Math.min(four.left, landX - 131) - 6;
+    const hi = Math.max(four.right, landX + 131) + 6;
+    const under = letters.filter((b) => (b.left + b.right) / 2 > lo && (b.left + b.right) / 2 < hi).map((b) => b.key);
+    expect(Object.keys(knocked).map(Number).sort((a, b) => a - b)).toEqual(under);
+    // more letters than knock patterns: the patterns repeat, nothing is left standing in the band
+    expect(under.length).toBeGreaterThan(KNOCKS.length);
     for (const [drop, tilt] of Object.values(knocked)) {
       expect(drop).toBeLessThanOrEqual(12);
       expect(Math.abs(tilt)).toBeLessThanOrEqual(24);
@@ -62,5 +65,19 @@ describe("bobby slam", () => {
   it("ends the fall exactly where the 4 stays", () => {
     const k = fallKeyframes({ dx: -100, dy: 300, turn: 96 });
     expect(k.at(-1)?.transform).toBe("translate(-100px, 300px) rotate(96deg)");
+  });
+
+  it("knocks the address and the message alike, whatever segment a letter is in, and skips hidden ones", () => {
+    const line = (y: number, n: number, start: number) => Array.from({ length: n }, (_, i) => ({ ...box(540 + i * 17, y, 17, 30), key: start + i }));
+    // gus.poke.site/en/egef, the message under it, and the other language's message (hidden, empty boxes)
+    const address = line(480, 21, 0);
+    const message = line(530, 30, 1000);
+    const hidden = Array.from({ length: 30 }, (_, i) => ({ left: 0, right: 0, top: 0, bottom: 0, key: 2000 + i }));
+    const { knocked } = planTopple({ four, letters: [...address, ...message, ...hidden], home, floor, phone: false });
+    const keys = Object.keys(knocked).map(Number);
+    // the host's letters and both path segments ("en" and "egef") are under the band
+    expect(keys).toEqual(expect.arrayContaining([10, 14, 15, 17, 18, 19, 20]));
+    expect(keys.some((k) => k >= 1000 && k < 2000)).toBe(true);
+    expect(keys.some((k) => k >= 2000)).toBe(false);
   });
 });

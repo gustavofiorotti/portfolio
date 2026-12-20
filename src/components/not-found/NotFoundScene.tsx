@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Po
 import pt from "@/messages/pt.json";
 import en from "@/messages/en.json";
 import { planBurst } from "./led-flicker";
-import { localeFromPath } from "./locale";
+import { localeFromPath, notFoundTitle } from "./locale";
 import { useDarkRoom } from "./useDarkRoom";
 import "@/components/mascot/switch.css";
 import "./not-found.css";
@@ -93,13 +93,17 @@ export function NotFoundScene() {
   useEffect(() => {
     if (reduce) return;
     let t = 0;
+    let open = 0;
     const loop = () => {
       setBlink(true);
-      window.setTimeout(() => setBlink(false), 150);
+      open = window.setTimeout(() => setBlink(false), 150);
       t = window.setTimeout(loop, 2800 + Math.random() * 3000);
     };
     t = window.setTimeout(loop, 1800);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(open);
+    };
   }, [reduce]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -140,7 +144,7 @@ export function NotFoundScene() {
 
   return (
     <div ref={root} className="nf-root" data-lit={lit} onPointerMove={aim} onPointerDown={aim}>
-      <title>{`${TEXT[locale].title} · gus.poke.site`}</title>
+      <title>{notFoundTitle(TEXT[locale].title)}</title>
       <div className="nf-corner">
         <div
           className="nf-bobby"
@@ -162,7 +166,7 @@ export function NotFoundScene() {
             className="mascot-switch is-plain"
             onClick={press}
             aria-pressed={lit}
-            aria-label={lit ? TEXT[locale].lightOff : TEXT[locale].lightOn}
+            aria-label={TEXT[locale].lightSwitch}
           >
             <span className="mascot-well">
               <span className="mascot-rocker" data-on={!lit}>

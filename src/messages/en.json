@@ -41,8 +41,7 @@
     "siteLinkCopied": "Link copied",
     "viewResume": "View résumé",
     "downloadResume": "Download résumé (PDF)",
-    "lightOn": "Turn the light on (light theme)",
-    "lightOff": "Turn the light off (dark theme)",
+    "lightSwitch": "Light switch",
     "openGithub": "Open GitHub",
     "openLinkedin": "Open LinkedIn",
     "openX": "Open X",
@@ -294,8 +293,7 @@
     "title": "Page not found",
     "message": "This address is wrong or doesn’t exist.",
     "home": "Back to home",
-    "lightOn": "Turn the light on",
-    "lightOff": "Turn the light off",
+    "lightSwitch": "Light switch",
     "brand": "gus.poke.site, go to the home page"
   }
 }

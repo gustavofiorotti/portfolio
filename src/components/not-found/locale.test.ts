@@ -15,6 +15,7 @@ describe("404 locale", () => {
     new Function(notFoundLocaleScript)();
     expect(document.documentElement.dataset.locale).toBe("en");
     expect(document.documentElement.lang).toBe("en");
+    expect(document.title).toBe("Page not found · gus.poke.site");
     window.history.pushState({}, "", "/nada");
     new Function(notFoundLocaleScript)();
     expect(document.documentElement.dataset.locale).toBe("pt");

@@ -26,9 +26,12 @@ type Options = {
   onFace: (onFace: boolean) => void;
 };
 
-const OVERLAY = "7 6 6"; // the dark is a hair under the page background (#131211)
-const LED_SPILL = "255 238 220"; // warm white of the LED sign (--led-glow)
-const SWITCH_GLOW = "196 30 26"; // logo red (--accent): the switch's band, found in the dark
+/** A #rrggbb color token as "r g b", for rgb(… / alpha) strings on the canvas. */
+function tokenRgb(name: string): string {
+  const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim().replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return "0 0 0";
+  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
+}
 
 /**
  * The dark room drawn on a full-screen canvas: a near-opaque overlay with a hole where the
@@ -50,6 +53,10 @@ export function useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace }: Opti
     const cv = canvas.current;
     const ctx = cv?.getContext("2d");
     if (!cv || !ctx) return;
+    // the dark (a hair under the page background), the LED's warm light, the switch's red band
+    const OVERLAY = tokenRgb("--room-dark");
+    const LED_SPILL = tokenRgb("--led-glow");
+    const SWITCH_GLOW = tokenRgb("--accent");
     let w = 0;
     let h = 0;
     const resize = () => {

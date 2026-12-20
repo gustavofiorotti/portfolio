@@ -41,8 +41,7 @@
     "siteLinkCopied": "Link copiado",
     "viewResume": "Ver currículo",
     "downloadResume": "Baixar currículo (PDF)",
-    "lightOn": "Acender a luz (tema claro)",
-    "lightOff": "Apagar a luz (tema escuro)",
+    "lightSwitch": "Interruptor de luz",
     "openGithub": "Abrir GitHub",
     "openLinkedin": "Abrir LinkedIn",
     "openX": "Abrir X",
@@ -294,8 +293,7 @@
     "title": "Página não encontrada",
     "message": "Este endereço está errado ou não existe.",
     "home": "Voltar ao início",
-    "lightOn": "Acender a luz",
-    "lightOff": "Apagar a luz",
+    "lightSwitch": "Interruptor de luz",
     "brand": "gus.poke.site, ir para o início"
   }
 }

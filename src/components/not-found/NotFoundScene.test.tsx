@@ -44,15 +44,17 @@ describe("NotFoundScene", () => {
     stubMotion(false);
     window.history.pushState({}, "", "/en/nothing");
     render(<NotFoundScene />);
-    expect(screen.getByRole("button", { name: "Turn the light on" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Light switch" })).toBeTruthy();
   });
 
   it("turns the room light on for a few seconds, then Bobby turns it off", () => {
     stubMotion(false);
     render(<NotFoundScene />);
-    const sw = screen.getByRole("button", { name: "Acender a luz" });
+    const sw = screen.getByRole("button", { name: "Interruptor de luz" });
     fireEvent.click(sw);
     expect(sw.getAttribute("aria-pressed")).toBe("true");
+    // the name stays put: the pressed state alone says whether the light is on
+    expect(sw.getAttribute("aria-label")).toBe("Interruptor de luz");
     act(() => void vi.advanceTimersByTime(LIT_MS));
     expect(sw.getAttribute("aria-pressed")).toBe("true");
     act(() => void vi.advanceTimersByTime(400));
@@ -62,7 +64,7 @@ describe("NotFoundScene", () => {
   it("holds the LED steady while the room is lit", () => {
     stubMotion(false);
     const { container } = render(<NotFoundScene />);
-    fireEvent.click(screen.getByRole("button", { name: "Acender a luz" }));
+    fireEvent.click(screen.getByRole("button", { name: "Interruptor de luz" }));
     const seen = sampleLed(container.firstChild as HTMLElement, LIT_MS - 100);
     expect([...seen]).toEqual(["1.000"]);
   });

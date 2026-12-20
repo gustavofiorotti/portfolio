@@ -162,6 +162,19 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   outline-offset: 4px;
 }
 
+/* the address after the fallen 4 went through it: a few letters dropped and tilted */
+.nf-letter { display: inline-block; white-space: pre; transition: transform 0.55s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.nf-letter[data-knocked="true"] { transform: translateY(var(--drop)) rotate(var(--tilt)); }
+/* and the home button left crooked (still a link, still clickable), until the page reloads */
+.nf-root[data-tilt="true"] .nf-home {
+  transform: translate(16px, 8px) rotate(9deg);
+  transform-origin: 20% 50%;
+  transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@media (max-width: 767px) {
+  .nf-root[data-tilt="true"] .nf-home { transform: translate(10px, 8px) rotate(9deg); }
+}
+
 /* Bobby and his switch, under the dark, in the lower right */
 .nf-corner {
   position: relative;
@@ -199,6 +212,29 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
     radial-gradient(circle calc(var(--bob) * 0.375) at 50.3% 53.1%, var(--bg) 99%, transparent 100%),
     radial-gradient(circle calc(var(--bob) * 0.072) at 87.2% 63.6%, transparent 96%, var(--bg) 100%);
 }
+/* while his hand is away: none of it on the body, and fur from beside it over the spot */
+.nf-bobby[data-away="true"] img {
+  mask-image:
+    radial-gradient(circle calc(var(--bob) * 0.375) at 50.3% 53.1%, var(--bg) 99%, transparent 100%),
+    radial-gradient(circle calc(var(--bob) * 0.1) at 87.2% 63.6%, transparent 96%, var(--bg) 100%);
+  mask-composite: intersect;
+}
+.nf-patch {
+  position: absolute;
+  left: calc(var(--bob) * 0.732);
+  top: calc(var(--bob) * 0.496);
+  width: calc(var(--bob) * 0.28);
+  height: calc(var(--bob) * 0.28);
+  background: url("/not-found/bobby.webp") no-repeat calc(var(--bob) * -0.5) calc(var(--bob) * -0.44) / var(--bob) var(--bob);
+  /* inside his body's circle only, with a soft edge */
+  mask-image:
+    radial-gradient(circle calc(var(--bob) * 0.372) at calc(var(--bob) * -0.229) calc(var(--bob) * 0.035), var(--bg) 98%, transparent 100%),
+    radial-gradient(closest-side, var(--bg) 75%, transparent 100%);
+  mask-composite: intersect;
+  opacity: 0;
+  pointer-events: none;
+}
+.nf-bobby[data-away="true"] .nf-patch { opacity: 1; }
 .nf-bobby[data-lean="true"] { transform: translateX(calc(var(--bob) * 0.05)) rotate(5deg); }
 .nf-hand {
   position: absolute;
@@ -252,5 +288,5 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nf-root, .nf-home, .nf-bobby, .nf-eye { transition: none; }
+  .nf-root, .nf-home, .nf-bobby, .nf-eye, .nf-letter, .nf-root[data-tilt="true"] .nf-home { transition: none; }
 }

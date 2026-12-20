@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIT_MS, NotFoundScene, OFF_MS } from "./NotFoundScene";
+import { LIT_MS, offDelay } from "./bobby-slam";
+import { NotFoundScene } from "./NotFoundScene";
+
+const OFF_MS = offDelay(false, false);
 
 function stubMotion(reduce: boolean) {
   vi.stubGlobal("matchMedia", () => ({ matches: reduce, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -34,7 +37,9 @@ describe("NotFoundScene", () => {
   it("echoes the typed address and says it is wrong or does not exist, in PT and EN", () => {
     stubMotion(false);
     const { container } = render(<NotFoundScene />);
-    expect(container.querySelector(".nf-path")?.textContent).toBe("gus.poke.site/projetos/antigo");
+    // screen readers get the whole address; the drawn letters are hidden from them
+    expect(container.querySelector(".nf-path .sr-only")?.textContent).toBe("gus.poke.site/projetos/antigo");
+    expect(container.querySelector(".nf-path [aria-hidden]")?.textContent).toBe("gus.poke.site/projetos/antigo");
     expect(screen.getByText("Este endereço está errado ou não existe.")).toBeTruthy();
     expect(screen.getByText("This address is wrong or doesn’t exist.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Voltar ao início" }).getAttribute("href")).toBe("/");
@@ -63,7 +68,7 @@ describe("NotFoundScene", () => {
     expect(home.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("turns the room light on for a few seconds, then Bobby turns it off", () => {
+  it("turns the room light on, and Bobby, angry, turns it off a moment later", () => {
     stubMotion(false);
     render(<NotFoundScene />);
     const sw = screen.getByRole("button", { name: "Interruptor de luz" });
@@ -101,5 +106,58 @@ describe("NotFoundScene", () => {
     stubMotion(true);
     const calm = render(<NotFoundScene />);
     expect([...sampleLed(calm.container.firstChild as HTMLElement, 12000)]).toEqual([STEADY]);
+  });
+
+  /** Lights on, then waits until Bobby has turned them off and the 4 (if it falls) has landed. */
+  function lightAndWait(root: HTMLElement, slam: boolean, reduce = false) {
+    fireEvent.click(screen.getByRole("button", { name: "Interruptor de luz" }));
+    act(() => void vi.advanceTimersByTime(offDelay(slam, reduce) + 1500));
+    return root;
+  }
+
+  it("gets angry within a moment of the light coming on", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    fireEvent.click(screen.getByRole("button", { name: "Interruptor de luz" }));
+    act(() => void vi.advanceTimersByTime(400));
+    expect(container.querySelector(".nf-bobby")?.getAttribute("data-mood")).toBe("angry");
+  });
+
+  it("the first time only turns it off; the second time the last 4 falls and knocks the address and the button", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    const root = container.firstChild as HTMLElement;
+    const four = () => container.querySelector<HTMLElement>('.nf-digit[data-digit="2"]')!;
+
+    lightAndWait(root, false);
+    expect(root.getAttribute("data-tilt")).toBe("false");
+    expect(four().style.transform).toBe("");
+    expect(container.querySelectorAll('.nf-letter[data-knocked="true"]')).toHaveLength(0);
+
+    lightAndWait(root, true);
+    expect(screen.getByRole("button", { name: "Interruptor de luz" }).getAttribute("aria-pressed")).toBe("false");
+    expect(root.getAttribute("data-tilt")).toBe("true");
+    expect(four().style.transform).toMatch(/rotate\(96deg\)/);
+    expect(container.querySelectorAll('.nf-letter[data-knocked="true"]').length).toBeGreaterThan(0);
+    // the fallen 4 stays all but dark, the others steady between failures
+    expect(Number(root.style.getPropertyValue("--l2"))).toBeLessThan(0.1);
+    // crooked, the button is still the same link, by name
+    expect(screen.getByRole("link", { name: "Voltar ao início" }).getAttribute("href")).toBe("/");
+
+    // and it stays that way, even after another round
+    lightAndWait(root, false);
+    expect(root.getAttribute("data-tilt")).toBe("true");
+    expect(four().style.transform).toMatch(/rotate\(96deg\)/);
+  });
+
+  it("with reduced motion, sets the end state at once, without the fall", () => {
+    stubMotion(true);
+    const { container } = render(<NotFoundScene />);
+    const root = container.firstChild as HTMLElement;
+    lightAndWait(root, false, true);
+    fireEvent.click(screen.getByRole("button", { name: "Interruptor de luz" }));
+    act(() => void vi.advanceTimersByTime(LIT_MS));
+    expect(root.getAttribute("data-tilt")).toBe("true");
+    expect(container.querySelector<HTMLElement>('.nf-digit[data-digit="2"]')!.style.transform).toMatch(/rotate\(96deg\)/);
   });
 });

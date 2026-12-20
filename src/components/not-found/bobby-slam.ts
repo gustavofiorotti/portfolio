@@ -39,8 +39,6 @@ export const FALLEN_LEVEL = 0.05;
 export const KNOCKS: ReadonlyArray<readonly [number, number]> = [
   [6, -16], [10, 20], [4, -9], [12, 24], [5, 12], [9, -18], [7, 14],
 ];
-/** The crooked home button: offset (px) and turn (deg). */
-export const TILT = { desktop: { x: 16, y: 8 }, phone: { x: 10, y: 8 }, deg: 9 } as const;
 /** The 4's fall: a wobble on the sign, the drop, the bounce on the floor. */
 export const FALL = { wobble: 140, drop: 720, settle: 220, turn: 96 } as const;
 

@@ -46,6 +46,8 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, dip }: { reduce: boo
   const offs = useRef(0);
   // the hand on its way to the switch, or the 4 falling
   const busy = useRef(false);
+  // the light is on and the visitor still holds the switch: Bobby waits for the release
+  const held = useRef(false);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -116,26 +118,10 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, dip }: { reduce: boo
     if (offs.current === 2) topple();
   };
 
-  const press = () => {
-    if (busy.current) return;
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    if (lit) {
-      // the visitor can turn it off too, before Bobby gets there
-      setDark(true);
-      setLit(false);
-      setLean(false);
-      setMood("calm");
-      return;
-    }
-    // the visitor turns the light on; Bobby only ever turns it off, angry
+  // Bobby's answer to the light: shock, anger, his hand, the light off (the second time, a slam)
+  const answer = () => {
     const slam = offs.current === 1;
-    setDark(false);
-    setLit(true);
-    setLean(false);
     setMood("shock");
-    // the room light catches with a single dip, never a strobe
-    if (!reduce) later(dip, 160);
     later(() => setMood("angry"), ANGRY_MS);
     later(() => {
       if (!reduce) {
@@ -149,7 +135,54 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, dip }: { reduce: boo
     later(() => setMood("calm"), off + 4200);
   };
 
+  /** Let go of the switch held since it turned the light on: now Bobby answers. */
+  const release = () => {
+    if (!held.current) return;
+    held.current = false;
+    answer();
+  };
+
+  // a window left or a hidden tab is a release: the light is never held on for good
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") release();
+    };
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  });
+
+  /**
+   * The switch pressed: the light on, or off. `hold`: the visitor still holds the switch, so Bobby
+   * waits for release() before answering.
+   */
+  const press = (hold = false) => {
+    if (busy.current) return;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    held.current = false;
+    if (lit) {
+      // the visitor can turn it off too, before Bobby gets there
+      setDark(true);
+      setLit(false);
+      setLean(false);
+      setMood("calm");
+      return;
+    }
+    // the visitor turns the light on; Bobby only ever turns it off, angry
+    setDark(false);
+    setLit(true);
+    setLean(false);
+    // the room light catches with a single dip, never a strobe
+    if (!reduce) later(dip, 160);
+    if (hold) held.current = true;
+    else answer();
+  };
+
   const isBusy = () => busy.current;
 
-  return { lit, mood, lean, away, fallen, knocked, tilt, press, isBusy };
+  return { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy };
 }

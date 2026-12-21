@@ -69,9 +69,9 @@ export function NotFoundScene() {
   const { canvas, aim, setBeam, setDark, dip, wake } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
 
   const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home }), []);
-  const { lit, mood, lean, away, fallen, knocked, tilt, press, isBusy } = useBobbySlam(slamRefs, { reduce, setDark, dip });
+  const { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy } = useBobbySlam(slamRefs, { reduce, setDark, dip });
   // the switch: a click, or its rocker pushed up like a real lever
-  const switchDrag = useSwitchDrag({ switchBox, lit, reduce, press, isBusy, wake });
+  const switchDrag = useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, wake });
   useEffect(() => {
     litRef.current = lit;
     wakeVeil.current = wake;

@@ -8,15 +8,17 @@ type Options = {
   switchBox: RefObject<HTMLElement | null>;
   lit: boolean;
   reduce: boolean;
-  /** The switch's click: turns the light on (or off, when lit). */
-  press: () => void;
+  /** The switch's click: turns the light on (or off, when lit); `hold`: still held, Bobby waits. */
+  press: (hold?: boolean) => void;
+  /** The switch held since it turned the light on is let go: Bobby answers now. */
+  release: () => void;
   /** Bobby's hand is out or the 4 is falling: the switch ignores the visitor. */
   isBusy: () => boolean;
   /** The dark veil draws the switch's LED: keep it awake while the rocker moves. */
   wake: () => void;
 };
 
-type Drag = { id: number; yDown: number; y0: number; from: number; angle: number; moved: boolean; litAtStart: boolean; samples: Sample[] };
+type Drag = { id: number; yDown: number; y0: number; from: number; angle: number; moved: boolean; litAtStart: boolean; holding?: boolean; samples: Sample[] };
 
 /**
  * The switch as a lever (switch-drag.ts): besides a click, the visitor can hold its rocker and push
@@ -24,34 +26,42 @@ type Drag = { id: number; yDown: number; y0: number; from: number; angle: number
  * turns the light on like the click; otherwise it springs back. Dragging down only flexes it. One
  * pointer at a time, and it can be caught again mid-spring. Returns the button's handlers.
  */
-export function useSwitchDrag({ switchBox, lit, reduce, press, isBusy, wake }: Options) {
+export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, wake }: Options) {
   const drag = useRef<Drag | null>(null);
   // the click that follows a drag, or a press begun while busy, is not a click
   const dragged = useRef(false);
   const rocker = () => switchBox.current?.querySelector<HTMLElement>(".mascot-rocker") ?? null;
+
+  // the rocker back to its CSS rest angle (the new one if the light comes on), with the spring
+  const settle = (el: HTMLElement | null) => {
+    if (!el) return;
+    el.style.transition = reduce ? "none" : SPRING;
+    el.style.transform = "";
+    // the raised half of the switch's state; React sets it again if the light comes on
+    el.dataset.on = String(!lit);
+    const done = () => {
+      if (!drag.current || drag.current.holding) el.style.transition = "";
+    };
+    el.addEventListener("transitionend", done, { once: true });
+    window.setTimeout(done, 500);
+  };
 
   const end = (e: PointerEvent<HTMLButtonElement>, cancel: boolean) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
     delete e.currentTarget.dataset.drag;
+    // the switch held since it turned the light on: let go (or lost, cancelled) is a release
+    if (d.holding) {
+      release();
+      wake();
+      return;
+    }
     if (!d.moved) return;
     // the release itself is the last sample: a drag that stopped before letting go is no flick
     d.samples.push({ y: e.clientY, t: performance.now() });
-    const el = rocker();
     const flip = !cancel && !isBusy() && !d.litAtStart && shouldFlip({ lit, swept: swept(e.clientY - d.yDown), vy: velocity(d.samples) });
-    if (el) {
-      // back to the CSS rest angle: the new one if the light comes on
-      el.style.transition = reduce ? "none" : SPRING;
-      el.style.transform = "";
-      // the raised half of the switch's state; React sets it again if the light comes on
-      el.dataset.on = String(!lit);
-      const settle = () => {
-        if (!drag.current) el.style.transition = "";
-      };
-      el.addEventListener("transitionend", settle, { once: true });
-      window.setTimeout(settle, 500);
-    }
+    settle(rocker());
     if (flip) press();
     wake();
   };
@@ -72,7 +82,7 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, isBusy, wake }: O
 
   const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
     const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
+    if (!d || d.id !== e.pointerId || d.holding) return;
     d.samples.push({ y: e.clientY, t: performance.now() });
     if (d.samples.length > 12) d.samples.shift();
     const el = rocker();
@@ -90,9 +100,13 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, isBusy, wake }: O
     }
     d.angle = dragAngle(d.from, e.clientY - d.y0);
     el.style.transform = `rotateX(${d.angle.toFixed(2)}deg)`;
-    // pushed most of the way: on at once, as if let go here
+    // pushed most of the way: on at once, and held on (Bobby waiting) until this pointer lets go
     if (!d.litAtStart && !lit && !isBusy() && swept(e.clientY - d.yDown) >= FLIP_NOW) {
-      end(e, false);
+      d.holding = true;
+      delete e.currentTarget.dataset.drag;
+      settle(el);
+      press(true);
+      wake();
       return;
     }
     // past the middle the other half is the raised one (its shading and the LED follow it)

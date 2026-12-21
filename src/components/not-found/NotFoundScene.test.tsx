@@ -46,6 +46,21 @@ describe("NotFoundScene", () => {
     expect(screen.getByRole("link", { name: "Back to home" }).getAttribute("href")).toBe("/en");
   });
 
+  it("keeps the plain room when the browser has no WebGL (the 3D never loads)", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect((container.firstChild as HTMLElement).dataset.room).toBeUndefined();
+    expect(container.querySelector(".nf-gl")).toBeNull();
+  });
+
+  it("shows Bobby as the home page's plush, his hand a picture of its own", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    expect(container.querySelector(".nf-bobby img")?.getAttribute("src")).toBe("/not-found/bobby-home.webp");
+    expect(container.querySelector(".nf-hand")).toBeTruthy();
+  });
+
   it("names the switch in English under /en", () => {
     stubMotion(false);
     window.history.pushState({}, "", "/en/nothing");

@@ -8,6 +8,8 @@ import type { BagLabel } from "./room-things";
 export const PICTURES = ["/not-found/pic-friends.webp", "/not-found/pic-ride.webp"] as const;
 /** Below this width the page takes its phone layout (not-found.css), and so does the room. */
 export const PHONE_MAX = 767;
+/** A height change up to this (px) keeps the room as it is: a phone's address bar showing or hiding. */
+export const RESIZE_SLACK = 120;
 
 type Options = {
   root: RefObject<HTMLElement | null>;
@@ -16,6 +18,8 @@ type Options = {
   /** The text block and Bobby's box, in root px. */
   measure: () => { text: Box; bobby: Box } | null;
   label: BagLabel;
+  /** Called each time a room is up (first time and after a rebuild). */
+  onMount?: () => void;
 };
 
 /** Whether this browser can draw WebGL at all (switched off, blocklisted GPU): a throwaway context, released at once. */
@@ -40,49 +44,58 @@ function savingData() {
  * text and the button never wait for it. Without WebGL (or with data saving on) it never loads and
  * the page keeps its plain room (not-found.css). A resize builds the room again for the new layout.
  */
-export function useRoom({ root, host, measure, label }: Options): RefObject<Room | null> {
+export function useRoom({ root, host, measure, label, onMount }: Options): RefObject<Room | null> {
   const room = useRef<Room | null>(null);
-  const measureRef = useRef(measure);
-  const labelRef = useRef(label);
+  const latest = useRef({ measure, label, onMount });
   useEffect(() => {
-    measureRef.current = measure;
-    labelRef.current = label;
+    latest.current = { measure, label, onMount };
   });
 
   useEffect(() => {
     if (!canWebGL() || savingData()) return;
     let gone = false;
     let timer = 0;
+    // each build's number: a build that an older one overtook (a resize while it loaded) is dropped
+    let builds = 0;
+    let built: { W: number; H: number } | null = null;
     let canvas: HTMLCanvasElement | null = null;
 
     const build = async () => {
+      const id = ++builds;
       const page = root.current;
       const into = host.current;
-      const boxes = measureRef.current();
-      if (!page || !into || !boxes || gone) return;
+      if (!page || !into || gone || !latest.current.measure()) return;
       const [{ mountRoom }, { readPalette }] = await Promise.all([import("./room-scene"), import("./room-palette")]);
       const css = getComputedStyle(page);
       const fonts = { display: css.getPropertyValue("--font-display"), sans: css.getPropertyValue("--font-sans"), mono: css.getPropertyValue("--font-mono") };
       await document.fonts?.load(`800 40px ${fonts.display}`).catch(() => {});
-      if (gone) return;
+      const boxes = latest.current.measure();
+      if (gone || id !== builds || !boxes) return;
       const next = document.createElement("canvas");
       next.className = "nf-gl";
+      const W = page.clientWidth;
+      const H = page.clientHeight;
       try {
-        const W = page.clientWidth;
-        const H = page.clientHeight;
-        const made = mountRoom(next, { W, H, phone: W <= PHONE_MAX, ...(measureRef.current() ?? boxes), palette: readPalette(), label: labelRef.current, fonts, pictures: PICTURES });
+        const made = mountRoom(next, { W, H, phone: W <= PHONE_MAX, ...boxes, palette: readPalette(), label: latest.current.label, fonts, pictures: PICTURES });
         room.current?.dispose();
         canvas?.remove();
         into.append(next);
         canvas = next;
         room.current = made;
+        built = { W, H };
         page.dataset.room = "on";
+        latest.current.onMount?.();
       } catch {
-        // no WebGL after all: the plain room stays
+        // no WebGL after all (mountRoom freed its context): the plain room stays
       }
     };
 
+    // a new layout needs a new room; a phone's address bar showing or hiding (the height moving a
+    // little) does not
     const onResize = () => {
+      const page = root.current;
+      if (!page || !built) return;
+      if (page.clientWidth === built.W && Math.abs(page.clientHeight - built.H) <= RESIZE_SLACK) return;
       clearTimeout(timer);
       timer = window.setTimeout(build, 250);
     };

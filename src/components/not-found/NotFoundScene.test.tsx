@@ -46,6 +46,35 @@ describe("NotFoundScene", () => {
     expect(screen.getByRole("link", { name: "Back to home" }).getAttribute("href")).toBe("/en");
   });
 
+  it("keeps the plain room when the browser has no WebGL (the 3D never loads)", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect((container.firstChild as HTMLElement).dataset.room).toBeUndefined();
+    expect(container.querySelector(".nf-gl")).toBeNull();
+  });
+
+  it("shows Bobby as the home page's plush, his hand a picture of its own", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    expect(container.querySelector(".nf-bobby img")?.getAttribute("src")).toBe("/not-found/bobby-home.webp");
+    expect(container.querySelector(".nf-hand")).toBeTruthy();
+  });
+
+  it("keeps the flashlight on for the first finger when a second one lets go", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    const root = container.firstChild as HTMLElement;
+    // while the light is held, a long press doesn't open the context menu
+    const held = () => !fireEvent.contextMenu(root);
+    fireEvent.pointerDown(root, { pointerId: 1 });
+    fireEvent.pointerDown(root, { pointerId: 2 });
+    fireEvent.pointerUp(root, { pointerId: 2 });
+    expect(held()).toBe(true);
+    fireEvent.pointerUp(root, { pointerId: 1 });
+    expect(held()).toBe(false);
+  });
+
   it("names the switch in English under /en", () => {
     stubMotion(false);
     window.history.pushState({}, "", "/en/nothing");

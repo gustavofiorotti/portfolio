@@ -1,0 +1,94 @@
+/**
+ * Where the things of Bobby's room go, in page px, around the HTML that must stay clear: the text
+ * block (the 404 down to the home button) and Bobby in his corner. Pure numbers, so the rules (what a
+ * phone leaves out, where a picture fits) are tested without WebGL; room-scene.ts turns them into 3D.
+ */
+
+export type Box = { l: number; r: number; t: number; b: number };
+export type Point = { x: number; y: number };
+
+export type RoomInput = {
+  /** The room's size (px). */
+  W: number;
+  H: number;
+  /** A phone (< 768 px wide): the wall shows only above the 404, the rest is floor. */
+  phone: boolean;
+  text: Box;
+  bobby: Box;
+};
+
+/** A picture on the wall: its middle, its width (px) and which one (0: Bobby and Gufi, 1: Bobby on Gufi). */
+export type Hang = Point & { w: number; which: 0 | 1 };
+
+export type RoomLayout = {
+  /** Under Bobby: his pouf and rug, on the floor, 1.1 × his width across. */
+  bed: Point & { w: number };
+  /** His bowl on the floor; `half` (px) caps its half width on screen, null leaves it full size with spilled tokens. */
+  bowl: Point & { half: number | null };
+  /** The bag of tokens: standing at a foot point `h` px tall, or (desktop) at its natural size; null when it doesn't fit. */
+  bag: (Point & { h: number | null }) | null;
+  frames: Hang[];
+  /** The pendant lamp's shade; hidden when the 404 reaches up to it. */
+  lamp: Point & { shown: boolean };
+};
+
+/** Below this a picture is too small to read and is left out. */
+export const MIN_FRAME = 60;
+/** The thinnest band (px) between the home button and Bobby that still takes the bag on a phone. */
+export const MIN_BAND = 84;
+
+const cx = (b: Box) => (b.l + b.r) / 2;
+
+export function planRoom({ W, H, phone, text, bobby }: RoomInput): RoomLayout {
+  const bw = bobby.r - bobby.l;
+  const bh = bobby.b - bobby.t;
+  const bed = { x: cx(bobby), y: bobby.b - bh * 0.1, w: bw * 1.1 };
+  // a tablet: the text runs almost edge to edge, so the bag and the bowl go on the floor under it,
+  // side by side left of Bobby, and the side pictures are left out
+  const narrow = !phone && text.l < 300;
+
+  let bowl: RoomLayout["bowl"];
+  let bag: RoomLayout["bag"] = null;
+  if (phone) {
+    // the band between the button and Bobby: the bag stands in it if it is tall enough
+    const band = { t: text.b + 14, b: bobby.t + bh * 0.08 };
+    if (band.b - band.t >= MIN_BAND) bag = { x: W * 0.2, y: band.b - 4, h: Math.min(120, band.b - band.t) };
+    // the floor left of Bobby, the bowl alone
+    bowl = { x: (bobby.l - 4) / 2, y: bobby.b - 40, half: (bobby.l - 44) / 2 };
+  } else if (narrow) {
+    const foot = { x: Math.max(60, W * 0.1), y: H - 36 };
+    bag = { ...foot, h: 130 };
+    bowl = { x: (foot.x + 60 + bobby.l) / 2, y: H - 46, half: Math.min(78, (bobby.l - foot.x - 60) / 2 - 24) };
+  } else {
+    bag = { x: W * 0.11, y: H - 150, h: null };
+    bowl = { x: W * 0.24, y: H - 64, half: null };
+  }
+
+  const frames: Hang[] = [];
+  const hang = (x: number, y: number, w: number, which: 0 | 1) => {
+    if (w >= MIN_FRAME) frames.push({ x, y, w, which });
+  };
+  if (!phone && !narrow) {
+    // either side of the text block, at the 404's height
+    const side = Math.min(240, text.l * 0.62);
+    hang(text.l / 2, text.t + side * 0.45, side, 0);
+    hang((text.r + W) / 2, text.t + side * 0.62, side * 0.82, 1);
+  } else {
+    // the wall shows only above the 404: one picture between the logo and the 404, if it fits
+    const top = 64;
+    const h = text.t - 20 - top;
+    if (h >= MIN_FRAME) hang(W / 2, top + h / 2, Math.min(118, h / 0.8, W * 0.34), 0);
+  }
+
+  // top right on a phone, top left (clear of the logo) on a wider screen
+  const lamp = phone
+    ? { x: W * 0.84, y: Math.min(52, text.t - 30), shown: text.t >= 84 }
+    : { x: Math.max(270, W * 0.19), y: 70, shown: text.t >= 140 };
+
+  return { bed, bowl, bag, frames, lamp };
+}
+
+/** Whether two boxes overlap (for the layout tests and the QA). */
+export function overlaps(a: Box, b: Box): boolean {
+  return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+}

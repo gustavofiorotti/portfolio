@@ -1,165 +1,228 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { FADE_MS, FLICKER_MS, catchAt, drawBulb } from "./light-catch";
+import { tokenRgb } from "./scene-utils";
+import type { Room } from "./room/room-scene";
 
 type Point = { x: number; y: number };
 
 export type DarkRoom = {
-  /** For the full-screen <canvas>. */
+  /** For the <canvas> of the dark, over the room and Bobby, under the text. */
   canvas: RefObject<HTMLCanvasElement | null>;
-  /** Points the flashlight at a spot (client px). */
-  aim: (x: number, y: number) => void;
-  /** Lights off (true) or room lit (false); the overlay eases towards it. */
+  /** Points the flashlight at a spot (client px); `jump` puts it there at once (the beam is off). */
+  aim: (x: number, y: number, jump?: boolean) => void;
+  /** The flashlight on (a button or a finger held down, or the switch's keyboard focus) or off. */
+  setBeam: (on: boolean) => void;
+  /** Lights off: the dark eases in (and stops a light still catching where it is). */
   setDark: (dark: boolean) => void;
-  /** The single dip of a room light catching. */
-  dip: () => void;
-  /** One digit's LED level (0…1), for the light it spills around. */
-  setLed: (digit: number, level: number) => void;
+  /** The room light on (light-catch.ts): the bulb flickers, then the whole room lights up at once. */
+  lightUp: () => void;
+  /** Runs the loop again for a moment (the 3D room just came in, or was built again). */
+  wake: () => void;
 };
 
 type Options = {
-  ledBox: RefObject<HTMLElement | null>;
-  switchBox: RefObject<HTMLElement | null>;
+  root: RefObject<HTMLElement | null>;
+  /** The switch's lit band (its raised half's red line), the one thing that shows in the dark. */
+  band: () => DOMRect | null;
   faceBox: RefObject<HTMLElement | null>;
+  room: RefObject<Room | null>;
   reduce: boolean;
+  phone: boolean;
   /** Called when the flashlight starts or stops shining on Bobby's face. */
   onFace: (onFace: boolean) => void;
 };
 
-/** A #rrggbb color token as "r g b", for rgb(… / alpha) strings on the canvas. */
-function tokenRgb(name: string): string {
-  const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim().replace("#", "");
-  if (!/^[0-9a-f]{6}$/i.test(hex)) return "0 0 0";
-  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
-}
-
 /**
- * The dark room drawn on a full-screen canvas: a near-opaque overlay with a hole where the
- * flashlight points, a faint lift around the LED sign that follows its level, and a red hint on
- * the switch. Everything the visitor reads sits above the canvas; Bobby and the switch sit under it.
+ * The dark over Bobby's room, drawn on a canvas the size of the page: an opaque veil. The flashlight
+ * (only while it is on) cuts a soft hole in it; the switch's LED is the only thing of the room that
+ * shows. The text sits above the veil. Each frame it also tells the 3D room (if it is up) how lit it
+ * is and where the beam points.
  */
-export function useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace }: Options): DarkRoom {
+export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }: Options): DarkRoom {
   const canvas = useRef<HTMLCanvasElement>(null);
   const target = useRef<Point | null>(null);
+  const light = useRef<Point>({ x: 0, y: 0 });
+  const beamOn = useRef(false);
   const darkTarget = useRef(1);
   const dark = useRef(1);
-  const led = useRef([1, 1, 1]);
-  const onFaceRef = useRef(onFace);
+  // the room light catching: when it was switched on (performance.now)
+  const catching = useRef<number | null>(null);
+  const wakeRef = useRef<() => void>(() => {});
+  const ref = useRef({ band, onFace });
   useEffect(() => {
-    onFaceRef.current = onFace;
-  }, [onFace]);
+    ref.current = { band, onFace };
+  });
 
   useEffect(() => {
     const cv = canvas.current;
     const ctx = cv?.getContext("2d");
-    if (!cv || !ctx) return;
-    // the dark (a hair under the page background), the LED's warm light, the switch's red band
-    const OVERLAY = tokenRgb("--room-dark");
-    const LED_SPILL = tokenRgb("--led-glow");
-    const SWITCH_GLOW = tokenRgb("--accent");
+    const page = root.current;
+    if (!cv || !ctx || !page) return;
+    const VEIL = tokenRgb("--room-dark");
+    const LED = tokenRgb("--sw-band");
+    const LED_HOT = tokenRgb("--led-hot");
+    const BULB = tokenRgb("--room-bulb-lit");
     let w = 0;
     let h = 0;
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth;
-      h = window.innerHeight;
+      w = page.clientWidth;
+      h = page.clientHeight;
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    window.addEventListener("resize", resize);
-
-    const light: Point = { x: w * 0.68, y: h * 0.62 };
+    light.current = { x: w * 0.7, y: h * 0.7 };
+    let beam = 0;
     let wasOnFace = false;
     let raf = 0;
-    const center = (el: HTMLElement | null) => {
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2, r };
+    let awakeUntil = 0;
+    let drawn = "";
+    let aimed = "";
+    const local = (r: DOMRect) => {
+      const p = page.getBoundingClientRect();
+      return { x: r.left - p.left + r.width / 2, y: r.top - p.top + r.height / 2, w: r.width, l: r.left - p.left };
     };
 
+    // the loop runs only while something moves (the beam, the dark, the light following the pointer)
+    // and a moment after (the switch's rocker settling); at rest nothing runs
     const frame = (now: number) => {
-      const t = now / 1000;
-      const radius = w < 768 ? 120 : 180;
-      // until the visitor moves, the beam sweeps slowly over the corner where Bobby hides
-      const goal = target.current ?? (reduce ? light : { x: w * 0.7 + Math.sin(t * 0.5) * w * 0.14, y: h * 0.64 + Math.sin(t * 0.37) * h * 0.1 });
-      const ease = reduce ? 1 : 0.18;
-      light.x += (goal.x - light.x) * ease;
-      light.y += (goal.y - light.y) * ease;
-      dark.current += (darkTarget.current - dark.current) * (reduce ? 1 : 0.22);
+      raf = 0;
+      const L = light.current;
+      const radius = phone ? 130 : 200;
+      const goal = target.current;
+      if (goal) {
+        const e = reduce ? 1 : 0.35;
+        L.x += (goal.x - L.x) * e;
+        L.y += (goal.y - L.y) * e;
+        if (Math.hypot(goal.x - L.x, goal.y - L.y) < 0.5) Object.assign(L, goal);
+      }
+      const want = beamOn.current ? 1 : 0;
+      beam += (want - beam) * (reduce ? 1 : 0.3);
+      if (Math.abs(beam - want) < 0.01) beam = want;
+      const r = room.current;
+      // the light catching: the bulb flickers, then the dark fades out evenly, everywhere at once
+      let bulb = 0;
+      const lamp = catching.current !== null && r ? r.lamp() : null;
+      if (catching.current !== null && darkTarget.current === 0 && !reduce) {
+        const c = catchAt(now - catching.current, !!lamp?.shown);
+        dark.current = c.dark;
+        bulb = c.bulb;
+        if (c.done) catching.current = null;
+      } else {
+        catching.current = null;
+        dark.current += (darkTarget.current - dark.current) * (reduce ? 1 : 0.22);
+        if (Math.abs(dark.current - darkTarget.current) < 0.002) dark.current = darkTarget.current;
+      }
+      const d = dark.current;
+      const moving = catching.current !== null || beam !== want || d !== darkTarget.current || (!!goal && (L.x !== goal.x || L.y !== goal.y));
 
-      const face = center(faceBox.current);
-      const onFaceNow = !!face && dark.current > 0.5 && Math.hypot(light.x - face.x, light.y - face.y) < radius * 0.6;
+      if (r) {
+        r.setLit(1 - d);
+        r.setBeam(beam);
+        // the beam's spot in the room, only while it is on and has moved
+        const spot = beam > 0 ? `${Math.round(L.x)},${Math.round(L.y)}` : aimed;
+        if (spot !== aimed) {
+          aimed = spot;
+          r.aim(L.x, L.y);
+        }
+        r.render();
+      }
+
+      const faceEl = beam > 0.5 && d > 0.5 ? faceBox.current : null;
+      const face = faceEl ? local(faceEl.getBoundingClientRect()) : null;
+      const onFaceNow = !!face && Math.hypot(L.x - face.x, L.y - face.y) < radius * 0.6;
       if (onFaceNow !== wasOnFace) {
         wasOnFace = onFaceNow;
-        onFaceRef.current(onFaceNow);
+        ref.current.onFace(onFaceNow);
       }
 
-      ctx.clearRect(0, 0, w, h);
-      const d = dark.current;
-      if (d > 0.01) {
-        ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = `rgb(${OVERLAY} / ${0.965 * d})`;
-        ctx.fillRect(0, 0, w, h);
-        ctx.globalCompositeOperation = "destination-out";
-        const beam = ctx.createRadialGradient(light.x, light.y, radius * 0.15, light.x, light.y, radius);
-        beam.addColorStop(0, `rgb(0 0 0 / ${0.97 * d})`);
-        beam.addColorStop(0.6, `rgb(0 0 0 / ${0.75 * d})`);
-        beam.addColorStop(1, "rgb(0 0 0 / 0)");
-        ctx.fillStyle = beam;
-        ctx.fillRect(0, 0, w, h);
-        // each digit lights its surroundings a little, more or less as it flickers
-        const digits = ledBox.current?.querySelectorAll<HTMLElement>("[data-digit]") ?? [];
-        digits.forEach((el, i) => {
-          const g = center(el);
-          const level = led.current[i] ?? 1;
-          if (!g || level <= 0) return;
-          const reach = g.r.height * 0.95;
-          ctx.globalCompositeOperation = "destination-out";
-          const lift = ctx.createRadialGradient(g.x, g.y, reach * 0.1, g.x, g.y, reach);
-          lift.addColorStop(0, `rgb(0 0 0 / ${0.14 * level * d})`);
-          lift.addColorStop(1, "rgb(0 0 0 / 0)");
-          ctx.fillStyle = lift;
-          ctx.fillRect(0, 0, w, h);
+      const rect = d >= 0.01 ? ref.current.band() : null;
+      const b = rect && rect.width > 0 ? local(rect) : null;
+      const key = [w, h, d, bulb, beam, beam > 0 ? `${L.x},${L.y}` : "", b ? `${b.l},${b.y},${b.w}` : ""].join("|");
+      if (key !== drawn) {
+        drawn = key;
+        ctx.clearRect(0, 0, w, h);
+        if (d >= 0.01) {
           ctx.globalCompositeOperation = "source-over";
-          const tint = ctx.createRadialGradient(g.x, g.y, reach * 0.1, g.x, g.y, reach);
-          tint.addColorStop(0, `rgb(${LED_SPILL} / ${0.03 * level * d})`);
-          tint.addColorStop(1, `rgb(${LED_SPILL} / 0)`);
-          ctx.fillStyle = tint;
+          ctx.fillStyle = `rgb(${VEIL} / ${d})`;
           ctx.fillRect(0, 0, w, h);
-        });
-        ctx.globalCompositeOperation = "source-over";
-        const sw = center(switchBox.current);
-        if (sw) {
-          const glow = ctx.createRadialGradient(sw.x, sw.y, 2, sw.x, sw.y, 46);
-          glow.addColorStop(0, `rgb(${SWITCH_GLOW} / ${0.35 * d})`);
-          glow.addColorStop(1, `rgb(${SWITCH_GLOW} / 0)`);
-          ctx.fillStyle = glow;
-          ctx.fillRect(sw.x - 50, sw.y - 50, 100, 100);
+          if (beam > 0.01) {
+            ctx.globalCompositeOperation = "destination-out";
+            const g = ctx.createRadialGradient(L.x, L.y, radius * 0.15, L.x, L.y, radius);
+            g.addColorStop(0, `rgb(0 0 0 / ${0.97 * d * beam})`);
+            g.addColorStop(0.6, `rgb(0 0 0 / ${0.7 * d * beam})`);
+            g.addColorStop(1, "rgb(0 0 0 / 0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, w, h);
+          }
+          ctx.globalCompositeOperation = "source-over";
+          // the switch's LED, over the veil where its lit band is, with its red glow
+          if (b) {
+            const glow = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, 34);
+            glow.addColorStop(0, `rgb(${LED} / ${0.45 * d})`);
+            glow.addColorStop(1, `rgb(${LED} / 0)`);
+            ctx.fillStyle = glow;
+            ctx.fillRect(b.x - 36, b.y - 36, 72, 72);
+            ctx.fillStyle = `rgb(${LED_HOT} / ${d})`;
+            ctx.beginPath();
+            ctx.roundRect(b.l, b.y - 1.2, b.w, 2.4, 1.2);
+            ctx.fill();
+          }
+          if (bulb > 0 && lamp?.shown) drawBulb(ctx, lamp, bulb, BULB);
         }
       }
-      raf = requestAnimationFrame(frame);
+      if (moving || now < awakeUntil) raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
+    const wake = () => {
+      awakeUntil = performance.now() + 600;
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    wakeRef.current = wake;
+    const onResize = () => {
+      resize();
+      drawn = "";
+      wake();
+    };
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
+    watch?.observe(page);
+    wake();
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
+      raf = 0;
+      watch?.disconnect();
+      wakeRef.current = () => {};
     };
-  }, [ledBox, switchBox, faceBox, reduce]);
+  }, [root, faceBox, room, reduce, phone]);
 
-  const aim = useCallback((x: number, y: number) => {
-    target.current = { x, y };
+  const aim = (x: number, y: number, jump = false) => {
+    const p = root.current?.getBoundingClientRect();
+    const at = { x: x - (p?.left ?? 0), y: y - (p?.top ?? 0) };
+    target.current = at;
+    if (jump) light.current = { ...at };
+    wakeRef.current();
+  };
+  const setBeam = useCallback((on: boolean) => {
+    beamOn.current = on;
+    wakeRef.current();
   }, []);
   const setDark = useCallback((value: boolean) => {
     darkTarget.current = value ? 1 : 0;
+    wakeRef.current();
   }, []);
-  const dip = useCallback(() => {
-    dark.current = 0.55;
-  }, []);
-  const setLed = useCallback((digit: number, level: number) => {
-    led.current[digit] = level;
-  }, []);
+  const lightUp = () => {
+    darkTarget.current = 0;
+    catching.current = performance.now();
+    // the text turns to ink with the room, after the bulb's flicker (only when there is a lamp to flicker)
+    const flicker = !reduce && !!room.current?.lamp().shown;
+    root.current?.style.setProperty("--ink-on", `${FADE_MS}ms ease-out ${flicker ? FLICKER_MS : 0}ms`);
+    wakeRef.current();
+  };
 
-  return { canvas, aim, setDark, dip, setLed };
+  const wake = useCallback(() => wakeRef.current(), []);
+
+  return { canvas, aim, setBeam, setDark, lightUp, wake };
 }

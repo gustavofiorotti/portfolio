@@ -203,6 +203,9 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 .nf-root[data-tilt="true"] .nf-home {
   transform: translate(16px, 8px) rotate(9deg);
   transform-origin: 20% 50%;
+  /* its own layer: turned, it was painted two ways in turn (thicker and thinner text and edge) each
+     time the LED or the room's veil repainted, and it seemed to pulse */
+  will-change: transform;
   transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1), background var(--ink), color var(--ink);
 }
 

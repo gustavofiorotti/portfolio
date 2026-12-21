@@ -5,7 +5,7 @@ import type { Box } from "./room-layout";
 import type { Room } from "./room-scene";
 import type { BagLabel } from "./room-things";
 
-export const PICTURES = ["/not-found/pic-friends.webp", "/not-found/pic-ride.webp"] as const;
+const PICTURES = ["/not-found/pic-friends.webp", "/not-found/pic-ride.webp"] as const;
 /** Below this width the page takes its phone layout (not-found.css), and so does the room. */
 export const PHONE_MAX = 767;
 /** A height change up to this (px) keeps the room as it is: a phone's address bar showing or hiding. */
@@ -23,7 +23,7 @@ type Options = {
 };
 
 /** Whether this browser can draw WebGL at all (switched off, blocklisted GPU): a throwaway context, released at once. */
-export function canWebGL(): boolean {
+function canWebGL(): boolean {
   try {
     const gl = document.createElement("canvas").getContext("webgl2");
     gl?.getExtension("WEBGL_lose_context")?.loseContext();

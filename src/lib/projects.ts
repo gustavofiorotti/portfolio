@@ -1,6 +1,6 @@
 /** Project data that does not depend on the locale. Texts live in messages under `projects.items.<id>`. */
 /** width and height are the file's own pixels: the <img> carries them, so its box is known early. */
-export type ProjectImage =
+type ProjectImage =
   | { kind: "self" }
   | { kind: "single"; src: string; fit: "cover" | "contain"; width: number; height: number }
   | { kind: "themed"; light: string; dark: string; fit: "cover" | "contain"; width: number; height: number };

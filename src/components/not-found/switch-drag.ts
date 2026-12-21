@@ -21,7 +21,7 @@ export const FLIP_NOW = 0.7;
 /** An upward pull this fast (px/ms) turns it on from shorter… */
 export const FLICK = 0.25;
 /** …but only past this much of the sweep, so a twitch is not a flick. */
-export const FLICK_MIN = 0.15;
+const FLICK_MIN = 0.15;
 /** Most it gives past either end (deg). */
 export const GIVE = 8;
 

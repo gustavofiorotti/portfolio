@@ -1,4 +1,5 @@
 import type { FocusEvent, RefObject } from "react";
+import type { useSwitchDrag } from "./useSwitchDrag";
 import type { Mood } from "./useBobbySlam";
 
 type Props = {
@@ -14,17 +15,21 @@ type Props = {
   blink: boolean;
   lit: boolean;
   label: string;
-  onPress: () => void;
+  /** The switch's click and lever drag (useSwitchDrag). */
+  handlers: ReturnType<typeof useSwitchDrag>;
   onFocus: (e: FocusEvent<HTMLButtonElement>) => void;
   onBlur: () => void;
 };
 
 /** The switch's lit band (switch.css: the raised half's red line, 20% in from each side, 18% from its edge). */
 export function switchBand(switchBox: HTMLElement | null, lit: boolean): DOMRect | null {
-  const half = switchBox?.querySelector(lit ? ".mascot-half-top" : ".mascot-half-bottom");
+  // the rocker's raised half: the light's state, or where a drag has pushed it (useSwitchDrag)
+  const on = switchBox?.querySelector<HTMLElement>(".mascot-rocker")?.dataset.on;
+  const up = on ? on === "false" : lit;
+  const half = switchBox?.querySelector(up ? ".mascot-half-top" : ".mascot-half-bottom");
   if (!half) return null;
   const r = half.getBoundingClientRect();
-  const y = lit ? r.top + r.height * 0.18 : r.bottom - r.height * 0.18 - 2;
+  const y = up ? r.top + r.height * 0.18 : r.bottom - r.height * 0.18 - 2;
   return new DOMRect(r.left + r.width * 0.2, y, r.width * 0.6, 2);
 }
 
@@ -33,7 +38,7 @@ export function switchBand(switchBox: HTMLElement | null, lit: boolean): DOMRect
  * of its own so it can travel to the switch) and his wall switch. Under the dark: the flashlight, or
  * keyboard focus on the switch, is the only way to see him.
  */
-export function BobbyCorner({ faceBox, switchBox, bobbyBox, hand, mood, lean, away, squint, blink, lit, label, onPress, onFocus, onBlur }: Props) {
+export function BobbyCorner({ faceBox, switchBox, bobbyBox, hand, mood, lean, away, squint, blink, lit, label, handlers, onFocus, onBlur }: Props) {
   return (
     <div className="nf-corner">
       <div ref={bobbyBox} className="nf-bobby" data-mood={mood} data-lean={lean} data-away={away} data-squint={squint && !lit} data-blink={blink} aria-hidden="true">
@@ -45,7 +50,7 @@ export function BobbyCorner({ faceBox, switchBox, bobbyBox, hand, mood, lean, aw
         <span className="nf-eye nf-eye-r" />
       </div>
       <div ref={switchBox} className="nf-switch-slot">
-        <button type="button" className="mascot-switch is-plain" onClick={onPress} onFocus={onFocus} onBlur={onBlur} aria-pressed={lit} aria-label={label}>
+        <button type="button" className="mascot-switch is-plain" {...handlers} onFocus={onFocus} onBlur={onBlur} aria-pressed={lit} aria-label={label}>
           <span className="mascot-well">
             <span className="mascot-rocker" data-on={!lit}>
               <span className="mascot-half mascot-half-top" />

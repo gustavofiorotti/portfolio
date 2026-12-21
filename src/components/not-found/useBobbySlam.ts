@@ -149,5 +149,7 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, dip }: { reduce: boo
     later(() => setMood("calm"), off + 4200);
   };
 
-  return { lit, mood, lean, away, fallen, knocked, tilt, press };
+  const isBusy = () => busy.current;
+
+  return { lit, mood, lean, away, fallen, knocked, tilt, press, isBusy };
 }

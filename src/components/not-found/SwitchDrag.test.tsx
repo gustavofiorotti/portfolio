@@ -1,0 +1,148 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LIT_MS } from "./bobby-slam";
+import { NotFoundScene } from "./NotFoundScene";
+
+/** The switch's rocker pushed by pointer `id` from y 300 by `dy` px, in steps of 4 px `ms` apart (fake clock). */
+function drag(sw: HTMLElement, dy: number, { id = 1, ms = 16, release = true } = {}) {
+  fireEvent.pointerDown(sw, { pointerId: id, clientY: 300 });
+  const step = Math.sign(dy) * 4;
+  for (let y = step; Math.abs(y) <= Math.abs(dy); y += step) {
+    vi.advanceTimersByTime(ms);
+    fireEvent.pointerMove(sw, { pointerId: id, clientY: 300 + y });
+  }
+  if (!release) return;
+  fireEvent.pointerUp(sw, { pointerId: id, clientY: 300 + dy });
+  // the pointer's own click follows (detail 1: not a keyboard press)
+  fireEvent.click(sw, { detail: 1 });
+}
+
+describe("the switch as a lever", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    delete (Element.prototype as Partial<Element>).animate;
+  });
+  const setup = () => {
+    const { container } = render(<NotFoundScene />);
+    const sw = screen.getByRole("button", { name: "Interruptor de luz" });
+    return { sw, rocker: container.querySelector<HTMLElement>(".mascot-rocker")! };
+  };
+
+  it("follows the pointer and turns the light on once pushed past half way", () => {
+    const { sw, rocker } = setup();
+    drag(sw, -36, { ms: 60, release: false });
+    expect(rocker.style.transform).toMatch(/rotateX\(-/);
+    // past the middle the top half is the raised one already
+    expect(rocker.dataset.on).toBe("false");
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    vi.advanceTimersByTime(500);
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 264 });
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    // back to the CSS rest angle of the lit switch
+    expect(rocker.style.transform).toBe("");
+  });
+
+  it("springs back without turning anything on from a short drag", () => {
+    const { sw, rocker } = setup();
+    drag(sw, -16, { ms: 60 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    expect(rocker.style.transform).toBe("");
+    expect(rocker.dataset.on).toBe("true");
+  });
+
+  it("turns it on from a short flick up", () => {
+    const { sw } = setup();
+    drag(sw, -16, { ms: 4 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("is no flick when the pointer stopped before letting go", () => {
+    const { sw } = setup();
+    drag(sw, -16, { ms: 4, release: false });
+    vi.advanceTimersByTime(300);
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 284 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("only flexes when dragged down", () => {
+    const { sw } = setup();
+    drag(sw, 40, { ms: 4 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("still turns on from a plain click and from the keyboard", () => {
+    const { sw } = setup();
+    fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 302 });
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(sw, { detail: 0 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    // a drag that ended with no click of its own doesn't swallow the next keyboard press
+    drag(sw, -16, { ms: 60, release: false });
+    fireEvent.pointerCancel(sw, { pointerId: 1 });
+    fireEvent.click(sw, { detail: 0 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("follows one pointer only: a second finger neither moves nor releases it", () => {
+    const { sw, rocker } = setup();
+    drag(sw, -12, { ms: 60, release: false });
+    const angle = rocker.style.transform;
+    fireEvent.pointerDown(sw, { pointerId: 2, clientY: 300 });
+    fireEvent.pointerMove(sw, { pointerId: 2, clientY: 200 });
+    fireEvent.pointerUp(sw, { pointerId: 2, clientY: 200 });
+    expect(rocker.style.transform).toBe(angle);
+    fireEvent.pointerMove(sw, { pointerId: 1, clientY: 260 });
+    vi.advanceTimersByTime(500);
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 260 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("cancelled mid-drag (pointercancel), it springs back and stays off", () => {
+    const { sw, rocker } = setup();
+    drag(sw, -40, { ms: 60, release: false });
+    fireEvent.pointerCancel(sw, { pointerId: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    expect(rocker.style.transform).toBe("");
+  });
+
+  it("can't be grabbed while Bobby's hand is out", () => {
+    Element.prototype.animate = vi.fn() as unknown as Element["animate"];
+    const { sw, rocker } = setup();
+    fireEvent.click(sw);
+    act(() => void vi.advanceTimersByTime(LIT_MS + 200));
+    drag(sw, -40, { ms: 60, release: false });
+    expect(rocker.style.transform).toBe("");
+  });
+
+  it("ignores a press begun while the 4 falls, even let go after it landed", () => {
+    Element.prototype.animate = vi.fn() as unknown as Element["animate"];
+    const { sw } = setup();
+    const root = sw.closest(".nf-root")!;
+    fireEvent.click(sw);
+    act(() => void vi.advanceTimersByTime(4000));
+    fireEvent.click(sw);
+    act(() => void vi.advanceTimersByTime(2000));
+    // the 4 is falling now
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(root.getAttribute("data-tilt")).toBe("true");
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 300 });
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    // a new press works again
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+  });
+});

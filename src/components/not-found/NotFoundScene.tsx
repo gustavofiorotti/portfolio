@@ -10,26 +10,15 @@ import { KnockLine } from "./KnockLine";
 import { localeFromPath, notFoundTitle } from "./locale";
 import { PHONE_MAX, useRoom } from "./room/useRoom";
 import { useBobbySlam } from "./useBobbySlam";
+import { boxIn, noSubscribe, useMedia } from "./scene-utils";
 import { useDarkRoom } from "./useDarkRoom";
 import { useLedFlicker } from "./useLedFlicker";
+import { useSwitchDrag } from "./useSwitchDrag";
 import "@/components/mascot/switch.css";
 import "./not-found.css";
 
 const TEXT = { pt: pt.notFound, en: en.notFound };
 const HOME = { pt: "/", en: "/en" };
-
-const noSubscribe = () => () => {};
-function useMedia(query: string) {
-  const subscribe = useCallback(
-    (cb: () => void) => {
-      const mq = window.matchMedia(query);
-      mq.addEventListener("change", cb);
-      return () => mq.removeEventListener("change", cb);
-    },
-    [query],
-  );
-  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
-}
 
 /** Both languages are in the HTML; CSS shows the one <html data-locale> asks for (locale.ts). */
 function Both({ k }: { k: "title" | "message" }) {
@@ -39,16 +28,6 @@ function Both({ k }: { k: "title" | "message" }) {
       <span data-l="en" lang="en">{TEXT.en[k]}</span>
     </>
   );
-}
-
-/** A box relative to the page root (px); `from` and `to` give its top and bottom instead. */
-function boxIn(page: HTMLElement, el: Element | null, from?: Element | null, to?: Element | null) {
-  if (!el) return null;
-  const p = page.getBoundingClientRect();
-  const r = el.getBoundingClientRect();
-  const t = from ? from.getBoundingClientRect().top : r.top;
-  const b = to ? to.getBoundingClientRect().bottom : r.bottom;
-  return { l: r.left - p.left, r: r.right - p.left, t: t - p.top, b: b - p.top };
 }
 
 /**
@@ -90,7 +69,9 @@ export function NotFoundScene() {
   const { canvas, aim, setBeam, setDark, dip, wake } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
 
   const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home }), []);
-  const { lit, mood, lean, away, fallen, knocked, tilt, press } = useBobbySlam(slamRefs, { reduce, setDark, dip });
+  const { lit, mood, lean, away, fallen, knocked, tilt, press, isBusy } = useBobbySlam(slamRefs, { reduce, setDark, dip });
+  // the switch: a click, or its rocker pushed up like a real lever
+  const switchDrag = useSwitchDrag({ switchBox, lit, reduce, press, isBusy, wake });
   useEffect(() => {
     litRef.current = lit;
     wakeVeil.current = wake;
@@ -218,7 +199,7 @@ export function NotFoundScene() {
         blink={blink}
         lit={lit}
         label={TEXT[locale].lightSwitch}
-        onPress={press}
+        handlers={switchDrag}
         onFocus={onSwitchFocus}
         onBlur={onSwitchBlur}
       />

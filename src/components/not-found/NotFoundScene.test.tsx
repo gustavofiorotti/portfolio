@@ -61,6 +61,20 @@ describe("NotFoundScene", () => {
     expect(container.querySelector(".nf-hand")).toBeTruthy();
   });
 
+  it("keeps the flashlight on for the first finger when a second one lets go", () => {
+    stubMotion(false);
+    const { container } = render(<NotFoundScene />);
+    const root = container.firstChild as HTMLElement;
+    // while the light is held, a long press doesn't open the context menu
+    const held = () => !fireEvent.contextMenu(root);
+    fireEvent.pointerDown(root, { pointerId: 1 });
+    fireEvent.pointerDown(root, { pointerId: 2 });
+    fireEvent.pointerUp(root, { pointerId: 2 });
+    expect(held()).toBe(true);
+    fireEvent.pointerUp(root, { pointerId: 1 });
+    expect(held()).toBe(false);
+  });
+
   it("names the switch in English under /en", () => {
     stubMotion(false);
     window.history.pushState({}, "", "/en/nothing");

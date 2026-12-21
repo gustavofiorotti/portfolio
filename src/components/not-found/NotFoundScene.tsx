@@ -84,33 +84,47 @@ export function NotFoundScene() {
     const bobby = page && boxIn(page, bobbyBox.current);
     return text && bobby ? { text, bobby } : null;
   }, []);
-  const roomRef = useRoom({ root, host: glHost, measure, label: TEXT[locale].bag });
+  const wakeVeil = useRef(() => {});
+  const roomRef = useRoom({ root, host: glHost, measure, label: TEXT[locale].bag, onMount: () => wakeVeil.current() });
   const band = useCallback(() => switchBand(switchBox.current, litRef.current), []);
-  const { canvas, aim, setBeam, setDark, dip } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
+  const { canvas, aim, setBeam, setDark, dip, wake } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
 
   const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home }), []);
   const { lit, mood, lean, away, fallen, knocked, tilt, press } = useBobbySlam(slamRefs, { reduce, setDark, dip });
   useEffect(() => {
     litRef.current = lit;
-  }, [lit]);
+    wakeVeil.current = wake;
+  }, [lit, wake]);
   const blink = useLedFlicker(root, { lit, reduce, fallen });
 
-  // the flashlight: on while a button or a finger is held down (not on a link or the switch)
-  const held = useRef(false);
-  const onMove = (e: PointerEvent) => aim(e.clientX, e.clientY, !held.current);
+  // the flashlight: on while a button or a finger is held down (not on a link or the switch), or
+  // while the switch has keyboard focus. Each pointer holding it counts: lifting a second finger
+  // keeps it on for the first
+  const held = useRef(new Set<number>());
+  const focusLight = useRef(false);
+  const beam = () => setBeam(held.current.size > 0 || focusLight.current);
+  const onMove = (e: PointerEvent) => aim(e.clientX, e.clientY, held.current.size === 0);
   const onDown = (e: PointerEvent) => {
     aim(e.clientX, e.clientY, true);
     if ((e.target as Element).closest?.("a, button")) return;
-    held.current = true;
-    setBeam(true);
+    held.current.add(e.pointerId);
+    beam();
   };
-  const onUp = () => {
-    held.current = false;
-    setBeam(false);
+  const onUp = (e: PointerEvent) => {
+    held.current.delete(e.pointerId);
+    beam();
+  };
+  const onLeave = (e: PointerEvent) => {
+    // a mouse leaving the page lets go; a finger leaving the edge ends with pointerup/cancel anyway
+    if (e.pointerType === "mouse") onUp(e);
+  };
+  const onSwitchBlur = () => {
+    focusLight.current = false;
+    beam();
   };
   // a long press on a phone would open the context menu instead of holding the light
   const noMenu = (e: MouseEvent) => {
-    if (held.current) e.preventDefault();
+    if (held.current.size > 0) e.preventDefault();
   };
   // keyboard focus on the switch shines the light on it and on Bobby beside it
   const onSwitchFocus = (e: FocusEvent<HTMLButtonElement>) => {
@@ -121,7 +135,8 @@ export function NotFoundScene() {
     if (!keyboard) return;
     const r = e.currentTarget.getBoundingClientRect();
     aim(r.left + r.width / 2 - (phone ? 60 : 90), r.top + r.height / 2, true);
-    setBeam(true);
+    focusLight.current = true;
+    beam();
   };
 
   return (
@@ -134,7 +149,7 @@ export function NotFoundScene() {
       onPointerDown={onDown}
       onPointerUp={onUp}
       onPointerCancel={onUp}
-      onPointerLeave={onUp}
+      onPointerLeave={onLeave}
       onContextMenu={noMenu}
     >
       <title>{notFoundTitle(TEXT[locale].title)}</title>
@@ -205,7 +220,7 @@ export function NotFoundScene() {
         label={TEXT[locale].lightSwitch}
         onPress={press}
         onFocus={onSwitchFocus}
-        onBlur={onUp}
+        onBlur={onSwitchBlur}
       />
     </div>
   );

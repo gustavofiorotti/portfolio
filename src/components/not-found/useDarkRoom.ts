@@ -16,6 +16,8 @@ export type DarkRoom = {
   setDark: (dark: boolean) => void;
   /** The single dip of a room light catching. */
   dip: () => void;
+  /** Runs the loop again for a moment (the 3D room just came in, or was built again). */
+  wake: () => void;
 };
 
 type Options = {
@@ -50,6 +52,7 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
   const beamOn = useRef(false);
   const darkTarget = useRef(1);
   const dark = useRef(1);
+  const wakeRef = useRef<() => void>(() => {});
   const ref = useRef({ band, onFace });
   useEffect(() => {
     ref.current = { band, onFace };
@@ -74,18 +77,22 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
-    watch?.observe(page);
     light.current = { x: w * 0.7, y: h * 0.7 };
     let beam = 0;
     let wasOnFace = false;
     let raf = 0;
+    let awakeUntil = 0;
+    let drawn = "";
+    let aimed = "";
     const local = (r: DOMRect) => {
       const p = page.getBoundingClientRect();
       return { x: r.left - p.left + r.width / 2, y: r.top - p.top + r.height / 2, w: r.width, l: r.left - p.left };
     };
 
-    const frame = () => {
+    // the loop runs only while something moves (the beam, the dark, the light following the pointer)
+    // and a moment after (the switch's rocker settling); at rest nothing runs
+    const frame = (now: number) => {
+      raf = 0;
       const L = light.current;
       const radius = phone ? 130 : 200;
       const goal = target.current;
@@ -93,65 +100,91 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
         const e = reduce ? 1 : 0.35;
         L.x += (goal.x - L.x) * e;
         L.y += (goal.y - L.y) * e;
+        if (Math.hypot(goal.x - L.x, goal.y - L.y) < 0.5) Object.assign(L, goal);
       }
       const want = beamOn.current ? 1 : 0;
       beam += (want - beam) * (reduce ? 1 : 0.3);
       if (Math.abs(beam - want) < 0.01) beam = want;
       dark.current += (darkTarget.current - dark.current) * (reduce ? 1 : 0.22);
+      if (Math.abs(dark.current - darkTarget.current) < 0.002) dark.current = darkTarget.current;
       const d = dark.current;
+      const moving = beam !== want || d !== darkTarget.current || (!!goal && (L.x !== goal.x || L.y !== goal.y));
 
       const r = room.current;
       if (r) {
         r.setLit(1 - d);
         r.setBeam(beam);
-        r.aim(L.x, L.y);
+        // the beam's spot in the room, only while it is on and has moved
+        const spot = beam > 0 ? `${Math.round(L.x)},${Math.round(L.y)}` : aimed;
+        if (spot !== aimed) {
+          aimed = spot;
+          r.aim(L.x, L.y);
+        }
         r.render();
       }
 
-      const faceEl = faceBox.current;
+      const faceEl = beam > 0.5 && d > 0.5 ? faceBox.current : null;
       const face = faceEl ? local(faceEl.getBoundingClientRect()) : null;
-      const onFaceNow = !!face && d > 0.5 && beam > 0.5 && Math.hypot(L.x - face.x, L.y - face.y) < radius * 0.6;
+      const onFaceNow = !!face && Math.hypot(L.x - face.x, L.y - face.y) < radius * 0.6;
       if (onFaceNow !== wasOnFace) {
         wasOnFace = onFaceNow;
         ref.current.onFace(onFaceNow);
       }
 
-      ctx.clearRect(0, 0, w, h);
-      if (d >= 0.01) {
-        ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = `rgb(${VEIL} / ${d})`;
-        ctx.fillRect(0, 0, w, h);
-        if (beam > 0.01) {
-          ctx.globalCompositeOperation = "destination-out";
-          const g = ctx.createRadialGradient(L.x, L.y, radius * 0.15, L.x, L.y, radius);
-          g.addColorStop(0, `rgb(0 0 0 / ${0.97 * d * beam})`);
-          g.addColorStop(0.6, `rgb(0 0 0 / ${0.7 * d * beam})`);
-          g.addColorStop(1, "rgb(0 0 0 / 0)");
-          ctx.fillStyle = g;
+      const rect = d >= 0.01 ? ref.current.band() : null;
+      const b = rect && rect.width > 0 ? local(rect) : null;
+      const key = [w, h, d, beam, beam > 0 ? `${L.x},${L.y}` : "", b ? `${b.l},${b.y},${b.w}` : ""].join("|");
+      if (key !== drawn) {
+        drawn = key;
+        ctx.clearRect(0, 0, w, h);
+        if (d >= 0.01) {
+          ctx.globalCompositeOperation = "source-over";
+          ctx.fillStyle = `rgb(${VEIL} / ${d})`;
           ctx.fillRect(0, 0, w, h);
-        }
-        ctx.globalCompositeOperation = "source-over";
-        // the switch's LED, over the veil where its lit band is, with its red glow
-        const rect = ref.current.band();
-        if (rect && rect.width > 0) {
-          const b = local(rect);
-          const glow = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, 34);
-          glow.addColorStop(0, `rgb(${LED} / ${0.45 * d})`);
-          glow.addColorStop(1, `rgb(${LED} / 0)`);
-          ctx.fillStyle = glow;
-          ctx.fillRect(b.x - 36, b.y - 36, 72, 72);
-          ctx.fillStyle = `rgb(${LED_HOT} / ${d})`;
-          ctx.beginPath();
-          ctx.roundRect(b.l, b.y - 1.2, b.w, 2.4, 1.2);
-          ctx.fill();
+          if (beam > 0.01) {
+            ctx.globalCompositeOperation = "destination-out";
+            const g = ctx.createRadialGradient(L.x, L.y, radius * 0.15, L.x, L.y, radius);
+            g.addColorStop(0, `rgb(0 0 0 / ${0.97 * d * beam})`);
+            g.addColorStop(0.6, `rgb(0 0 0 / ${0.7 * d * beam})`);
+            g.addColorStop(1, "rgb(0 0 0 / 0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, w, h);
+          }
+          ctx.globalCompositeOperation = "source-over";
+          // the switch's LED, over the veil where its lit band is, with its red glow
+          if (b) {
+            const glow = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, 34);
+            glow.addColorStop(0, `rgb(${LED} / ${0.45 * d})`);
+            glow.addColorStop(1, `rgb(${LED} / 0)`);
+            ctx.fillStyle = glow;
+            ctx.fillRect(b.x - 36, b.y - 36, 72, 72);
+            ctx.fillStyle = `rgb(${LED_HOT} / ${d})`;
+            ctx.beginPath();
+            ctx.roundRect(b.l, b.y - 1.2, b.w, 2.4, 1.2);
+            ctx.fill();
+          }
         }
       }
-      raf = requestAnimationFrame(frame);
+      if (moving || now < awakeUntil) raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
+    const wake = () => {
+      awakeUntil = performance.now() + 600;
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    wakeRef.current = wake;
+    const onResize = () => {
+      resize();
+      drawn = "";
+      wake();
+    };
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
+    watch?.observe(page);
+    wake();
     return () => {
       cancelAnimationFrame(raf);
+      raf = 0;
       watch?.disconnect();
+      wakeRef.current = () => {};
     };
   }, [root, faceBox, room, reduce, phone]);
 
@@ -160,16 +193,22 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
     const at = { x: x - (p?.left ?? 0), y: y - (p?.top ?? 0) };
     target.current = at;
     if (jump) light.current = { ...at };
+    wakeRef.current();
   };
   const setBeam = useCallback((on: boolean) => {
     beamOn.current = on;
+    wakeRef.current();
   }, []);
   const setDark = useCallback((value: boolean) => {
     darkTarget.current = value ? 1 : 0;
+    wakeRef.current();
   }, []);
   const dip = useCallback(() => {
     dark.current = 0.55;
+    wakeRef.current();
   }, []);
 
-  return { canvas, aim, setBeam, setDark, dip };
+  const wake = useCallback(() => wakeRef.current(), []);
+
+  return { canvas, aim, setBeam, setDark, dip, wake };
 }

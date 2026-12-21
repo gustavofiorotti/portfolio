@@ -295,6 +295,12 @@
     "message": "Este endereço está errado ou não existe mais.",
     "home": "Voltar ao início",
     "lightSwitch": "Interruptor de luz",
-    "brand": "gus.poke.site, ir para o início"
+    "brand": "gus.poke.site, ir para o início",
+    "bag": {
+      "top": "RAÇÃO DE",
+      "name": "TOKENS",
+      "flavor": "sabor contexto longo",
+      "weight": "peso líquido"
+    }
   }
 }

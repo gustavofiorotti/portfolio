@@ -295,6 +295,12 @@
     "message": "This address is wrong or doesn’t exist anymore.",
     "home": "Back to home",
     "lightSwitch": "Light switch",
-    "brand": "gus.poke.site, go to the home page"
+    "brand": "gus.poke.site, go to the home page",
+    "bag": {
+      "top": "DRY FOOD",
+      "name": "TOKENS",
+      "flavor": "long context flavor",
+      "weight": "net weight"
+    }
   }
 }

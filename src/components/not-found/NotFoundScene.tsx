@@ -1,33 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type MouseEvent, type PointerEvent } from "react";
 import pt from "@/messages/pt.json";
 import en from "@/messages/en.json";
 import { BrandLogo } from "@/components/header/BrandLogo";
 import { AddressLine, KEYS } from "./AddressLine";
+import { BobbyCorner, switchBand } from "./BobbyCorner";
 import { KnockLine } from "./KnockLine";
-import { FALLEN_LEVEL } from "./bobby-slam";
-import { DIGITS, planBurst } from "./led-flicker";
 import { localeFromPath, notFoundTitle } from "./locale";
+import { PHONE_MAX, useRoom } from "./room/useRoom";
 import { useBobbySlam } from "./useBobbySlam";
+import { boxIn, noSubscribe, useMedia } from "./scene-utils";
 import { useDarkRoom } from "./useDarkRoom";
+import { useLedFlicker } from "./useLedFlicker";
+import { useSwitchDrag } from "./useSwitchDrag";
 import "@/components/mascot/switch.css";
 import "./not-found.css";
 
 const TEXT = { pt: pt.notFound, en: en.notFound };
 const HOME = { pt: "/", en: "/en" };
 
-
-const noSubscribe = () => () => {};
-const REDUCE = "(prefers-reduced-motion: reduce)";
-function subscribeReduce(cb: () => void) {
-  const mq = window.matchMedia(REDUCE);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-}
-
 /** Both languages are in the HTML; CSS shows the one <html data-locale> asks for (locale.ts). */
-function Both({ k }: { k: keyof typeof pt.notFound }) {
+function Both({ k }: { k: "title" | "message" }) {
   return (
     <>
       <span data-l="pt">{TEXT.pt[k]}</span>
@@ -37,94 +31,110 @@ function Both({ k }: { k: keyof typeof pt.notFound }) {
 }
 
 /**
- * The 404: Bobby turned off the lights. A faulty LED "404" lights a little of the dark room; the
- * cursor or finger is a flashlight. The visitor can turn the room light on at Bobby's switch; he
- * gets angry and turns it off again (bobby-slam.ts), and the second time he slams it so hard the
- * last 4 falls off the sign, knocking the address and the home button, until the page reloads.
+ * The 404: Bobby's room, in the dark. Bobby turned the light off; of the room only his switch's LED
+ * shows, and a faulty LED "404" lights the text. Holding a button or a finger down is a flashlight
+ * (room/: the 3D room, loaded after the page). The visitor can turn the room light on: the room is
+ * white and the text turns to dark ink. Bobby, angry, turns it off again (bobby-slam.ts); the second
+ * time he slams it so hard the last 4 falls, knocking the letters under it and the home button.
  */
 export function NotFoundScene() {
   const path = useSyncExternalStore(noSubscribe, () => window.location.pathname, () => "");
   const locale = path ? localeFromPath(path) : "pt";
-  const reduce = useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE).matches, () => false);
-  const [blink, setBlink] = useState(false);
+  const reduce = useMedia("(prefers-reduced-motion: reduce)");
+  const phone = useMedia(`(max-width: ${PHONE_MAX}px)`);
   const [squint, setSquint] = useState(false);
 
   const root = useRef<HTMLDivElement>(null);
-  const ledBox = useRef<HTMLDivElement>(null);
+  const glHost = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLElement>(null);
+  const led = useRef<HTMLDivElement>(null);
   const switchBox = useRef<HTMLDivElement>(null);
   const faceBox = useRef<HTMLDivElement>(null);
+  const bobbyBox = useRef<HTMLDivElement>(null);
   const hand = useRef<HTMLSpanElement>(null);
   const four = useRef<HTMLSpanElement>(null);
   const home = useRef<HTMLDivElement>(null);
-  const room = useDarkRoom({ ledBox, switchBox, faceBox, reduce, onFace: setSquint });
+  const litRef = useRef(false);
 
-  const { canvas, aim: aimAt, setDark, dip, setLed: spill } = room;
+  const measure = useCallback(() => {
+    const page = root.current;
+    // the text block: from the 404's top to the home button's bottom
+    const text = page && boxIn(page, content.current, led.current, home.current);
+    const bobby = page && boxIn(page, bobbyBox.current);
+    return text && bobby ? { text, bobby } : null;
+  }, []);
+  const wakeVeil = useRef(() => {});
+  const roomRef = useRoom({ root, host: glHost, measure, label: TEXT[locale].bag, onMount: () => wakeVeil.current() });
+  const band = useCallback(() => switchBand(switchBox.current, litRef.current), []);
+  const { canvas, aim, setBeam, setDark, lightUp, wake } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
+
   const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home }), []);
-  const { lit, mood, lean, away, fallen, knocked, tilt, press } = useBobbySlam(slamRefs, { reduce, setDark, dip });
-  const setLed = useCallback(
-    (digit: number, level: number) => {
-      spill(digit, level);
-      root.current?.style.setProperty(`--l${digit}`, level.toFixed(3));
-    },
-    [spill],
-  );
-  // once the last 4 has fallen it stays all but dark, and only the other two digits fail
-  const steadyLed = useCallback(() => {
-    for (let i = 0; i < DIGITS; i++) setLed(i, fallen && i === DIGITS - 1 ? FALLEN_LEVEL : 1);
-  }, [setLed, fallen]);
-  const working = fallen ? DIGITS - 1 : DIGITS;
-
-  // the faulty LED: one digit at a time drops out or browns out while the others hold; never with
-  // the room lit or with reduced motion
+  const { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy } = useBobbySlam(slamRefs, { reduce, setDark, lightUp });
+  // the switch: a click, or its rocker pushed up like a real lever
+  const switchDrag = useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, wake });
   useEffect(() => {
-    steadyLed();
-    if (lit || reduce) return;
-    let t = 0;
-    let burst = planBurst(Math.random, working);
-    let i = 0;
-    const next = () => {
-      if (i >= burst.steps.length) {
-        burst = planBurst(Math.random, working);
-        i = 0;
-      }
-      const step = burst.steps[i++];
-      setLed(burst.digit, step.level);
-      t = window.setTimeout(next, step.ms);
-    };
-    t = window.setTimeout(next, 900);
-    return () => {
-      clearTimeout(t);
-      steadyLed();
-    };
-  }, [lit, reduce, setLed, steadyLed, working]);
+    litRef.current = lit;
+    wakeVeil.current = wake;
+  }, [lit, wake]);
+  const blink = useLedFlicker(root, { lit, reduce, fallen });
 
-  // Bobby blinks now and then
-  useEffect(() => {
-    if (reduce) return;
-    let t = 0;
-    let open = 0;
-    const loop = () => {
-      setBlink(true);
-      open = window.setTimeout(() => setBlink(false), 150);
-      t = window.setTimeout(loop, 2800 + Math.random() * 3000);
-    };
-    t = window.setTimeout(loop, 1800);
-    return () => {
-      clearTimeout(t);
-      clearTimeout(open);
-    };
-  }, [reduce]);
-
-  const aim = (e: PointerEvent) => aimAt(e.clientX, e.clientY);
-  // keyboard users get the flashlight on the control they reach, so its focus ring shows
-  const aimFocus = (e: FocusEvent<HTMLElement>) => {
+  // the flashlight: on while a button or a finger is held down (not on a link or the switch), or
+  // while the switch has keyboard focus. Each pointer holding it counts: lifting a second finger
+  // keeps it on for the first
+  const held = useRef(new Set<number>());
+  const focusLight = useRef(false);
+  const beam = () => setBeam(held.current.size > 0 || focusLight.current);
+  const onMove = (e: PointerEvent) => aim(e.clientX, e.clientY, held.current.size === 0);
+  const onDown = (e: PointerEvent) => {
+    aim(e.clientX, e.clientY, true);
+    if ((e.target as Element).closest?.("a, button")) return;
+    held.current.add(e.pointerId);
+    beam();
+  };
+  const onUp = (e: PointerEvent) => {
+    held.current.delete(e.pointerId);
+    beam();
+  };
+  const onLeave = (e: PointerEvent) => {
+    // a mouse leaving the page lets go; a finger leaving the edge ends with pointerup/cancel anyway
+    if (e.pointerType === "mouse") onUp(e);
+  };
+  const onSwitchBlur = () => {
+    focusLight.current = false;
+    beam();
+  };
+  // a long press on a phone would open the context menu instead of holding the light
+  const noMenu = (e: MouseEvent) => {
+    if (held.current.size > 0) e.preventDefault();
+  };
+  // keyboard focus on the switch shines the light on it and on Bobby beside it
+  const onSwitchFocus = (e: FocusEvent<HTMLButtonElement>) => {
+    let keyboard = true;
+    try {
+      keyboard = e.currentTarget.matches(":focus-visible");
+    } catch {}
+    if (!keyboard) return;
     const r = e.currentTarget.getBoundingClientRect();
-    aimAt(r.left + r.width / 2, r.top + r.height / 2);
+    aim(r.left + r.width / 2 - (phone ? 60 : 90), r.top + r.height / 2, true);
+    focusLight.current = true;
+    beam();
   };
 
   return (
-    <div ref={root} className="nf-root" data-lit={lit} data-tilt={tilt} onPointerMove={aim} onPointerDown={aim}>
+    <div
+      ref={root}
+      className="nf-root"
+      data-lit={lit}
+      data-tilt={tilt}
+      onPointerMove={onMove}
+      onPointerDown={onDown}
+      onPointerUp={onUp}
+      onPointerCancel={onUp}
+      onPointerLeave={onLeave}
+      onContextMenu={noMenu}
+    >
       <title>{notFoundTitle(TEXT[locale].title)}</title>
+      <div ref={glHost} className="nf-gl-host" aria-hidden="true" />
       <canvas ref={canvas} className="nf-dark" aria-hidden="true" />
 
       <a className="nf-brand" href={HOME[locale]} aria-label={TEXT[locale].brand}>
@@ -132,16 +142,16 @@ export function NotFoundScene() {
         <span>gus.poke.site</span>
       </a>
 
-      <main className="nf-content">
-        <div ref={ledBox} className="nf-led" role="img" aria-label="404">
+      <main ref={content} className="nf-content">
+        <div ref={led} className="nf-led" role="img" aria-label="404">
           {["4", "0", "4"].map((glyph, i) => (
             <span
               key={i}
-              ref={i === DIGITS - 1 ? four : undefined}
+              ref={i === 2 ? four : undefined}
               className="nf-digit"
               data-digit={i}
               aria-hidden="true"
-              style={i === DIGITS - 1 && fallen ? { transform: `translate(${fallen.dx}px, ${fallen.dy}px) rotate(${fallen.turn}deg)` } : undefined}
+              style={i === 2 && fallen ? { transform: `translate(${fallen.dx}px, ${fallen.dy}px) rotate(${fallen.turn}deg)` } : undefined}
             >
               <span className="nf-spill" />
               {glyph}
@@ -168,53 +178,31 @@ export function NotFoundScene() {
           </span>
         </p>
         <div ref={home} className="nf-actions">
-          <a className="nf-home" data-l="pt" href={HOME.pt} onFocus={aimFocus}>
+          <a className="nf-home" data-l="pt" href={HOME.pt}>
             {TEXT.pt.home}
           </a>
-          <a className="nf-home" data-l="en" href={HOME.en} lang="en" onFocus={aimFocus}>
+          <a className="nf-home" data-l="en" href={HOME.en} lang="en">
             {TEXT.en.home}
           </a>
         </div>
       </main>
 
-      <div className="nf-corner">
-        <div
-          className="nf-bobby"
-          data-mood={mood}
-          data-lean={lean}
-          data-squint={squint && !lit}
-          data-blink={blink}
-          data-away={away}
-          aria-hidden="true"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are unoptimized */}
-          <img src="/not-found/bobby.webp" alt="" width={720} height={720} draggable={false} />
-          {/* fur from just inside his body, over the spot his hand leaves while it is away */}
-          <span className="nf-patch" />
-          <div ref={faceBox} className="nf-face" />
-          <span className="nf-eye nf-eye-l" />
-          <span className="nf-eye nf-eye-r" />
-        </div>
-        <div ref={switchBox} className="nf-switch-slot">
-          <button
-            type="button"
-            className="mascot-switch is-plain"
-            onClick={press}
-            onFocus={aimFocus}
-            aria-pressed={lit}
-            aria-label={TEXT[locale].lightSwitch}
-          >
-            <span className="mascot-well">
-              <span className="mascot-rocker" data-on={!lit}>
-                <span className="mascot-half mascot-half-top" />
-                <span className="mascot-half mascot-half-bottom" />
-              </span>
-            </span>
-          </button>
-        </div>
-        {/* his right hand, a copy of that part of the picture, so it can travel to the switch */}
-        <span ref={hand} className="nf-hand" aria-hidden="true" />
-      </div>
+      <BobbyCorner
+        faceBox={faceBox}
+        switchBox={switchBox}
+        bobbyBox={bobbyBox}
+        hand={hand}
+        mood={mood}
+        lean={lean}
+        away={away}
+        squint={squint}
+        blink={blink}
+        lit={lit}
+        label={TEXT[locale].lightSwitch}
+        handlers={switchDrag}
+        onFocus={onSwitchFocus}
+        onBlur={onSwitchBlur}
+      />
     </div>
   );
 }

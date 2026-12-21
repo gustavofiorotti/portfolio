@@ -272,7 +272,7 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 .nf-bobby[data-blink="true"]:not([data-squint="true"]) .nf-eye { height: 1.5%; }
 
 .nf-switch-slot { position: relative; flex: none; width: 60px; height: 92px; margin-left: -6px; }
-.nf-switch-slot .mascot-switch { right: 0; bottom: 0; touch-action: none; }
+.nf-switch-slot .mascot-switch { right: 0; bottom: 0; touch-action: none; cursor: grab; }
 /* its rocker is a lever too (useSwitchDrag): held, it follows the pointer */
 .nf-switch-slot .mascot-switch[data-drag] { cursor: grabbing; }
 

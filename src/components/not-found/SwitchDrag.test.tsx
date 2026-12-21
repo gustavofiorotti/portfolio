@@ -36,24 +36,33 @@ describe("the switch as a lever", () => {
     return { sw, rocker: container.querySelector<HTMLElement>(".mascot-rocker")! };
   };
 
-  it("follows the pointer and turns the light on once pushed past half way", () => {
+  it("follows the pointer and turns the light on from a light pull", () => {
     const { sw, rocker } = setup();
-    drag(sw, -36, { ms: 60, release: false });
-    expect(rocker.style.transform).toMatch(/rotateX\(-/);
-    // past the middle the top half is the raised one already
-    expect(rocker.dataset.on).toBe("false");
+    drag(sw, -16, { ms: 16, release: false });
+    expect(rocker.style.transform).toMatch(/rotateX\(/);
     expect(sw.getAttribute("aria-pressed")).toBe("false");
-    vi.advanceTimersByTime(500);
-    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 264 });
+    // a pause, then a slow release: no flick needed, 16 of 40 px is past a third
+    vi.advanceTimersByTime(300);
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 284 });
     fireEvent.click(sw, { detail: 1 });
     expect(sw.getAttribute("aria-pressed")).toBe("true");
     // back to the CSS rest angle of the lit switch
     expect(rocker.style.transform).toBe("");
   });
 
+  it("turns on during the drag once pushed most of the way, without letting go", () => {
+    const { sw, rocker } = setup();
+    drag(sw, -28, { ms: 16, release: false });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    expect(rocker.dataset.on).toBe("false");
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 272 });
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("springs back without turning anything on from a short drag", () => {
     const { sw, rocker } = setup();
-    drag(sw, -16, { ms: 60 });
+    drag(sw, -12, { ms: 60 });
     expect(sw.getAttribute("aria-pressed")).toBe("false");
     expect(rocker.style.transform).toBe("");
     expect(rocker.dataset.on).toBe("true");
@@ -61,15 +70,15 @@ describe("the switch as a lever", () => {
 
   it("turns it on from a short flick up", () => {
     const { sw } = setup();
-    drag(sw, -16, { ms: 4 });
+    drag(sw, -8, { ms: 4 });
     expect(sw.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("is no flick when the pointer stopped before letting go", () => {
     const { sw } = setup();
-    drag(sw, -16, { ms: 4, release: false });
+    drag(sw, -12, { ms: 4, release: false });
     vi.advanceTimersByTime(300);
-    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 284 });
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 288 });
     expect(sw.getAttribute("aria-pressed")).toBe("false");
   });
 
@@ -88,7 +97,7 @@ describe("the switch as a lever", () => {
     fireEvent.click(sw, { detail: 0 });
     expect(sw.getAttribute("aria-pressed")).toBe("false");
     // a drag that ended with no click of its own doesn't swallow the next keyboard press
-    drag(sw, -16, { ms: 60, release: false });
+    drag(sw, -12, { ms: 60, release: false });
     fireEvent.pointerCancel(sw, { pointerId: 1 });
     fireEvent.click(sw, { detail: 0 });
     expect(sw.getAttribute("aria-pressed")).toBe("true");
@@ -110,7 +119,7 @@ describe("the switch as a lever", () => {
 
   it("cancelled mid-drag (pointercancel), it springs back and stays off", () => {
     const { sw, rocker } = setup();
-    drag(sw, -40, { ms: 60, release: false });
+    drag(sw, -24, { ms: 60, release: false });
     fireEvent.pointerCancel(sw, { pointerId: 1 });
     expect(sw.getAttribute("aria-pressed")).toBe("false");
     expect(rocker.style.transform).toBe("");

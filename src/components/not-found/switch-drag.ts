@@ -2,20 +2,24 @@
  * Dragging the wall switch's rocker (useSwitchDrag.ts). The rocker tilts between two rest angles
  * (switch.css): DOWN, its bottom half raised, is the dark room; UP, the top half raised, is the
  * light. Dragging moves it 1:1 with the pointer and past either end it gives a little, like rubber.
- * Released far enough up, or flicked up, it turns the light on; anything else springs back.
+ * A light pull is enough: released a third of the way up, or pulled up briskly, it turns the light
+ * on; pushed most of the way it turns on at once, before letting go. Anything else springs back.
+ * How far is counted in pointer travel from the press, so the click slop is not lost.
  */
 
 /** Rest angles of the rocker (deg, rotateX): dark (bottom raised) and lit (top raised). */
 export const DOWN = 20;
 export const UP = -20;
 /** Pointer travel (px) for the whole sweep from DOWN to UP. */
-export const TRAVEL = 44;
+export const TRAVEL = 40;
 /** Movement (px) under which a press is still a click. */
 export const SLOP = 6;
 /** How far up (0–1 of the sweep) a release must be to turn the light on. */
-export const FLIP_AT = 0.5;
-/** An upward flick this fast (px/ms) turns it on from shorter… */
-export const FLICK = 0.45;
+export const FLIP_AT = 0.35;
+/** This far up it turns on during the drag, without waiting for the release. */
+export const FLIP_NOW = 0.7;
+/** An upward pull this fast (px/ms) turns it on from shorter… */
+export const FLICK = 0.25;
 /** …but only past this much of the sweep, so a twitch is not a flick. */
 export const FLICK_MIN = 0.15;
 /** Most it gives past either end (deg). */
@@ -37,12 +41,12 @@ export function dragAngle(from: number, dy: number) {
 }
 
 /**
- * How much of the sweep (0–1, up) a drag moved the rocker, from the angle it was grabbed at. Counted
- * from the grab, not from DOWN: a mouse press tilts it a little already (switch.css :active), and the
- * same push must flip it with a mouse and with a finger.
+ * How much of the sweep (0–1, up) the pointer has pulled since it pressed (`dy` px from the press,
+ * negative = up). Counted in pointer travel, not from the rocker's angle: a mouse press tilts it a
+ * little already (switch.css :active), and the same pull must flip it with a mouse and with a finger.
  */
-export function swept(from: number, angle: number) {
-  return (from - angle) / (DOWN - UP);
+export function swept(dy: number) {
+  return Math.max(0, -dy) / TRAVEL;
 }
 
 /**

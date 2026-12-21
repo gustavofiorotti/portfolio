@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOWN, FLICK, GIVE, TRAVEL, UP, angleOf, dragAngle, shouldFlip, swept, velocity } from "./switch-drag";
+import { DOWN, FLICK, FLIP_AT, FLIP_NOW, GIVE, TRAVEL, UP, angleOf, dragAngle, shouldFlip, swept, velocity } from "./switch-drag";
 
 describe("switch-drag", () => {
   it("moves the rocker 1:1 with the pointer over the sweep", () => {
@@ -18,24 +18,31 @@ describe("switch-drag", () => {
     expect(dragAngle(DOWN, 40)).toBeGreaterThan(dragAngle(DOWN, 20));
   });
 
-  it("turns the light on past half the sweep", () => {
-    expect(shouldFlip({ lit: false, swept: swept(DOWN, dragAngle(DOWN, -TRAVEL * 0.55)), vy: 0 })).toBe(true);
-    expect(shouldFlip({ lit: false, swept: swept(DOWN, dragAngle(DOWN, -TRAVEL * 0.45)), vy: 0 })).toBe(false);
+  it("turns the light on from a light pull: a third of the way up", () => {
+    // 15 px of a 40 px sweep is enough; the click slop counts, travel is from the press
+    expect(FLIP_AT).toBeLessThanOrEqual(0.35);
+    expect(shouldFlip({ lit: false, swept: swept(-15), vy: 0 })).toBe(true);
+    expect(shouldFlip({ lit: false, swept: swept(-12), vy: 0 })).toBe(false);
   });
 
-  it("turns it on from a short flick up, but not from a twitch", () => {
-    expect(shouldFlip({ lit: false, swept: swept(DOWN, dragAngle(DOWN, -TRAVEL * 0.25)), vy: -FLICK })).toBe(true);
-    expect(shouldFlip({ lit: false, swept: swept(DOWN, dragAngle(DOWN, -TRAVEL * 0.05)), vy: -2 })).toBe(false);
+  it("turns it on from a brisk pull up, but not from a twitch", () => {
+    expect(FLICK).toBeLessThanOrEqual(0.25);
+    expect(shouldFlip({ lit: false, swept: swept(-8), vy: -0.25 })).toBe(true);
+    expect(shouldFlip({ lit: false, swept: swept(-2), vy: -2 })).toBe(false);
     // a fast flick down never turns anything on
-    expect(shouldFlip({ lit: false, swept: swept(DOWN, dragAngle(DOWN, -TRAVEL * 0.3)), vy: 2 })).toBe(false);
+    expect(shouldFlip({ lit: false, swept: swept(-10), vy: 2 })).toBe(false);
+  });
+
+  it("turns it on during the drag most of the way up", () => {
+    expect(FLIP_NOW).toBeLessThanOrEqual(0.7);
+    expect(swept(-TRAVEL * 0.7)).toBeGreaterThanOrEqual(FLIP_NOW);
   });
 
   it("never turns the light off by dragging, nor on by dragging down", () => {
     expect(shouldFlip({ lit: true, swept: 1, vy: -3 })).toBe(false);
-    expect(shouldFlip({ lit: false, swept: swept(DOWN, dragAngle(DOWN, 30)), vy: 1 })).toBe(false);
-    expect(swept(DOWN, UP)).toBe(1);
-    // counted from the grab: a rocker already pressed in (6°) still needs the same push
-    expect(swept(6, 6 - (DOWN - UP) * 0.4)).toBeCloseTo(0.4);
+    expect(swept(30)).toBe(0);
+    expect(shouldFlip({ lit: false, swept: swept(30), vy: 1 })).toBe(false);
+    expect(swept(-TRAVEL)).toBe(1);
   });
 
   it("reads the rocker's angle from a computed transform, so a grab mid-spring doesn't jump", () => {

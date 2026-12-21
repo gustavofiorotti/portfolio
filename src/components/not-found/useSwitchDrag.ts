@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent, type PointerEvent, type RefObject } from "react";
-import { DOWN, SLOP, UP, angleOf, dragAngle, shouldFlip, swept, velocity, type Sample } from "./switch-drag";
+import { DOWN, FLIP_NOW, SLOP, UP, angleOf, dragAngle, shouldFlip, swept, velocity, type Sample } from "./switch-drag";
 
 /** The spring back to rest: a soft overshoot, short enough to feel attached to the finger. */
 const SPRING = "transform 0.42s cubic-bezier(0.3, 1.35, 0.5, 1)";
@@ -16,7 +16,7 @@ type Options = {
   wake: () => void;
 };
 
-type Drag = { id: number; y0: number; from: number; angle: number; moved: boolean; litAtStart: boolean; samples: Sample[] };
+type Drag = { id: number; yDown: number; y0: number; from: number; angle: number; moved: boolean; litAtStart: boolean; samples: Sample[] };
 
 /**
  * The switch as a lever (switch-drag.ts): besides a click, the visitor can hold its rocker and push
@@ -39,7 +39,7 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, isBusy, wake }: O
     // the release itself is the last sample: a drag that stopped before letting go is no flick
     d.samples.push({ y: e.clientY, t: performance.now() });
     const el = rocker();
-    const flip = !cancel && !isBusy() && !d.litAtStart && shouldFlip({ lit, swept: swept(d.from, d.angle), vy: velocity(d.samples) });
+    const flip = !cancel && !isBusy() && !d.litAtStart && shouldFlip({ lit, swept: swept(e.clientY - d.yDown), vy: velocity(d.samples) });
     if (el) {
       // back to the CSS rest angle: the new one if the light comes on
       el.style.transition = reduce ? "none" : SPRING;
@@ -64,7 +64,7 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, isBusy, wake }: O
     const el = rocker();
     if (!el) return;
     const rest = lit ? UP : DOWN;
-    drag.current = { id: e.pointerId, y0: e.clientY, from: rest, angle: rest, moved: false, litAtStart: lit, samples: [{ y: e.clientY, t: performance.now() }] };
+    drag.current = { id: e.pointerId, yDown: e.clientY, y0: e.clientY, from: rest, angle: rest, moved: false, litAtStart: lit, samples: [{ y: e.clientY, t: performance.now() }] };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -90,6 +90,11 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, isBusy, wake }: O
     }
     d.angle = dragAngle(d.from, e.clientY - d.y0);
     el.style.transform = `rotateX(${d.angle.toFixed(2)}deg)`;
+    // pushed most of the way: on at once, as if let go here
+    if (!d.litAtStart && !lit && !isBusy() && swept(e.clientY - d.yDown) >= FLIP_NOW) {
+      end(e, false);
+      return;
+    }
     // past the middle the other half is the raised one (its shading and the LED follow it)
     el.dataset.on = String(d.angle > 0);
     wake();

@@ -5,7 +5,7 @@
  */
 
 export type Box = { l: number; r: number; t: number; b: number };
-export type Point = { x: number; y: number };
+type Point = { x: number; y: number };
 
 export type RoomInput = {
   /** The room's size (px). */
@@ -18,7 +18,7 @@ export type RoomInput = {
 };
 
 /** A picture on the wall: its middle, its width (px) and which one (0: Bobby and Gufi, 1: Bobby on Gufi). */
-export type Hang = Point & { w: number; which: 0 | 1 };
+type Hang = Point & { w: number; which: 0 | 1 };
 
 export type RoomLayout = {
   /** Under Bobby: his pouf and rug, on the floor, 1.1 × his width across. */
@@ -35,7 +35,7 @@ export type RoomLayout = {
 /** Below this a picture is too small to read and is left out. */
 export const MIN_FRAME = 60;
 /** The thinnest band (px) between the home button and Bobby that still takes the bag on a phone. */
-export const MIN_BAND = 84;
+const MIN_BAND = 84;
 
 const cx = (b: Box) => (b.l + b.r) / 2;
 

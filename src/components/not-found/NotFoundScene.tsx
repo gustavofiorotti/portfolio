@@ -66,10 +66,10 @@ export function NotFoundScene() {
   const wakeVeil = useRef(() => {});
   const roomRef = useRoom({ root, host: glHost, measure, label: TEXT[locale].bag, onMount: () => wakeVeil.current() });
   const band = useCallback(() => switchBand(switchBox.current, litRef.current), []);
-  const { canvas, aim, setBeam, setDark, dip, wake } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
+  const { canvas, aim, setBeam, setDark, lightUp, wake } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
 
   const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home }), []);
-  const { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy } = useBobbySlam(slamRefs, { reduce, setDark, dip });
+  const { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy } = useBobbySlam(slamRefs, { reduce, setDark, lightUp });
   // the switch: a click, or its rocker pushed up like a real lever
   const switchDrag = useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, wake });
   useEffect(() => {

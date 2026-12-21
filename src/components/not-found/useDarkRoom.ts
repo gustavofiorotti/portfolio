@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { FADE_MS, FLICKER_MS, catchAt, drawBulb } from "./light-catch";
+import { tokenRgb } from "./scene-utils";
 import type { Room } from "./room/room-scene";
 
 type Point = { x: number; y: number };
@@ -12,10 +14,10 @@ export type DarkRoom = {
   aim: (x: number, y: number, jump?: boolean) => void;
   /** The flashlight on (a button or a finger held down, or the switch's keyboard focus) or off. */
   setBeam: (on: boolean) => void;
-  /** Lights off (true) or room lit (false); the dark eases towards it. */
+  /** Lights off: the dark eases in (and stops a light still catching where it is). */
   setDark: (dark: boolean) => void;
-  /** The single dip of a room light catching. */
-  dip: () => void;
+  /** The room light on (light-catch.ts): the bulb flickers, then the whole room lights up at once. */
+  lightUp: () => void;
   /** Runs the loop again for a moment (the 3D room just came in, or was built again). */
   wake: () => void;
 };
@@ -32,13 +34,6 @@ type Options = {
   onFace: (onFace: boolean) => void;
 };
 
-/** A #rrggbb color token as "r g b", for rgb(… / alpha) strings on the canvas. */
-function tokenRgb(name: string): string {
-  const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim().replace("#", "");
-  if (!/^[0-9a-f]{6}$/i.test(hex)) return "7 6 6";
-  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
-}
-
 /**
  * The dark over Bobby's room, drawn on a canvas the size of the page: an opaque veil. The flashlight
  * (only while it is on) cuts a soft hole in it; the switch's LED is the only thing of the room that
@@ -52,6 +47,8 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
   const beamOn = useRef(false);
   const darkTarget = useRef(1);
   const dark = useRef(1);
+  // the room light catching: when it was switched on (performance.now)
+  const catching = useRef<number | null>(null);
   const wakeRef = useRef<() => void>(() => {});
   const ref = useRef({ band, onFace });
   useEffect(() => {
@@ -66,6 +63,7 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
     const VEIL = tokenRgb("--room-dark");
     const LED = tokenRgb("--sw-band");
     const LED_HOT = tokenRgb("--led-hot");
+    const BULB = tokenRgb("--room-bulb-lit");
     let w = 0;
     let h = 0;
     const resize = () => {
@@ -105,12 +103,23 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       const want = beamOn.current ? 1 : 0;
       beam += (want - beam) * (reduce ? 1 : 0.3);
       if (Math.abs(beam - want) < 0.01) beam = want;
-      dark.current += (darkTarget.current - dark.current) * (reduce ? 1 : 0.22);
-      if (Math.abs(dark.current - darkTarget.current) < 0.002) dark.current = darkTarget.current;
-      const d = dark.current;
-      const moving = beam !== want || d !== darkTarget.current || (!!goal && (L.x !== goal.x || L.y !== goal.y));
-
       const r = room.current;
+      // the light catching: the bulb flickers, then the dark fades out evenly, everywhere at once
+      let bulb = 0;
+      const lamp = catching.current !== null && r ? r.lamp() : null;
+      if (catching.current !== null && darkTarget.current === 0 && !reduce) {
+        const c = catchAt(now - catching.current, !!lamp?.shown);
+        dark.current = c.dark;
+        bulb = c.bulb;
+        if (c.done) catching.current = null;
+      } else {
+        catching.current = null;
+        dark.current += (darkTarget.current - dark.current) * (reduce ? 1 : 0.22);
+        if (Math.abs(dark.current - darkTarget.current) < 0.002) dark.current = darkTarget.current;
+      }
+      const d = dark.current;
+      const moving = catching.current !== null || beam !== want || d !== darkTarget.current || (!!goal && (L.x !== goal.x || L.y !== goal.y));
+
       if (r) {
         r.setLit(1 - d);
         r.setBeam(beam);
@@ -133,7 +142,7 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
 
       const rect = d >= 0.01 ? ref.current.band() : null;
       const b = rect && rect.width > 0 ? local(rect) : null;
-      const key = [w, h, d, beam, beam > 0 ? `${L.x},${L.y}` : "", b ? `${b.l},${b.y},${b.w}` : ""].join("|");
+      const key = [w, h, d, bulb, beam, beam > 0 ? `${L.x},${L.y}` : "", b ? `${b.l},${b.y},${b.w}` : ""].join("|");
       if (key !== drawn) {
         drawn = key;
         ctx.clearRect(0, 0, w, h);
@@ -163,6 +172,7 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
             ctx.roundRect(b.l, b.y - 1.2, b.w, 2.4, 1.2);
             ctx.fill();
           }
+          if (bulb > 0 && lamp?.shown) drawBulb(ctx, lamp, bulb, BULB);
         }
       }
       if (moving || now < awakeUntil) raf = requestAnimationFrame(frame);
@@ -203,12 +213,16 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
     darkTarget.current = value ? 1 : 0;
     wakeRef.current();
   }, []);
-  const dip = useCallback(() => {
-    dark.current = 0.55;
+  const lightUp = () => {
+    darkTarget.current = 0;
+    catching.current = performance.now();
+    // the text turns to ink with the room, after the bulb's flicker (only when there is a lamp to flicker)
+    const flicker = !reduce && !!room.current?.lamp().shown;
+    root.current?.style.setProperty("--ink-on", `${FADE_MS}ms ease-out ${flicker ? FLICKER_MS : 0}ms`);
     wakeRef.current();
-  }, []);
+  };
 
   const wake = useCallback(() => wakeRef.current(), []);
 
-  return { canvas, aim, setBeam, setDark, dip, wake };
+  return { canvas, aim, setBeam, setDark, lightUp, wake };
 }

@@ -24,3 +24,10 @@ export function boxIn(page: HTMLElement, el: Element | null, from?: Element | nu
   const b = to ? to.getBoundingClientRect().bottom : r.bottom;
   return { l: r.left - p.left, r: r.right - p.left, t: t - p.top, b: b - p.top };
 }
+
+/** A #rrggbb color token as "r g b", for rgb(… / alpha) strings on the canvas. */
+export function tokenRgb(name: string): string {
+  const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim().replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return "7 6 6";
+  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
+}

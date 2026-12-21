@@ -32,7 +32,8 @@
 @media (max-height: 599px) {
   .nf-root { touch-action: pan-y pinch-zoom; }
 }
-.nf-root[data-lit="true"] { background: var(--room-wall); }
+/* lights on: the text turns to ink with the room, once the bulb has caught (--ink-on, useDarkRoom.ts) */
+.nf-root[data-lit="true"] { --ink: var(--ink-on, 0.2s ease-out); background: var(--room-wall); }
 @media (max-width: 1099px) {
   .nf-root { --bob: 180px; }
 }

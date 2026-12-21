@@ -33,7 +33,7 @@ function measureTopple({ root, home }: Refs, el: HTMLElement): Topple | null {
  * button until the page reloads. While his hand or the 4 is moving the switch ignores clicks, so a
  * click can't cut the sequence short (a hand stuck away, a 4 that never lands).
  */
-export function useBobbySlam(refs: Refs, { reduce, setDark, dip }: { reduce: boolean; setDark: (dark: boolean) => void; dip: () => void }) {
+export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce: boolean; setDark: (dark: boolean) => void; lightUp: () => void }) {
   const [lit, setLit] = useState(false);
   const [mood, setMood] = useState<Mood>("calm");
   const [lean, setLean] = useState(false);
@@ -173,11 +173,10 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, dip }: { reduce: boo
       return;
     }
     // the visitor turns the light on; Bobby only ever turns it off, angry
-    setDark(false);
+    // the room light catches: the bulb flickers, then the whole room lights up (light-catch.ts)
+    lightUp();
     setLit(true);
     setLean(false);
-    // the room light catches with a single dip, never a strobe
-    if (!reduce) later(dip, 160);
     if (hold) held.current = true;
     else answer();
   };

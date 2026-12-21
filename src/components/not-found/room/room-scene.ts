@@ -29,6 +29,8 @@ export type Room = {
   setBeam: (v: number) => void;
   /** Points the flashlight at a page px. */
   aim: (x: number, y: number) => void;
+  /** The lamp's shade as drawn (page px): its middle, its radius, and whether it is in the picture. */
+  lamp: () => { x: number; y: number; r: number; shown: boolean };
   /** Draws a frame if anything changed. */
   render: () => void;
   dispose: () => void;
@@ -204,6 +206,17 @@ function build(renderer: WebGLRenderer, o: RoomOptions): Room {
         out[k] = box;
       }
       return out;
+    },
+    lamp() {
+      // the middle of the shade as drawn: the open cone (0.24 tall, its middle at +0.08) shows its rim and
+      // inside to the camera, so its painted area centres a little below the solid's middle (measured)
+      const at = (x: number, y: number) => {
+        const v = new Vector3(lampAt.x + x, lampAt.y + y, lampAt.z).project(camera);
+        return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
+      };
+      const mid = at(0, 0.02);
+      const rim = at(0.26, 0.02);
+      return { x: mid.x, y: mid.y, r: Math.abs(rim.x - mid.x), shown: plan.lamp.shown };
     },
     setLit(v) {
       if (v === lit) return;

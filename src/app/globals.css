@@ -41,8 +41,41 @@
   --led-face: #f7f4ef;
   --led-off: #2a2724;
   --led-glow: #ffeedc;
-  --bobby-eye: #1a1311;
+  --bobby-eye: #1c1c20;
   --room-dark: #070606;
+  --led-hot: #f0463c;
+  /* 404 room (not-found/room): Bobby's white, soft room, the night before its light goes on, its two
+     accents (yellow and sky blue) and the lights that fill it */
+  --room-night: #0c0b0a;
+  --room-wall: #f8f6f2;
+  --room-horizon: #f3efe8;
+  --room-floor: #f5f2ed;
+  --room-yellow: #ffc83d;
+  --room-sky: #4cc3ff;
+  --room-oat: #f3ece0;
+  --room-seam: #ded3c1;
+  --room-rug: #fbf8f2;
+  --room-kraft: #b8643f;
+  --room-mat: #f4f1ea;
+  --room-frame: #fbfaf7;
+  --room-cord: #1a1715;
+  --room-bulb: #3a3430;
+  --room-bulb-lit: #fff4dc;
+  --room-label: #f4ede4;
+  --room-label-ink: #7a2f1a;
+  --room-wall-shadow: rgb(60 45 30 / 0.55);
+  --room-daylight: #fffefc;
+  --room-ground-light: #f3efe8;
+  --room-sun: #fff8ee;
+  --room-lamp: #ffe2b8;
+  --room-torch: #fff1dc;
+  /* the 404's text once the room light is on: dark ink on the white room, the sign's tubes off */
+  --day-ink: #18181b;
+  --day-ink-soft: #3f3f46;
+  --day-ink-host: #46464e;
+  --day-tube: #26231f;
+  --day-paper: #f7f5f1;
+  --day-lift: rgb(60 45 30 / 0.18);
   color-scheme: light;
 }
 

@@ -41,8 +41,19 @@ export type Room = {
  * lights it (the page's veil shows just its circle); with the room light on it is evenly bright.
  */
 export function mountRoom(canvas: HTMLCanvasElement, o: RoomOptions): Room {
-  const { W, H, phone, palette: p } = o;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
+  try {
+    return build(renderer, o);
+  } catch (e) {
+    // a room that failed half way still holds a WebGL context: give it back
+    renderer.dispose();
+    renderer.forceContextLoss();
+    throw e;
+  }
+}
+
+function build(renderer: WebGLRenderer, o: RoomOptions): Room {
+  const { W, H, phone, palette: p } = o;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(W, H, false);
   renderer.shadowMap.enabled = true;
@@ -235,6 +246,7 @@ export function mountRoom(canvas: HTMLCanvasElement, o: RoomOptions): Room {
       renderer.render(scene, camera);
     },
     dispose() {
+      for (const light of [hemi, fill, sun, spot, torch]) light.dispose();
       type Disposable = { dispose(): void };
       type Mat = Disposable & { map?: Disposable | null };
       scene.traverse((obj) => {

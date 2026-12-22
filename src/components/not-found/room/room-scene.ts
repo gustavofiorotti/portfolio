@@ -195,6 +195,13 @@ async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
     renderer.render(scene, camera);
   };
 
+  // a lost WebGL context comes back empty, and the shadows are drawn only once: draw it all again
+  const onRestored = () => {
+    renderer.shadowMap.needsUpdate = true;
+    draw();
+  };
+  renderer.domElement.addEventListener("webglcontextrestored", onRestored);
+
   // the first drawing, a thing per frame (see mountRoom): the shaders first, in the background where the
   // browser can, then each thing's shapes and textures
   const things = Object.values(named);
@@ -253,6 +260,7 @@ async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
       draw();
     },
     dispose() {
+      renderer.domElement.removeEventListener("webglcontextrestored", onRestored);
       lights.dispose();
       type Disposable = { dispose(): void };
       type Mat = Disposable & { map?: Disposable | null; bumpMap?: Disposable | null };

@@ -54,6 +54,8 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
   const offs = useRef(0);
   // the hand on its way to the switch, or the 4 falling
   const busy = useRef(false);
+  // the floor changed while the 4 was falling: lay it again once it lands
+  const stale = useRef(false);
   // the light is on and the visitor still holds the switch: Bobby waits for the release
   const held = useRef(false);
 
@@ -62,6 +64,7 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
   /** Lays the fallen 4 again, on a floor that changed (a turned phone, a resized window, a room just made). */
   const layAgain = useCallback(() => {
     const el = refs.four.current;
+    if (busy.current) stale.current = true;
     if (!el?.style.transform || busy.current) return;
     const plan = measureTopple(refs, el);
     if (plan) setFallen(plan.fallen);
@@ -104,11 +107,12 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
       return;
     }
     busy.current = true;
+    stale.current = false;
     el.animate(fallKeyframes(plan.fallen), { duration: plan.landAt });
     later(() => setKnocked(plan.knocked), plan.knockAt);
     later(() => setTilt(true), plan.tiltAt);
     later(() => {
-      setFallen(plan.fallen);
+      setFallen(((stale.current && measureTopple(refs, el)) || plan).fallen);
       busy.current = false;
     }, plan.landAt);
   };

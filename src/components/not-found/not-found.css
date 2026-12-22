@@ -292,7 +292,7 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 }
 @media (max-width: 767px) and (min-height: 600px) {
   .nf-content { padding: 0 0 210px; }
-  .nf-corner { right: 18px; bottom: 22px; }
+  .nf-corner { right: 18px; bottom: max(22px, env(safe-area-inset-bottom)); }
 }
 /* a short phone: a smaller 404 and less air, so it stays under the brand */
 @media (max-width: 767px) and (max-height: 699px) {

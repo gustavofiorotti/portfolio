@@ -27,7 +27,6 @@ const vertex = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vView;
   varying float vShade;
-  varying float vFront;
 
   vec3 strandPos(float t) {
     // plush toys have the face trimmed short, so the felt eyes sit on top
@@ -59,7 +58,6 @@ const vertex = /* glsl */ `
     vNormal = normalize(mat3(modelMatrix) * aDir);
     vView = V;
     vShade = aRnd.w;
-    vFront = aDir.z;
     gl_Position = projectionMatrix * viewMatrix * worldP;
   }
 `
@@ -67,10 +65,7 @@ const vertex = /* glsl */ `
 const fragment = /* glsl */ `
   uniform vec3 uColor;
   uniform vec3 uTipColor;
-  uniform vec3 uRimColor;
-  uniform float uRim;
-uniform float uGain;
-  varying float vFront;
+  uniform float uGain;
   varying float vT;
   varying vec3 vTangent;
   varying vec3 vNormal;
@@ -92,10 +87,7 @@ uniform float uGain;
     float spec2 = pow(sqrt(max(0.0, 1.0 - d2 * d2)), 18.0);
     // roots sit in the shadow of the coat, tips catch the light
     float ao = mix(0.38, 1.0, smoothstep(0.0, 0.85, vT));
-    // optional two-tone coat: darker ring around a brighter face, like the 2D logo
-    vec3 face = mix(uColor, uTipColor, vT * 0.5);
-    vec3 ring = uRimColor * mix(1.0, 1.15, vT);
-    vec3 base = mix(face, mix(ring, face, smoothstep(0.5, 0.64, vFront)), uRim) * mix(0.82, 1.12, vShade);
+    vec3 base = mix(uColor, uTipColor, vT * 0.5) * mix(0.82, 1.12, vShade);
     vec3 col = base * (0.22 + 0.95 * diff * wrap) * ao;
     col += vec3(1.0, 0.94, 0.9) * spec1 * 0.1 * wrap + base * spec2 * 0.28 * wrap;
     gl_FragColor = vec4(col * uGain, 1.0);
@@ -144,7 +136,6 @@ type StrandsProps = ThreeElements['group'] & {
   width?: number
   color?: string
   tipColor?: string
-  rimColor?: string
   squash?: MutableRefObject<number>
   seed?: number
   faceTrim?: number
@@ -154,7 +145,7 @@ type StrandsProps = ThreeElements['group'] & {
   gain?: number
 }
 
-export function Strands({ radius = 1, count = 26000, length = 0.22, width = 0.012, color = '#C41E1A', tipColor, rimColor, squash, seed = 7, faceTrim = 1, still = false, gain = 1, ...props }: StrandsProps) {
+export function Strands({ radius = 1, count = 26000, length = 0.22, width = 0.012, color = '#C41E1A', tipColor, squash, seed = 7, faceTrim = 1, still = false, gain = 1, ...props }: StrandsProps) {
   const mat = useRef<THREE.ShaderMaterial>(null)
   const geo = useMemo(() => buildGeometry(count, seed), [count, seed])
   // R3F does not dispose a geometry passed as a prop when it is swapped (the footer changes count
@@ -172,8 +163,6 @@ export function Strands({ radius = 1, count = 26000, length = 0.22, width = 0.01
       uFaceTrim: { value: faceTrim },
       uColor: { value: new THREE.Color(color) },
       uTipColor: { value: new THREE.Color(tipColor || color) },
-      uRimColor: { value: new THREE.Color(rimColor || color) },
-      uRim: { value: rimColor ? 1 : 0 },
       uGain: { value: gain },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; updated through the material below

@@ -7,6 +7,7 @@
 }
 .btn-light {
   --light: var(--fg);
+  --spot: 0.26; /* dark on a light button needs less than light on a dark one */
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -18,7 +19,9 @@
 .btn-light[data-border] { inset: -1px; }
 /* filled with the text color: the light takes the background's */
 .bg-fg > .btn-light,
-.btn-solid > .btn-light { --light: var(--bg); }
+.btn-solid > .btn-light { --light: var(--bg); --spot: 0.34; }
+[data-theme="dark"] .btn-light { --spot: 0.34; }
+[data-theme="dark"] :is(.bg-fg, .btn-solid) > .btn-light { --spot: 0.26; }
 
 .btn-light::before,
 .btn-light::after {
@@ -42,12 +45,12 @@
   position: absolute;
   left: var(--light-x, 50%);
   top: var(--light-y, 50%);
-  height: 250%;
+  height: 210%;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
   background: radial-gradient(circle closest-side, var(--light), color-mix(in srgb, var(--light) 50%, transparent) 50%, color-mix(in srgb, var(--light) 15%, transparent) 80%, transparent);
-  filter: blur(32px);
+  filter: blur(7px); /* more than this and a small button turns flat gray, with no spot to follow */
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -55,15 +58,19 @@
   position: absolute;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(circle closest-side, var(--pulse), color-mix(in srgb, var(--pulse) 60%, transparent) 35%, color-mix(in srgb, var(--pulse) 15%, transparent) 70%, transparent);
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--pulse) 80%, transparent), color-mix(in srgb, var(--pulse) 60%, transparent) 35%, color-mix(in srgb, var(--pulse) 15%, transparent) 70%, transparent);
   opacity: 0;
 }
 /* a tap would leave the hover stuck on a touch screen */
 @media (hover: hover) and (pointer: fine) {
-  :hover > .btn-light:not([data-click])::before { opacity: 0.05; }
-  :hover > .btn-light:not([data-click]) > .btn-light-spot { opacity: 0.2; }
-  :active > .btn-light:not([data-click]) > .btn-light-spot { opacity: 0.35; }
+  :hover > .btn-light:not([data-click])::before { opacity: 0.06; }
+  :hover > .btn-light:not([data-click]) > .btn-light-spot { opacity: var(--spot); }
+  :active > .btn-light:not([data-click]) > .btn-light-spot { opacity: calc(var(--spot) + 0.1); }
   :hover > .btn-light:not([data-click])::after { opacity: 1; }
-  /* gray text would sink into the red of the click */
-  .text-muted:hover:has(> .btn-light) { color: var(--fg); }
+  :hover:has(> .btn-light):is(.text-muted, :has(.text-muted)) { --lit-text: var(--fg); }
 }
+/* gray text and icons would sink into the red of the click, on the button itself or inside it;
+   data-pulse is there while the wave is (a finger has no hover) */
+[data-pulse]:has(> .btn-light) { --lit-text: var(--fg); }
+.text-muted:has(> .btn-light),
+:has(> .btn-light) .text-muted { color: var(--lit-text, var(--muted)); }

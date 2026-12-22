@@ -70,6 +70,14 @@ describe("ButtonLight", () => {
     expect(targets()).toEqual(["wave", "beat"]);
   });
 
+  it("marks the button while the red is there, so its gray text can stand out", () => {
+    const { button } = setup();
+    fireEvent.click(button, { detail: 1, clientX: 120, clientY: 70 });
+    expect(button.dataset.pulse).toBe("");
+    vi.advanceTimersByTime(3000);
+    expect(button.dataset.pulse).toBeUndefined();
+  });
+
   it("a click from the keyboard starts at the middle", () => {
     const { button, wave } = setup();
     fireEvent.click(button, { detail: 0 });

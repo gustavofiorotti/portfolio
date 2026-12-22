@@ -37,6 +37,7 @@ export function lightButton(button: HTMLElement, wave: HTMLElement): () => void 
     fading?.cancel();
     growing?.cancel();
     litAt = performance.now();
+    button.dataset.pulse = "";
     const size = waveSize(button.offsetWidth, button.offsetHeight);
     wave.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
     // less motion: the red comes and goes in place, nothing grows
@@ -56,6 +57,7 @@ export function lightButton(button: HTMLElement, wave: HTMLElement): () => void 
     timer = setTimeout(() => {
       const opacity = getComputedStyle(wave).opacity;
       fading = wave.animate?.([{ opacity }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards", easing: FADE_EASE });
+      timer = setTimeout(() => delete button.dataset.pulse, FADE_MS / 2); // the red is gone by then
     }, Math.max(0, MIN_LIT_MS - (performance.now() - litAt)));
   };
 
@@ -110,6 +112,7 @@ export function lightButton(button: HTMLElement, wave: HTMLElement): () => void 
   window.addEventListener("pointerup", up);
   return () => {
     clearTimeout(timer);
+    delete button.dataset.pulse;
     button.removeEventListener("pointerover", follow);
     button.removeEventListener("pointermove", follow);
     button.removeEventListener("pointerdown", down);

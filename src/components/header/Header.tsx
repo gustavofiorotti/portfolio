@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { lerpPath, smoothScrollTo } from "@/lib/motion-utils";
 import { useTween } from "@/lib/use-tween";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import { BrandLogo } from "./BrandLogo";
 import { BrtClock } from "./BrtClock";
 import { headerBox } from "./header-box";
@@ -133,6 +134,7 @@ export function Header() {
               aria-current={active === id ? "location" : undefined}
               className={`relative z-[1] rounded-full px-4 py-2 transition-colors duration-200 ${active === id ? "font-semibold text-fg" : "font-medium text-muted hover:text-fg"}`}
             >
+              <ButtonLight click />
               {t(id)}
             </a>
           ))}

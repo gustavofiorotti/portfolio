@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isSmoothScrolling, prefersReducedMotion } from "@/lib/motion-utils";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import { stripAlign } from "./strip-align";
 import { SECTION_IDS, type SectionId } from "./sections";
 
@@ -137,6 +138,7 @@ export function MobileNav({ label, active, names, onGo }: Props) {
             active === id ? "border-[var(--pill-border)] bg-[var(--pill)] font-semibold text-fg" : "border-transparent font-medium text-muted"
           }`}
         >
+          <ButtonLight click border />
           {names[id]}
         </a>
       ))}

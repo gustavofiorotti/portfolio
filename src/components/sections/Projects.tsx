@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { filterProjects, projects, techs, toggleTech } from "@/lib/projects";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import { ClearFiltersButton } from "./ClearFiltersButton";
 import { ProjectCard } from "./ProjectCard";
 import { ProjectCounter } from "./ProjectCounter";
@@ -58,6 +59,7 @@ export function Projects() {
               onClick={() => update(toggleTech(selected, tech))}
               className={`soft-btn h-11 cursor-pointer rounded-full border-0 px-[15px] sm:h-9 text-sm font-medium ${on ? "bg-fg text-bg" : "bg-chip text-fg"}`}
             >
+              <ButtonLight />
               {tech}
             </button>
           );
@@ -97,6 +99,7 @@ export function Projects() {
             onClick={clear}
             className="soft-btn h-11 cursor-pointer rounded-full border-0 bg-fg px-4 text-sm font-medium text-bg"
           >
+            <ButtonLight />
             {t("clearFilters")}
           </button>
         </motion.div>

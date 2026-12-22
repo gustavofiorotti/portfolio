@@ -1,0 +1,67 @@
+/* The light of the buttons (ButtonLight.tsx): a veil, a soft spot under the mouse and a rim that
+   fades towards the bottom, all in the color opposite to the button's own, so it always shows:
+   light on a dark button, dark on a light one, in both themes. The click adds the red wave. */
+:where(:has(> .btn-light)) {
+  position: relative;
+  isolation: isolate;
+}
+.btn-light {
+  --light: var(--fg);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  contain: layout style paint;
+  pointer-events: none;
+}
+.btn-light[data-border] { inset: -1px; }
+/* filled with the text color: the light takes the background's */
+.bg-fg > .btn-light,
+.btn-solid > .btn-light { --light: var(--bg); }
+
+.btn-light::before,
+.btn-light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+}
+.btn-light::before {
+  background: var(--light);
+  transition: opacity 0.45s cubic-bezier(0.25, 1, 0.8, 1);
+}
+.btn-light::after {
+  padding: 1px;
+  background: linear-gradient(color-mix(in srgb, var(--light) 30%, transparent), transparent 75%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: opacity 0.3s ease;
+}
+.btn-light-spot {
+  position: absolute;
+  left: var(--light-x, 50%);
+  top: var(--light-y, 50%);
+  height: 250%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--light), color-mix(in srgb, var(--light) 50%, transparent) 50%, color-mix(in srgb, var(--light) 15%, transparent) 80%, transparent);
+  filter: blur(32px);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.btn-light-wave {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--pulse), color-mix(in srgb, var(--pulse) 60%, transparent) 35%, color-mix(in srgb, var(--pulse) 15%, transparent) 70%, transparent);
+  opacity: 0;
+}
+/* a tap would leave the hover stuck on a touch screen */
+@media (hover: hover) and (pointer: fine) {
+  :hover > .btn-light:not([data-click])::before { opacity: 0.05; }
+  :hover > .btn-light:not([data-click]) > .btn-light-spot { opacity: 0.2; }
+  :active > .btn-light:not([data-click]) > .btn-light-spot { opacity: 0.35; }
+  :hover > .btn-light:not([data-click])::after { opacity: 1; }
+}

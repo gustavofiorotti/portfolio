@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { MorphIcon } from "@/components/ui/MorphIcon";
 import { MorphLink } from "@/components/ui/MorphLink";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import { CHECK, DOWNLOAD } from "./resume-icons";
 
 const SAVED_MS = 2200; // how long the ✓ stays before the arrow comes back
@@ -24,9 +25,11 @@ export function ResumeActions({ url, download }: { url: string; download: string
   return (
     <div className="resume-actions">
       <MorphLink href={url} morph="arrow" iconFirst iconSize={16} iconStroke={2} className="btn btn-ghost resume-action">
+        <ButtonLight border />
         {t("openNewTab")}
       </MorphLink>
       <a href={download} download onClick={markSaved} className="btn btn-solid resume-action resume-action-solid">
+        <ButtonLight border />
         <MorphIcon from={DOWNLOAD} to={CHECK} active={saved} size={16} strokeWidth={2} />
         {t("download")}
       </a>

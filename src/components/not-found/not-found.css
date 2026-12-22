@@ -318,3 +318,6 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   .nf-root { --ink: 0s; }
   .nf-root, .nf-home, .nf-bobby, .nf-eye, .nf-letter, .nf-root[data-tilt="true"] .nf-home { transition: none; }
 }
+/* the button's light follows its ink, dark or lit room (button-light.css) */
+.nf-home > .btn-light { --light: var(--bg); }
+.nf-root[data-lit="true"] .nf-home > .btn-light { --light: var(--day-paper); }

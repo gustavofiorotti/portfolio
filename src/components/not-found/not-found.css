@@ -37,7 +37,7 @@
 .nf-root[data-lit="true"] { --ink: var(--ink-on, 0.2s ease-out); background: var(--room-wall); }
 /* what the browser shows past the page (a bounce at its ends, around the notch) follows the light too */
 html:has(.nf-root) { background: var(--room-night); }
-html:has(.nf-root[data-lit="true"]) { background: var(--room-floor); }
+html:has(.nf-root[data-lit="true"]) { background: var(--room-floor); transition: background var(--ink-on, 0.2s ease-out); }
 @media (max-width: 1099px) {
   .nf-root { --bob: 180px; }
 }

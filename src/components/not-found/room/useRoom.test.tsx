@@ -31,7 +31,7 @@ function Page({ onMount }: { onMount?: () => void }) {
   );
 }
 
-const fakeRoom = () => ({ dispose: vi.fn(), boxes: vi.fn(), setLit: vi.fn(), setBeam: vi.fn(), aim: vi.fn(), lamp: vi.fn(), render: vi.fn() });
+const fakeRoom = () => ({ dispose: vi.fn(), boxes: vi.fn(), setLit: vi.fn(), setBeam: vi.fn(), setBulb: vi.fn(), aim: vi.fn(), lamp: vi.fn(), render: vi.fn() });
 const resize = (w: number, h: number) => {
   size.w = w;
   size.h = h;

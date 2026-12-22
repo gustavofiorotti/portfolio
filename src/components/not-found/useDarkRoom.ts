@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { FADE_MS, FLICKER_MS, catchAt, drawBulb } from "./light-catch";
+import { CATCH_MS, FADE_MS, catchAt, drawBulb, openHalo } from "./light-catch";
 import { tokenRgb } from "./scene-utils";
 import type { Room } from "./room/room-scene";
 
@@ -16,8 +16,11 @@ export type DarkRoom = {
   setBeam: (on: boolean) => void;
   /** Lights off: the dark eases in (and stops a light still catching where it is). */
   setDark: (dark: boolean) => void;
-  /** The room light on (light-catch.ts): the bulb flickers, then the whole room lights up at once. */
-  lightUp: () => void;
+  /**
+   * The room light on (light-catch.ts): the bulb catches, then the whole room lights up at once.
+   * Returns how long (ms) the room itself stays dark meanwhile.
+   */
+  lightUp: () => number;
   /** Runs the loop again for a moment (the 3D room just came in, or was built again). */
   wake: () => void;
 };
@@ -63,7 +66,7 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
     const VEIL = tokenRgb("--room-dark");
     const LED = tokenRgb("--sw-band");
     const LED_HOT = tokenRgb("--led-hot");
-    const BULB = tokenRgb("--room-bulb-lit");
+    const BULB = { bulb: tokenRgb("--room-bulb-lit"), haze: tokenRgb("--room-yellow") };
     let w = 0;
     let h = 0;
     const resize = () => {
@@ -104,7 +107,7 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       beam += (want - beam) * (reduce ? 1 : 0.3);
       if (Math.abs(beam - want) < 0.01) beam = want;
       const r = room.current;
-      // the light catching: the bulb flickers, then the dark fades out evenly, everywhere at once
+      // the light catching: the bulb comes on alone, flickers, takes, then the dark fades out evenly, everywhere at once
       let bulb = 0;
       const lamp = catching.current !== null && r ? r.lamp() : null;
       if (catching.current !== null && darkTarget.current === 0 && !reduce) {
@@ -123,6 +126,7 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       if (r) {
         r.setLit(1 - d);
         r.setBeam(beam);
+        r.setBulb(bulb);
         // the beam's spot in the room, only while it is on and has moved
         const spot = beam > 0 ? `${Math.round(L.x)},${Math.round(L.y)}` : aimed;
         if (spot !== aimed) {
@@ -160,6 +164,10 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
             ctx.fillRect(0, 0, w, h);
           }
           ctx.globalCompositeOperation = "source-over";
+          if (bulb > 0 && lamp?.shown) {
+            openHalo(ctx, lamp, bulb, d);
+            drawBulb(ctx, lamp, bulb, BULB);
+          }
           // the switch's LED, over the veil where its lit band is, with its red glow
           if (b) {
             const glow = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, 34);
@@ -172,7 +180,6 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
             ctx.roundRect(b.l, b.y - 1.2, b.w, 2.4, 1.2);
             ctx.fill();
           }
-          if (bulb > 0 && lamp?.shown) drawBulb(ctx, lamp, bulb, BULB);
         }
       }
       if (moving || now < awakeUntil) raf = requestAnimationFrame(frame);
@@ -216,10 +223,12 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
   const lightUp = () => {
     darkTarget.current = 0;
     catching.current = performance.now();
-    // the text turns to ink with the room, after the bulb's flicker (only when there is a lamp to flicker)
-    const flicker = !reduce && !!room.current?.lamp().shown;
-    root.current?.style.setProperty("--ink-on", `${FADE_MS}ms ease-out ${flicker ? FLICKER_MS : 0}ms`);
+    // the text (and the page behind it, <html>) turns to ink with the room, once the bulb has caught
+    // (only when there is a lamp to catch)
+    const wait = !reduce && room.current?.lamp().shown ? CATCH_MS : 0;
+    document.documentElement.style.setProperty("--ink-on", `${FADE_MS}ms ease-out ${wait}ms`);
     wakeRef.current();
+    return wait;
   };
 
   const wake = useCallback(() => wakeRef.current(), []);

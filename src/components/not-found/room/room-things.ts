@@ -198,13 +198,15 @@ export function picture(p: Palette, kit: Kit, src: string, w: number) {
   return { frame, shadow, ready };
 }
 
-/** The pendant lamp on a long cord: a spun yellow shade with a pale inside, its bulb dark until the room light is on. */
+/** The pendant lamp on a long cord: a spun yellow shade with a pale inside, its bulb dark until it is lit (`light`, 0 … 1). */
 export function lamp(p: Palette, kit: Kit) {
   const shade = new Group();
   const outside = [[0.026, 0.205], [0.034, 0.196], [0.06, 0.17], [0.13, 0.095], [0.2, 0.02], [0.252, -0.036], [0.262, -0.046], [0.264, -0.053], [0.257, -0.058]];
-  mesh(lathe(outside, 72, 30), kit.glow(p.yellow, 0.5, { roughness: 0.38 }), 0, 0, 0, shade, false);
+  const skin = kit.glow(p.yellow, 0.5, { roughness: 0.38 });
+  mesh(lathe(outside, 72, 30), skin, 0, 0, 0, shade, false);
   const inside = [[0.257, -0.058], [0.246, -0.046], [0.19, 0.012], [0.12, 0.086], [0.05, 0.16], [0, 0.175]];
-  mesh(lathe(inside, 72), kit.glow(p.yellow, 0.72, { roughness: 0.7, side: DoubleSide }), 0, 0, 0, shade, false);
+  const lining = kit.glow(p.yellow, 0.72, { roughness: 0.7, side: DoubleSide });
+  mesh(lathe(inside, 72), lining, 0, 0, 0, shade, false);
   const cord = new CylinderGeometry(0.008, 0.008, 3, 8);
   cord.translate(0, 1.7, 0);
   const cap = lathe([[0, 0.262], [0.012, 0.258], [0.028, 0.236], [0.031, 0.2], [0.031, 0.196]], 28);
@@ -213,5 +215,14 @@ export function lamp(p: Palette, kit: Kit) {
   mesh(merge([cord, cap, socket]), std(p.cord, { roughness: 0.5 }), 0, 0, 0, shade, false);
   const glass = new MeshBasicMaterial({ color: p.bulb });
   mesh(lathe([[0, -0.108], [0.03, -0.103], [0.06, -0.078], [0.073, -0.04], [0.066, -0.004], [0.042, 0.032], [0.028, 0.058]], 32, 24), glass, 0, 0, 0, shade, false);
-  return { shade, glass };
+  const off = new Color(p.bulb);
+  const on = new Color(p.bulbLit);
+  return {
+    shade,
+    light(v: number) {
+      glass.color.lerpColors(off, on, v);
+      skin.emissiveIntensity = 0.5 * v;
+      lining.emissiveIntensity = 0.72 * v;
+    },
+  };
 }

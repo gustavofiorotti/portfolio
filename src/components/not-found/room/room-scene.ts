@@ -30,6 +30,8 @@ export type Room = {
   setLit: (v: number) => void;
   /** The flashlight: 0 off … 1 on. */
   setBeam: (v: number) => void;
+  /** The lamp's bulb on its own, before the room light: 0 off … 1 lit, with a little of the room around it. */
+  setBulb: (v: number) => void;
   /** Points the flashlight at a page px. */
   aim: (x: number, y: number) => void;
   /** The lamp's shade as drawn (page px): its middle, its radius, and whether it is in the picture. */
@@ -176,22 +178,21 @@ async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
 
   let lit = 0;
   let beam = 0;
+  let bulb = 0;
   let dirty = true;
   // the prints may come after the room: drawn with the next frame
   void Promise.all(pending).then(() => {
     dirty = true;
   });
-  const bulbOff = new Color(p.bulb);
-  const bulbOn = new Color(p.bulbLit);
 
   const draw = () => {
     const glow = (1 - lit) * beam;
-    lights.set(lit, glow);
+    lights.set(lit, glow, bulb);
     for (const m of wallShadows) m.opacity = lit;
     back.emissive.setScalar(lit * 0.56);
     floorMat.emissiveIntensity = lit * 0.3;
-    pendant.glass.color.copy(lit > 0.5 ? bulbOn : bulbOff);
     kit.light(lit, glow);
+    pendant.light(Math.max(lit, bulb));
     renderer.render(scene, camera);
   };
 
@@ -239,6 +240,11 @@ async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
     setBeam(v) {
       if (v === beam) return;
       beam = v;
+      dirty = true;
+    },
+    setBulb(v) {
+      if (v === bulb) return;
+      bulb = v;
       dirty = true;
     },
     aim(px, py) {

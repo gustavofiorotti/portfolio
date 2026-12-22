@@ -1,3 +1,5 @@
+import { findLanding, type Box } from "./landing";
+
 /**
  * Bobby turning the light off, as timings and plans that don't touch the DOM. The visitor turns
  * the room light on; after LIT_MS Bobby, angry, sends his hand to the switch. The second time he
@@ -42,10 +44,9 @@ export const KNOCKS: ReadonlyArray<readonly [number, number]> = [
 /** The 4's fall: a wobble on the sign, the drop, the bounce on the floor. */
 export const FALL = { wobble: 140, drop: 720, settle: 220, turn: 96 } as const;
 
-type Box = { left: number; right: number; top: number; bottom: number };
 /** A letter the 4 can knock: its box, and the key it is knocked by. */
 export type Letter = Box & { key: number };
-export type Fallen = { dx: number; dy: number; turn: number };
+export type Fallen = { dx: number; dy: number; turn: number; scale: number };
 export type Topple = {
   fallen: Fallen;
   /** Knocked letters (address and message), by key: [drop px, tilt deg]. */
@@ -56,20 +57,31 @@ export type Topple = {
   landAt: number;
 };
 
+/** Room (px) for the home button once it hangs crooked (not-found.css): it reaches lower and to the right. */
+const CROOKED = { right: 24, bottom: 34 };
+
 /**
- * Where the last 4 lands (lying on the floor, at the bottom of `floor`), which letters it knocks on
- * the way (every one under the band it falls through, whatever its place in the address or the
- * message), and when. On a phone it lands to the left, clear of Bobby.
+ * Where the last 4 lands (lying on the floor of `page`, clear of everything in `avoid`: landing.ts),
+ * which letters it knocks on the way (every one under the band it falls through, whatever its place in
+ * the address or the message), and when.
  */
-export function planTopple({ four, letters, home, floor, phone }: { four: Box; letters: Letter[]; home: Box | null; floor: Box; phone: boolean }): Topple {
+export function planTopple({ four, letters, home, page, avoid }: { four: Box; letters: Letter[]; home: Box | null; page: Box; avoid: Box[] }): Topple {
   const w = four.right - four.left;
   const h = four.bottom - four.top;
   const cx = (four.left + four.right) / 2;
   const cy = (four.top + four.bottom) / 2;
-  const landX = phone ? floor.left + (floor.right - floor.left) * 0.3 : cx - 110;
-  // lying on its side, the 4 is as tall as it was wide
-  const landY = floor.bottom - w / 2 - (phone ? 14 : 26);
-  const fallen = { dx: Math.round(landX - cx), dy: Math.round(landY - cy), turn: FALL.turn };
+  // the turned 4's box: on its side, about as tall as it was wide
+  const a = (FALL.turn * Math.PI) / 180;
+  const size = { w: Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a)), h: Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)) };
+  const button = home && { ...home, right: home.right + CROOKED.right, bottom: home.bottom + CROOKED.bottom };
+  const { x: landX, y: landY, scale } = findLanding({
+    size,
+    // the floor it can lie on starts beside the button, under the text
+    floor: { ...page, top: home?.top ?? four.bottom },
+    avoid: button ? [...avoid, button] : avoid,
+    wish: { x: cx - 110, y: page.bottom - size.h / 2 - 20 },
+  });
+  const fallen = { dx: Math.round(landX - cx), dy: Math.round(landY - cy), turn: FALL.turn, scale };
   const lo = Math.min(four.left, landX - h / 2) - 6;
   const hi = Math.max(four.right, landX + h / 2) + 6;
   const knocked: Record<number, readonly [number, number]> = {};
@@ -80,7 +92,7 @@ export function planTopple({ four, letters, home, floor, phone }: { four: Box; l
     if (b.right > b.left && x > lo && x < hi) knocked[b.key] = KNOCKS[k++ % KNOCKS.length];
   }
   // a fall from rest: the share of the drop covered grows with the square root of the time
-  const span = Math.max(1, landY + w / 2 - four.bottom);
+  const span = Math.max(1, landY + (size.h * scale) / 2 - four.bottom);
   const when = (y: number) => FALL.wobble + FALL.drop * Math.sqrt(Math.min(1, Math.max(0, (y - four.bottom) / span)));
   const first = letters.find((b) => b.right > b.left);
   const pathY = first ? (first.top + first.bottom) / 2 : four.bottom;
@@ -93,13 +105,16 @@ export function planTopple({ four, letters, home, floor, phone }: { four: Box; l
   };
 }
 
+/** The fallen 4's place, as a CSS transform. */
+export const lying = ({ dx, dy, turn, scale }: Fallen) => `translate(${dx}px, ${dy}px) rotate(${turn}deg) scale(${scale})`;
+
 /** Keyframes of the 4's fall to `fallen`: a wobble, the drop with a turn, a small bounce. */
-export function fallKeyframes({ dx, dy, turn }: Fallen): Keyframe[] {
+export function fallKeyframes({ dx, dy, turn, scale }: Fallen): Keyframe[] {
   const total = FALL.wobble + FALL.drop + FALL.settle;
-  const tf = (x: number, y: number, r: number) => `translate(${x}px, ${y}px) rotate(${r}deg)`;
+  const tf = (x: number, y: number, r: number, s = scale) => lying({ dx: x, dy: y, turn: r, scale: s });
   return [
-    { transform: tf(0, 0, 0), easing: "ease-out" },
-    { transform: tf(4, -6, 7), offset: FALL.wobble / total, easing: "cubic-bezier(.5,0,1,1)" },
+    { transform: tf(0, 0, 0, 1), easing: "ease-out" },
+    { transform: tf(4, -6, 7, 1), offset: FALL.wobble / total, easing: "cubic-bezier(.5,0,1,1)" },
     { transform: tf(dx * 0.9, dy, turn - 8), offset: (FALL.wobble + FALL.drop) / total, easing: "ease-out" },
     { transform: tf(dx * 0.96, dy - 18, turn - 3), offset: (FALL.wobble + FALL.drop + FALL.settle / 2) / total, easing: "ease-in" },
     { transform: tf(dx, dy, turn) },

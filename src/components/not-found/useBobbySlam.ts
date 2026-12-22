@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ANGRY_MS, LIT_MS, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple, type Fallen, type Topple } from "./bobby-slam";
+import type { Box } from "./landing";
 
 export type Mood = "calm" | "shock" | "angry" | "smug";
 
@@ -9,21 +10,28 @@ type Refs = {
   hand: RefObject<HTMLElement | null>;
   four: RefObject<HTMLElement | null>;
   home: RefObject<HTMLElement | null>;
+  /** What the fallen 4 must not cover (client px): Bobby, his switch and the room's things on the floor. */
+  avoid: RefObject<() => Box[]>;
 };
 
 /** Where the last 4 lies once it has fallen, measured from where it stood on the sign. */
-function measureTopple({ root, home }: Refs, el: HTMLElement): Topple | null {
+function measureTopple({ root, home, avoid }: Refs, el: HTMLElement): Topple | null {
   const page = root.current;
   if (!page) return null;
+  // where it stood: measured without its fall
+  const was = el.style.transform;
+  el.style.transform = "none";
+  const four = el.getBoundingClientRect();
+  el.style.transform = was;
   return planTopple({
-    four: el.getBoundingClientRect(),
+    four,
     letters: [...page.querySelectorAll<HTMLElement>(".nf-letter")].map((l) => {
       const { left, right, top, bottom } = l.getBoundingClientRect();
       return { left, right, top, bottom, key: Number(l.dataset.key) };
     }),
     home: home.current?.getBoundingClientRect() ?? null,
-    floor: page.getBoundingClientRect(),
-    phone: window.innerWidth < 768,
+    page: page.getBoundingClientRect(),
+    avoid: avoid.current(),
   });
 }
 
@@ -51,21 +59,17 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  // a turned phone or a resized window: lay the fallen 4 on the new floor
+  /** Lays the fallen 4 again, on a floor that changed (a turned phone, a resized window, a room just made). */
+  const layAgain = useCallback(() => {
+    const el = refs.four.current;
+    if (!el?.style.transform || busy.current) return;
+    const plan = measureTopple(refs, el);
+    if (plan) setFallen(plan.fallen);
+  }, [refs]);
   useEffect(() => {
-    if (!fallen) return;
-    const onResize = () => {
-      const el = refs.four.current;
-      if (!el || busy.current) return;
-      const was = el.style.transform;
-      el.style.transform = "none";
-      const plan = measureTopple(refs, el);
-      el.style.transform = was;
-      if (plan) setFallen(plan.fallen);
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [fallen, refs]);
+    window.addEventListener("resize", layAgain);
+    return () => window.removeEventListener("resize", layAgain);
+  }, [layAgain]);
 
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
 
@@ -183,5 +187,5 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
 
   const isBusy = () => busy.current;
 
-  return { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy };
+  return { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy, layAgain };
 }

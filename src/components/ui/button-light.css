@@ -64,4 +64,6 @@
   :hover > .btn-light:not([data-click]) > .btn-light-spot { opacity: 0.2; }
   :active > .btn-light:not([data-click]) > .btn-light-spot { opacity: 0.35; }
   :hover > .btn-light:not([data-click])::after { opacity: 1; }
+  /* gray text would sink into the red of the click */
+  .text-muted:hover:has(> .btn-light) { color: var(--fg); }
 }

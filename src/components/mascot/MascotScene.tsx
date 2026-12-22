@@ -18,6 +18,7 @@ import { useShadowTexture } from "./shadow-texture";
 import { Switch3D } from "./Switch3D";
 import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
 import { walkTarget } from "./walk";
+import { bringHome } from "./lost";
 import { handPose } from "./hands";
 import type { Mood } from "./moods";
 import type { Phone } from "./phone";
@@ -64,6 +65,8 @@ type SceneProps = {
   greet: MutableRefObject<number>;
   /** phones and tablets: his size and corner (phone.ts); null on the desktop */
   phone?: Phone | null;
+  /** phones: one pixel per point, after a slow spell */
+  light?: boolean;
   /** the phone cannot keep up with him */
   onChoke?: () => void;
 };
@@ -95,6 +98,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
   const clickAt = useRef(-Infinity); // last click (wall clock s): a pause resets the count
   const clock = useThree((s) => s.clock);
   const { grab, hover, dragged } = useGrab({ th, layout, clock, still });
+  const lost = useRef({ out: 0 });
   const float = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const eyesPivot = useRef<THREE.Group>(null);
@@ -117,6 +121,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     // drag and throw: physics in throw.ts; hits squash him, and he runs home behind the cards
     const f = th.current;
     step(f, delta, t, layout.current.bounds);
+    if (bringHome(lost.current, f, layout.current, delta)) Object.assign(s, { squash: 1, vel: 0, shake: 0 });
     if (f.impact > 0) {
       s.vel -= Math.min(4, f.impact * 0.12);
       s.shake = Math.min(1, f.impact / 20);
@@ -427,7 +432,7 @@ export default function MascotScene(scene: SceneProps) {
   return (
     <Canvas
       frameloop="demand"
-      dpr={scene.phone ? [1, 2] : [1, 1.25]}
+      dpr={scene.phone ? (scene.light ? 1 : [1, 2]) : [1, 1.25]}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       camera={{ manual: true, position: [0, 0.35, 4.6], fov: 36, near: 0.1, far: 60 }}
       eventSource={document.body}

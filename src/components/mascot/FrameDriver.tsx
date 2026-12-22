@@ -66,7 +66,9 @@ export function FrameDriver({ pointer, press, still, th, layout, greet, onChoke 
     if (onChoke && !probe.current) {
       probe.current = requestAnimationFrame(() => {
         probe.current = 0;
-        if (chokes(choke.current, performance.now() - now)) onChoke();
+        if (!chokes(choke.current, performance.now() - now)) return;
+        choke.current = createChoke(); // measured afresh once something was done about it
+        onChoke();
       });
     }
     const signals = { pointer, press, th, layout, greet };

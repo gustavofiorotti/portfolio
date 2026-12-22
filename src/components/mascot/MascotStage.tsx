@@ -14,9 +14,10 @@ import { SpeechBubble, useSpeech } from "./SpeechBubble";
 import type { Anchor, Layout } from "./ViewRig";
 import { BobbyPad } from "./BobbyPad";
 import { Bulb } from "./Bulb";
-import { choked, phoneFor, rememberChoke, type Phone } from "./phone";
+import { choked, phoneFor, type Phone } from "./phone";
 import { DESKTOP_PPU, setPPU } from "./ppu";
 import { afterIntro, savesData, SceneBoundary } from "./stage-support";
+import { useComeback } from "./use-comeback";
 import { useOverFooter } from "./use-over-footer";
 import "./phone.css";
 
@@ -55,7 +56,10 @@ export function MascotStage() {
     setReady(false);
     setShown(false);
     setPlain(true);
+    Object.assign(th.current, createThrow()); // out in the middle of a throw: he comes back at home
   }, []);
+  const bringBack = useCallback(() => setReady(true), []);
+  const comeback = useComeback({ onPhone: phone !== null, leave: disable3d, enter: bringBack });
   const onFirstFrame = useCallback(() => setShown(true), []);
   const { line, say } = useSpeech();
   const { bursts, add: addHearts } = useHearts();
@@ -232,10 +236,6 @@ export function MascotStage() {
   useEffect(() => {
     layout.current.tuck = tuck;
   }, [tuck]);
-  const onChoke = useCallback(() => {
-    rememberChoke();
-    disable3d();
-  }, [disable3d]);
 
   // while he runs home he passes behind the page's blocks, seen faintly through them (DepthShade)
   const onBehind = useCallback((behind: boolean) => {
@@ -277,7 +277,7 @@ export function MascotStage() {
               key={phone?.id ?? "desktop"}
               dark={dark}
               onToggle={toggleTheme}
-              onContextLost={disable3d}
+              onContextLost={comeback.onLost}
               press={press}
               pointer={pointer}
               still={still}
@@ -290,7 +290,8 @@ export function MascotStage() {
               onHearts={addHearts}
               greet={greet}
               phone={phone}
-              onChoke={onChoke}
+              light={comeback.light}
+              onChoke={comeback.onChoke}
             />
           </SceneBoundary>
         </div>

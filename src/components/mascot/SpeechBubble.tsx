@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useTranslations } from "next-intl";
 import type { Say, SayExtra } from "./MascotScene";
 import type { Layout } from "./ViewRig";
@@ -81,7 +81,8 @@ function Spinner() {
 
 export function SpeechBubble({ line, layout }: { line: Line | null; layout: MutableRefObject<Layout> }) {
   const el = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // before the first paint: on a busy phone a later effect left it in the top left corner for a while
+  useLayoutEffect(() => {
     if (!line) return;
     let raf = 0;
     const follow = () => {

@@ -1,33 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { FADE_MS, FLICKER_MS, catchAt } from "./light-catch";
+import { CATCH_MS, FADE_MS, REST_MS, catchAt } from "./light-catch";
+
+const run = (lamp = true) => Array.from({ length: (CATCH_MS + FADE_MS) / 10 + 1 }, (_, i) => ({ ms: i * 10, ...catchAt(i * 10, lamp) }));
 
 describe("the room light catching", () => {
-  it("flickers on the bulb first, with the room still dark: lit, out, lit", () => {
-    expect(catchAt(0, true)).toMatchObject({ dark: 1, bulb: 1 });
-    expect(catchAt(60, true)).toMatchObject({ dark: 1 });
-    expect(catchAt(60, true).bulb).toBeLessThan(0.2);
-    expect(catchAt(120, true)).toMatchObject({ dark: 1, bulb: 1 });
+  it("bulb alone, a flicker, out, bulb again, and only then the room", () => {
+    const bulb = (ms: number) => catchAt(ms, true).bulb;
+    expect(bulb(0)).toBe(0);
+    expect(bulb(200)).toBe(1);
+    expect(bulb(310)).toBeCloseTo(0.3);
+    expect(bulb(420)).toBe(1);
+    expect(bulb(650)).toBe(0);
+    expect(bulb(1000)).toBe(1);
+    for (const { ms, dark } of run()) if (ms < CATCH_MS) expect(dark).toBe(1);
   });
 
-  it("then lights the whole room in a short flat fade, all done in under half a second", () => {
-    const mid = catchAt(FLICKER_MS + FADE_MS / 2, true);
+  it("then lights the whole room in a short flat fade", () => {
+    const mid = catchAt(CATCH_MS + FADE_MS / 2, true);
     expect(mid.dark).toBeGreaterThan(0);
     expect(mid.dark).toBeLessThan(0.5);
-    expect(catchAt(FLICKER_MS + FADE_MS, true)).toEqual({ dark: 0, bulb: 0, done: true });
-    expect(FLICKER_MS + FADE_MS).toBeLessThan(500);
-  });
-
-  it("the dark only ever falls once the flicker is over", () => {
+    expect(catchAt(CATCH_MS + FADE_MS, true)).toEqual({ dark: 0, bulb: 0, done: true });
     let last = 1;
-    for (let ms = 0; ms <= FLICKER_MS + FADE_MS; ms += 10) {
-      const { dark } = catchAt(ms, true);
+    for (const { dark } of run()) {
       expect(dark).toBeLessThanOrEqual(last);
-      if (ms < FLICKER_MS) expect(dark).toBe(1);
       last = dark;
     }
   });
 
-  it("without the lamp in the picture, no flicker: the room lights up at once", () => {
+  it("never flashes more than three times in any second", () => {
+    // a flash starts each time the bulb goes from dimmed to bright
+    const starts: number[] = [];
+    let low = true;
+    for (const { ms, bulb, dark } of run()) {
+      const light = Math.max(bulb, 1 - dark);
+      if (low && light > 0.9) starts.push(ms);
+      if (light > 0.9) low = false;
+      if (light < 0.5) low = true;
+    }
+    expect(starts).toHaveLength(3);
+    for (const s of starts) expect(starts.filter((x) => x >= s && x < s + 1000).length).toBeLessThanOrEqual(3);
+  });
+
+  it("nor does the bulb when it is switched off and on again as soon as it may catch once more", () => {
+    // the first catch cut off at any moment, or run in full, and the next REST_MS after it began
+    for (let cut = 50; cut <= REST_MS; cut += 50) {
+      const starts: number[] = [];
+      let low = true;
+      for (let ms = 0; ms < REST_MS + CATCH_MS; ms += 10) {
+        const bulb = ms < cut ? catchAt(ms, true).bulb : ms < REST_MS ? 0 : catchAt(ms - REST_MS, true).bulb;
+        if (low && bulb > 0.9) starts.push(ms);
+        if (bulb > 0.9) low = false;
+        if (bulb < 0.5) low = true;
+      }
+      for (const s of starts) expect(starts.filter((x) => x >= s && x < s + 1000).length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("without the lamp in the picture there is nothing to catch: the room lights up at once", () => {
     expect(catchAt(0, false)).toMatchObject({ dark: 1, bulb: 0 });
     expect(catchAt(FADE_MS, false)).toEqual({ dark: 0, bulb: 0, done: true });
   });

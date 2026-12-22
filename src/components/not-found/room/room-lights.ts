@@ -26,14 +26,15 @@ export function createLights(scene: Scene, p: Palette, lampAt: Vector3, eye: Vec
   scene.add(hemi, fill, sun, sun.target, spot, spot.target, torch, torch.target);
   return {
     torch,
-    /** `lit`: the room light; `glow`: the flashlight in the dark (both 0 … 1). */
-    set(lit: number, glow: number) {
+    /** `lit`: the room light; `glow`: the flashlight in the dark; `bulb`: the lamp's bulb alone (0 … 1). */
+    set(lit: number, glow: number, bulb: number) {
       // with the flashlight on in the dark, a soft light everywhere too: the veil lets only the beam's
-      // circle through, and nothing in it (the grazing far floor) is left black
-      hemi.intensity = lit * 0.85 + glow * 0.45;
-      fill.intensity = lit * 0.3 + glow * 0.3;
+      // circle through, and nothing in it (the grazing far floor) is left black. The same for the bulb's
+      // halo, dimmer: it lights a little around it
+      hemi.intensity = lit * 0.85 + Math.max(glow * 0.45, bulb * 0.3);
+      fill.intensity = lit * 0.3 + Math.max(glow * 0.3, bulb * 0.2);
       sun.intensity = lit * 0.9;
-      spot.intensity = lit * 8;
+      spot.intensity = Math.max(lit, bulb * 0.6) * 8;
       torch.intensity = glow * 2.6;
     },
     dispose() {

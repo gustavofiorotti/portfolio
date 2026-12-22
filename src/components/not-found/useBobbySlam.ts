@@ -41,7 +41,7 @@ function measureTopple({ root, home, avoid }: Refs, el: HTMLElement): Topple | n
  * button until the page reloads. While his hand or the 4 is moving the switch ignores clicks, so a
  * click can't cut the sequence short (a hand stuck away, a 4 that never lands).
  */
-export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce: boolean; setDark: (dark: boolean) => void; lightUp: () => void }) {
+export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce: boolean; setDark: (dark: boolean) => void; lightUp: () => number }) {
   const [lit, setLitState] = useState(false);
   // the light now, ahead of the render: a held switch can flip it again before React draws
   const litNow = useRef(false);
@@ -62,6 +62,8 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
   const busy = useRef(false);
   // the floor changed while the 4 was falling: lay it again once it lands
   const stale = useRef(false);
+  // when the room itself is lit (Date.now): the bulb takes a moment to catch, and Bobby waits for it
+  const litAt = useRef(0);
   // the light is on and the visitor still holds the switch: Bobby waits for the release
   const held = useRef(false);
 
@@ -135,15 +137,19 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
   // Bobby's answer to the light: shock, anger, his hand, the light off (the second time, a slam)
   const answer = () => {
     const slam = offs.current === 1;
-    setMood("shock");
-    later(() => setMood("angry"), ANGRY_MS);
+    const wait = Math.max(0, litAt.current - Date.now());
+    if (wait) {
+      setMood("calm");
+      later(() => setMood("shock"), wait);
+    } else setMood("shock");
+    later(() => setMood("angry"), wait + ANGRY_MS);
     later(() => {
       if (!reduce) {
         setLean(true);
         reach(slam);
       }
-    }, LIT_MS);
-    const off = offDelay(slam, reduce);
+    }, wait + LIT_MS);
+    const off = wait + offDelay(slam, reduce);
     later(lightsOff, off);
     later(() => setMood("smug"), off + 1400);
     later(() => setMood("calm"), off + 4200);
@@ -187,8 +193,8 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
       return;
     }
     // the visitor turns the light on; Bobby only ever turns it off, angry
-    // the room light catches: the bulb flickers, then the whole room lights up (light-catch.ts)
-    lightUp();
+    // the room light catches: the bulb first, then the whole room lights up (light-catch.ts)
+    litAt.current = Date.now() + lightUp();
     setLit(true);
     setLean(false);
     if (hold) held.current = true;

@@ -200,14 +200,21 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       if (!raf) raf = requestAnimationFrame(frame);
     };
     wakeRef.current = wake;
+    // sizing the canvas empties it, so the veil is drawn again in the same frame: left to the next one,
+    // Bobby and his switch showed for a moment, as the page opened (the observer's first call) or resized
+    const drawNow = () => {
+      awakeUntil = performance.now() + 600;
+      cancelAnimationFrame(raf);
+      frame(performance.now());
+    };
     const onResize = () => {
       resize();
       drawn = "";
-      wake();
+      drawNow();
     };
     const watch = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
     watch?.observe(page);
-    wake();
+    drawNow();
     return () => {
       cancelAnimationFrame(raf);
       raf = 0;

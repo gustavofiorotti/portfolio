@@ -262,15 +262,27 @@ describe("NotFoundScene", () => {
     window.history.pushState({}, "", "/projetos/antigo");
   });
 
-  it("stays plain dark until the veil is drawn, so Bobby and his switch never flash while it loads", () => {
+  it("draws the veil at once, on opening and after a resize, so Bobby and his switch never flash", () => {
     stubMotion(false);
-    const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+    // the canvas calls in order: whatever empties it must be followed by the veil before the frame ends
+    const fills: string[] = [];
+    const ctx = new Proxy({}, { get: (_, k) => (...a: unknown[]) => (k === "fillRect" && fills.push(a.join()), { addColorStop() {} }), set: () => true });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) => (kind === "2d" ? ctx : null)) as never);
+    let resized = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: () => void) {
+        resized = cb;
+      }
+      observe() {}
+      disconnect() {}
+    });
     const { container } = render(<NotFoundScene />);
-    const veil = container.querySelector<HTMLElement>(".nf-dark")!;
-    expect(veil.dataset.drawn).toBeUndefined();
-    act(() => void vi.advanceTimersByTime(50));
-    expect(veil.dataset.drawn).toBe("");
+    expect(container.querySelector<HTMLElement>(".nf-dark")!.dataset.drawn).toBe("");
+    expect(fills.length).toBeGreaterThan(0);
+    fills.length = 0;
+    // no frame goes by here
+    resized();
+    expect(fills.length).toBeGreaterThan(0);
   });
 
   afterEach(() => {

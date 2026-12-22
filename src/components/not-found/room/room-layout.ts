@@ -65,7 +65,9 @@ export function planRoom({ W, H, phone, text, bobby }: RoomInput): RoomLayout {
     const band = { t: text.b + 14, b: bobby.t + bh * 0.08 };
     if (band.b - band.t >= MIN_BAND) bag = { x: W * 0.2, y: band.b - 4, h: Math.min(120, band.b - band.t) };
     // the floor left of Bobby, the bowl alone
-    bowl = { x: left / 2 + 2, y: bobby.b - 30, half: left / 2 - 6 };
+    // (on the narrowest phones it laps over the rug's edge rather than shrink to a dot)
+    const half = Math.max(14, left / 2 - 6);
+    bowl = { x: Math.max(half + 4, left / 2 + 2), y: bobby.b - 30, half };
   } else if (narrow) {
     const foot = { x: Math.max(60, W * 0.1), y: H - 36 };
     bag = { ...foot, h: 130 };

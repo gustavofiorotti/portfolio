@@ -56,6 +56,12 @@ describe("planRoom", () => {
     expect(plan.bag!.y).toBeLessThan(phone390.bobby.t + 180 * 0.08);
   });
 
+  it("on the narrowest phone keeps the bowl big enough to read, whole on the page", () => {
+    const { bowl } = planRoom({ W: 320, H: 568, phone: true, text: { l: 20, r: 300, t: 70, b: 330 }, bobby: { l: 60, r: 240, t: 350, b: 530 } });
+    expect(bowl.half).toBeGreaterThanOrEqual(14);
+    expect(bowl.x - bowl.half!).toBeGreaterThanOrEqual(0);
+  });
+
   it("on a short phone leaves the picture, the bag and the lamp out rather than stack them", () => {
     const plan = planRoom(phone360short);
     expect(plan.frames).toEqual([]);

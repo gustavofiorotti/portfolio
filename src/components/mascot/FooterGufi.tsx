@@ -111,7 +111,9 @@ export function FooterGufi({ still }: { still: boolean }) {
         p.up = null;
       } else {
         if (still) follow(true);
-        invalidate(); // the first frame; while moving, each frame then asks for the next
+        // the first frame; while moving, each frame then asks for the next. Two, as his mood may have
+        // changed off screen and the eyes read the expression a frame after prepare() writes it
+        invalidate(2);
       }
     });
     io.observe(el);

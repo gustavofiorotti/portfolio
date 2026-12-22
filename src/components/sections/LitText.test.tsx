@@ -57,7 +57,7 @@ describe("text lit by the scroll", () => {
 
   it("gives screen readers the whole sentence once", () => {
     setup();
-    expect(screen.getByText(TEXT).className).toBe("sr-only");
+    expect(screen.getByText(TEXT).className).toContain("sr-only");
     expect(document.querySelector("[data-word]")?.closest("[aria-hidden=true]")).not.toBeNull();
   });
 

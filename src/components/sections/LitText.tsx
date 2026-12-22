@@ -3,11 +3,14 @@
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { litProgress, wordOpacity } from "./lit-words";
 
-/** A paragraph in words LitText can light; screen readers get the whole sentence, not loose words. */
+/**
+ * A paragraph in words LitText can light; screen readers get the whole sentence, not loose words (and
+ * copying the text gets it once).
+ */
 export function LitParagraph({ text, className = "" }: { text: string; className?: string }) {
   return (
     <p className={className}>
-      <span className="sr-only">{text}</span>
+      <span className="sr-only select-none">{text}</span>
       <span aria-hidden="true">
         {text.split(" ").map((word, i) => (
           <Fragment key={i}>

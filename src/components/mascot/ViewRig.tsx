@@ -1,9 +1,9 @@
 "use client";
 /* eslint-disable react-hooks/immutability -- three.js frame loop: camera, groups and shared refs are mutated per frame by design */
 import { useFrame, useThree } from "@react-three/fiber";
-import { useRef, type MutableRefObject, type RefObject } from "react";
+import { useEffect, useRef, type MutableRefObject, type RefObject } from "react";
 import * as THREE from "three";
-import { SW } from "./switch-spot";
+import { setSwitchSpot, SW } from "./switch-spot";
 import type { Bounds, Throw } from "./throw";
 import { PPU } from "./ppu";
 
@@ -26,6 +26,10 @@ export type Layout = {
   rootX: number; rootY: number; bounds: Bounds; progress: number; walk: number; moving: boolean;
   /** screen point (px) just above Bobby's head, for his speech bubble */
   headX: number; headY: number;
+  /** phones only: he is out of the footer's way, and when the page last scrolled (ms) */
+  phone?: boolean; tuck?: boolean; scrolledAt?: number;
+  /** screen point (px) of the switch or bulb his hand goes to, and the raised half above its middle */
+  reach?: { x: number; y: number; up: number };
 };
 
 export function toOffset(layout: Layout, clientX: number, clientY: number): [number, number] {
@@ -49,12 +53,17 @@ export function ViewRig({ anchor, root, th, layout }: {
   const wasHome = useRef(false);
   const lastBox = useRef<[number, number, number, number] | null>(null);
 
+  useEffect(() => () => setSwitchSpot(), []); // back to the desktop's spot
+
   useFrame(() => {
     const { width: W, height: H } = size;
     const a = anchor.current;
     const rootX = a.x / PPU;
     const rootY = -a.y / PPU - 0.35;
     root.current?.position.set(rootX, rootY, 0);
+
+    const { reach } = layout.current;
+    if (reach) setSwitchSpot({ x: reach.x / PPU - rootX, y: -reach.y / PPU - rootY, up: reach.up / PPU });
 
     const bx = rootX + BOBBY_HOME.x;
     const by = rootY + BOBBY_HOME.y + layout.current.walk;

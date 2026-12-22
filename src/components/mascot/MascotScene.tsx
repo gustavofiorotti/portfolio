@@ -17,7 +17,10 @@ import { DepthShade } from "./DepthShade";
 import { useShadowTexture } from "./shadow-texture";
 import { Switch3D } from "./Switch3D";
 import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
-import { walkOffsetPx } from "./walk";
+import { walkTarget } from "./walk";
+import { handPose } from "./hands";
+import type { Mood } from "./moods";
+import type { Phone } from "./phone";
 import { angerAt, calm, createFeel, EGG_EMPTY, eggProgress, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, stroke } from "./feelings";
 import { heartsDue } from "./heart-burst";
 import { BREATH_SWELL, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
@@ -30,7 +33,6 @@ const GAIN = 1.75; // the fur lighting reads darker than the chosen orange; this
 const EYES = "#1C1C20";
 const damp = THREE.MathUtils.damp;
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-type Mood = "normal" | "feliz" | "dor" | "irritado" | "bravo" | "furioso" | "susto" | "sono";
 /** What Bobby says in a bubble; the stage picks the words (messages bobby.*). */
 export type Say =
   | "hello" | "poke" | "angry" | "egg" | "eggStep" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
@@ -60,6 +62,10 @@ type SceneProps = {
   onHearts?: () => void;
   /** greeting wave: the left hand waves until this time (performance.now ms) */
   greet: MutableRefObject<number>;
+  /** phones and tablets: his size and corner (phone.ts); null on the desktop */
+  phone?: Phone | null;
+  /** the phone cannot keep up with him */
+  onChoke?: () => void;
 };
 
 const wallS = () => performance.now() / 1000;
@@ -79,7 +85,7 @@ function writeClicks(n: number) {
   }
 }
 
-function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, onFirstFrame, onSay, onHearts, greet }: SceneProps) {
+function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, onFirstFrame, onSay, onHearts, greet, phone }: SceneProps) {
   const feel = useRef(createFeel());
   const zzz = useRef<Zzz>({ count: 0, nextAt: 0 });
   const carrier = useRef<THREE.Group>(null);
@@ -128,9 +134,9 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const wantsSwitch = (press.current.pending > 0 && !away) || t < s.holdUntil;
     // while he is out (held, flying, dizzy, running home) the walk freezes, so scrolling the page
     // does not drag him along; once home he walks on to where the scroll wants him
-    const walkTo = away ? L.walk : still || wantsSwitch ? 0 : -walkOffsetPx(L.progress, state.size.height) / PPU;
+    const walkTo = away ? L.walk : walkTarget({ phone: !!phone, tuck: !!L.tuck, atSwitch: wantsSwitch, still, progress: L.progress, height: state.size.height, ppu: PPU });
     const before = L.walk;
-    L.walk = still ? 0 : damp(L.walk, walkTo, wantsSwitch && !away ? 9 : 4.5, delta);
+    L.walk = still ? walkTo : damp(L.walk, walkTo, wantsSwitch && !away ? 9 : 4.5, delta);
     L.moving = Math.abs(walkTo - L.walk) > 0.004;
     s.walking = damp(s.walking, Math.min(1, Math.abs(L.walk - before) / Math.max(delta, 1e-3) / 2), 10, delta);
     carrier.current.position.set(f.x, f.y + L.walk, 0);
@@ -269,14 +275,9 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     hands.current.forEach((h, i) => {
       if (!h || !h.parent) return;
       const sd = i === 0 ? -1 : 1;
-      let y = -0.36, x = sd * 1.02, z = 0.22;
-      if (mood === "feliz") y = -0.2 + (sd > 0 ? Math.sin(t * 10) * 0.12 * motion : 0);
-      if (mood === "susto") { y = 0.15; x = sd * 1.05; }
-      if (mood === "irritado") { y = -0.3; x = sd * 0.86; z = 0.5; } // arms crossed, more or less
-      if (mood === "bravo") { y = -0.42 + Math.sin(t * 40 + sd) * 0.015 * motion; x = sd * 0.98; z = 0.32; }
-      if (mood === "furioso") { y = 0.12 + Math.sin(t * 30 + sd * 2) * 0.06 * motion; x = sd * 1.0; z = 0.38; } // fists up
-      if (mood === "sono") { y = -0.5 + (pose?.yawn ?? 0) * 0.75; x = sd * (0.96 + (pose?.yawn ?? 0) * 0.12); }
-      if (mood === "dor") { y = -0.05; x = sd * 0.9; z = 0.45; }
+      let { x, y, z } = handPose(mood, sd, t, motion, pose?.yawn ?? 0);
+      // phones, ?bobby=3: the right hand holds the light bulb up while he is at home
+      if (phone?.id === "3" && sd > 0 && !away) { x = 1.0; y = 0.42; z = 0.2; }
       let kk = 10;
       if (waving && sd < 0 && !pressing) {
         // hand up beside the head, waving side to side
@@ -426,7 +427,7 @@ export default function MascotScene(scene: SceneProps) {
   return (
     <Canvas
       frameloop="demand"
-      dpr={[1, 1.25]}
+      dpr={scene.phone ? [1, 2] : [1, 1.25]}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       camera={{ manual: true, position: [0, 0.35, 4.6], fov: 36, near: 0.1, far: 60 }}
       eventSource={document.body}
@@ -434,15 +435,16 @@ export default function MascotScene(scene: SceneProps) {
       flat
       onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (e) => (e.preventDefault(), scene.onContextLost?.()))}
     >
-      <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} />
+      <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} onChoke={scene.phone ? scene.onChoke : undefined} />
       <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />
       <Overlays>
         <DepthShade th={scene.th} layout={scene.layout} />
         <group ref={root}>
           <Plush {...scene} />
         </group>
-        <Switch3D dark={scene.dark} still={scene.still} />
-        <FooterGufi still={scene.still} />
+        {/* phones keep the drawn switch and the footer's still Gufi */}
+        {!scene.phone && <Switch3D dark={scene.dark} still={scene.still} />}
+        {!scene.phone && <FooterGufi still={scene.still} />}
       </Overlays>
     </Canvas>
   );

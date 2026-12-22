@@ -95,18 +95,20 @@ describe("MascotStage", () => {
       delete document.documentElement.dataset.intro;
     });
 
-    it("stays without the 3D when it shrinks during the opening", async () => {
+    it("brings the phone Bobby, never the desktop one, when it shrinks during the opening", async () => {
       resize(false);
       await endIntro();
       await flushIdle();
-      expect(sceneProps).toHaveLength(0);
+      expect(sceneProps.length).toBeGreaterThan(0);
+      for (const props of sceneProps) expect(props.phone).toMatchObject({ id: "1" });
     });
 
-    it("stays without the 3D when it shrinks in the idle wait after the opening", async () => {
+    it("brings the phone Bobby, never the desktop one, when it shrinks in the idle wait after the opening", async () => {
       await endIntro();
       resize(false);
       await flushIdle();
-      expect(sceneProps).toHaveLength(0);
+      expect(sceneProps.length).toBeGreaterThan(0);
+      for (const props of sceneProps) expect(props.phone).toMatchObject({ id: "1" });
     });
 
     it("still brings the 3D in when it grows back during the opening", async () => {

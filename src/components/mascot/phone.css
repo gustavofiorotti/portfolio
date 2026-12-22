@@ -1,0 +1,58 @@
+/* Bobby on phones and tablets (phone.ts). Without the 3D the switch, or the bulb, stands alone. */
+.bobby-home { position: fixed; width: 0; height: 0; z-index: 15; pointer-events: none; }
+.bobby-pad {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: auto;
+  /* up and down stay the page's scroll; sideways is his (touch-grab.ts) */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* down below the footer, or away: the page under his spot is free */
+.bobby-home[data-tuck="true"] .bobby-pad { pointer-events: none; }
+
+@media (max-width: 1023px) {
+  .mascot-stage { right: 8px; bottom: 14px; width: 60px; height: 86px; }
+  .mascot-switch { width: 48px; height: 74px; }
+  /* 2: he peeks from behind the switch */
+  .mascot-stage[data-phone="2"] { right: 6px; width: 64px; height: 92px; z-index: 17; }
+  .mascot-stage[data-phone="2"] .mascot-switch { width: 52px; height: 80px; }
+  /* 3: the bulb, over his right hand */
+  .mascot-stage[data-phone="3"] { right: 10px; bottom: 56px; width: 52px; height: 72px; }
+  .mascot-stage[data-phone="3"] .mascot-switch {
+    right: 0;
+    bottom: 0;
+    width: 52px;
+    height: 72px;
+    background: none;
+    box-shadow: none;
+    border-radius: 26px;
+  }
+  /* Bobby is smaller here: so are his words and hearts */
+  .bobby-bubble { font-size: 12px; }
+}
+.mascot-bulb {
+  display: block;
+  width: 40px;
+  height: 56px;
+  margin: 8px auto;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bulb-glass { fill: color-mix(in srgb, var(--surface) 70%, transparent); stroke: var(--muted); stroke-width: 1.5; transition: fill 0.2s ease, stroke 0.2s ease; }
+.bulb-wire { stroke: var(--muted); stroke-width: 1.4; transition: stroke 0.2s ease; }
+.bulb-shine { stroke: var(--glass-hi); stroke-width: 2; }
+.bulb-cap { fill: var(--muted); }
+.bulb-thread { stroke: var(--bg); stroke-width: 1.2; opacity: 0.6; }
+.mascot-bulb[data-lit="true"] { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--room-yellow) 75%, transparent)); }
+.mascot-bulb[data-lit="true"] .bulb-glass { fill: var(--room-yellow); stroke: color-mix(in srgb, var(--room-yellow) 70%, var(--fg)); }
+.mascot-bulb[data-lit="true"] .bulb-wire { stroke: var(--room-bulb-lit); }
+.mascot-switch:active .mascot-bulb { scale: 0.94; }
+@media (prefers-reduced-motion: reduce) {
+  .bulb-glass, .bulb-wire { transition: none; }
+}

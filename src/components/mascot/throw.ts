@@ -51,6 +51,14 @@ export function press(s: Throw, px: number, py: number, t: number) {
   setMode(s, "pending", t);
 }
 
+/** Picked up at once, hanging `above` units over the finger (touch: phone holds, touch-grab.ts). */
+export function lift(s: Throw, px: number, py: number, above: number) {
+  press(s, px, py, 0);
+  s.grabY -= above;
+  s.ty += above;
+  s.mode = "held";
+}
+
 /** Pointer moved while pressed. Returns true once it is a drag (so the click is not a poke). */
 export function move(s: Throw, px: number, py: number, t: number): boolean {
   if (s.mode === "pending" && Math.hypot(px - s.downX, py - s.downY) > DRAG_START) setMode(s, "held", t);

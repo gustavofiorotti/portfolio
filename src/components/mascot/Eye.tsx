@@ -8,7 +8,12 @@ import * as THREE from 'three'
 // so moving between expressions morphs the shape instead of swapping meshes.
 const vertex = /* glsl */ `
   varying vec2 vUv;
-  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  void main() {
+    vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    #ifdef FELT
+      gl_Position.z -= 0.002 * gl_Position.w; // over the round locks of the footer's coat
+    #endif
+  }
 `
 
 const fragment = /* glsl */ `
@@ -28,6 +33,25 @@ const fragment = /* glsl */ `
     return length(pa - ba * h);
   }
 
+  #ifdef FELT
+    // the still Gufi's ^ (GufiStill.tsx, the same curve): a thick arch in the oval's own box,
+    // where the oval is a circle of radius 50; y up
+    vec2 arch(float t) {
+      float s = 1.0 - t;
+      return s * s * s * vec2(-42.0, -26.0) + 3.0 * s * s * t * vec2(-32.0, 36.0) + 3.0 * s * t * t * vec2(32.0, 36.0) + t * t * t * vec2(42.0, -26.0);
+    }
+    float sdArch(vec2 q) {
+      float d = 1e3;
+      vec2 a = arch(0.0);
+      for (int i = 1; i <= 12; i++) {
+        vec2 b = arch(float(i) / 12.0);
+        d = min(d, sdSeg(q, a, b));
+        a = b;
+      }
+      return d - 11.0;
+    }
+  #endif
+
   void main() {
     vec2 p = (vUv - 0.5) * 0.6;
     float open = max(uOpen, 0.07);
@@ -39,23 +63,38 @@ const fragment = /* glsl */ `
     vec2 n = vec2(-sin(a), cos(a));
     d = max(d, dot(p - vec2(0.0, uLidO), n));
     // smile: a growing circle eats the bottom, leaving an arch
-    d = max(d, -(length(p - vec2(0.0, -0.19)) - 0.19 * uHappy));
+    #ifdef FELT
+      if (uHappy > 0.5) d = sdArch(p / r * 50.0) * min(r.x, r.y) / 50.0;
+    #else
+      d = max(d, -(length(p - vec2(0.0, -0.19)) - 0.19 * uHappy));
+    #endif
     // hurt: blend towards a chevron pointing at the nose
     float s = uSide;
     float chev = min(sdSeg(p, vec2(0.075 * s, 0.09), vec2(-0.065 * s, 0.0)),
                      sdSeg(p, vec2(-0.065 * s, 0.0), vec2(0.075 * s, -0.09))) - 0.034;
     d = mix(d, chev, uHurt);
     float aa = fwidth(d) * 0.9 + 0.0008;
-    float alpha = 1.0 - smoothstep(-aa, aa, d);
-    if (alpha < 0.01) discard;
-    gl_FragColor = vec4(uColor, alpha);
+    float ink = 1.0 - smoothstep(-aa, aa, d);
+    #ifdef FELT
+      // a felt patch: a breath of shade on the fur around it, its lower edge a touch darker
+      float alpha = max(ink, (1.0 - smoothstep(0.0, 0.03, d)) * 0.28);
+      if (alpha < 0.01) discard;
+      gl_FragColor = vec4(mix(vec3(0.05, 0.012, 0.006), uColor * (0.98 + 0.02 * smoothstep(-0.19, 0.05, p.y)), ink), alpha);
+    #else
+      if (ink < 0.01) discard;
+      gl_FragColor = vec4(uColor, ink);
+    #endif
     #include <colorspace_fragment>
   }
 `
 
 export type EyeShape = { open: number; width: number; lidA: number; lidO: number; happy: number; hurt: number }
 
-export function Eye({ side, color, expr }: { side: number; color: string; expr: MutableRefObject<EyeShape> }) {
+const FELT = { FELT: '' }
+const PLAIN = {}
+
+/** `felt`: a patch with a soft shade on the fur around it and a drawn ^ when happy (the footer's Gufi). */
+export function Eye({ side, color, expr, felt = false }: { side: number; color: string; expr: MutableRefObject<EyeShape>; felt?: boolean }) {
   const uniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(color) },
@@ -88,7 +127,7 @@ export function Eye({ side, color, expr }: { side: number; color: string; expr: 
   return (
     <mesh>
       <planeGeometry args={[0.6, 0.6]} />
-      <shaderMaterial ref={mat} vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms} transparent depthWrite={false} />
+      <shaderMaterial ref={mat} defines={felt ? FELT : PLAIN} vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms} transparent depthWrite={false} />
     </mesh>
   )
 }

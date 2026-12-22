@@ -9,6 +9,7 @@ import { categoryKeywords, plain, searchScore } from "./command-search";
 import { copyText } from "@/lib/copy";
 import { smoothScrollTo } from "@/lib/motion-utils";
 import { toggleTheme, useTheme } from "@/lib/theme-client";
+import { celebrate } from "@/components/mascot/gufi-happy";
 import { showToast } from "@/components/ui/Toast";
 import { RESUME_URLS, resumeDownload } from "@/lib/resume";
 import { openResume } from "@/components/resume/use-resume-dialog";
@@ -141,7 +142,14 @@ export function CommandMenu() {
             ))}
           </Group>
           <Group id="action">
-            <Item label={t("copyEmail")} onSelect={run(async () => showToast((await copyText(CONTACT.email)) ? t("emailCopied") : CONTACT.email))} />
+            <Item
+              label={t("copyEmail")}
+              onSelect={run(async () => {
+                const ok = await copyText(CONTACT.email);
+                showToast(ok ? t("emailCopied") : CONTACT.email);
+                if (ok) celebrate();
+              })}
+            />
             <Item
               label={t("copySiteLink")}
               onSelect={run(async () => {

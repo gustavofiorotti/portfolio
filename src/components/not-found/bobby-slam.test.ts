@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FALL, KNOCKS, LIT_MS, PRESS_AT, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple } from "./bobby-slam";
+import { FALL, KNOCKS, LIT_MS, PRESS_AT, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple, turnedFour } from "./bobby-slam";
 
 const box = (left: number, top: number, width: number, height: number) => ({ left, top, right: left + width, bottom: top + height });
 
@@ -26,7 +26,7 @@ describe("bobby slam", () => {
   const floor = box(0, 0, 1440, 900);
 
   it("lays the 4 on the floor, turned on its side, inside the page", () => {
-    const { fallen } = planTopple({ four, letters, home, floor, phone: false });
+    const { fallen } = planTopple({ four, letters, home, page: floor, avoid: [] });
     expect(fallen.turn).toBeGreaterThan(80);
     const cy = (four.top + four.bottom) / 2 + fallen.dy;
     // lying down, its height is its old width
@@ -35,7 +35,7 @@ describe("bobby slam", () => {
   });
 
   it("knocks every letter under the band it falls through, and only those, a few px and at most ~24°", () => {
-    const { knocked, fallen } = planTopple({ four, letters, home, floor, phone: false });
+    const { knocked, fallen } = planTopple({ four, letters, home, page: floor, avoid: [] });
     const landX = (four.left + four.right) / 2 + fallen.dx;
     const lo = Math.min(four.left, landX - 131) - 6;
     const hi = Math.max(four.right, landX + 131) + 6;
@@ -50,16 +50,24 @@ describe("bobby slam", () => {
   });
 
   it("knocks the address before the button, both before it lands", () => {
-    const t = planTopple({ four, letters, home, floor, phone: false });
+    const t = planTopple({ four, letters, home, page: floor, avoid: [] });
     expect(t.knockAt).toBeGreaterThan(FALL.wobble);
     expect(t.knockAt).toBeLessThan(t.tiltAt);
     expect(t.tiltAt).toBeLessThan(t.landAt);
   });
 
-  it("on a phone, lands to the left, clear of Bobby in the right corner", () => {
-    const phoneFour = box(240, 300, 106, 147);
-    const { fallen } = planTopple({ four: phoneFour, letters: [], home: null, floor: box(0, 0, 390, 844), phone: true });
-    expect((phoneFour.left + phoneFour.right) / 2 + fallen.dx).toBeLessThan(150);
+  it("on a phone, lands clear of Bobby, the bowl and the button as it will hang", () => {
+    const phoneFour = box(240, 163, 106, 147);
+    const button = box(110, 414, 170, 56);
+    const bobby = box(138, 642, 234, 180);
+    const bowl = box(20, 740, 94, 82);
+    // as the page gives them: sides that are getters, like a DOMRect's
+    const rect = (b: ReturnType<typeof box>) => Object.create(b) as typeof b;
+    const { fallen } = planTopple({ four: phoneFour, letters: [], home: rect(button), page: rect(box(0, 0, 390, 844)), avoid: [rect(bobby), rect(bowl)] });
+    const x = 293 + fallen.dx;
+    const y = 163 + 147 / 2 + fallen.dy;
+    const parts = turnedFour(106, 147).map((p) => ({ left: x + p.left, right: x + p.right, top: y + p.top, bottom: y + p.bottom }));
+    for (const lies of parts) for (const b of [bobby, bowl, button]) expect(lies.left < b.right && b.left < lies.right && lies.top < b.bottom && b.top < lies.bottom).toBe(false);
   });
 
   it("ends the fall exactly where the 4 stays", () => {
@@ -73,7 +81,7 @@ describe("bobby slam", () => {
     const address = line(480, 21, 0);
     const message = line(530, 30, 1000);
     const hidden = Array.from({ length: 30 }, (_, i) => ({ left: 0, right: 0, top: 0, bottom: 0, key: 2000 + i }));
-    const { knocked } = planTopple({ four, letters: [...address, ...message, ...hidden], home, floor, phone: false });
+    const { knocked } = planTopple({ four, letters: [...address, ...message, ...hidden], home, page: floor, avoid: [] });
     const keys = Object.keys(knocked).map(Number);
     // the host's letters and both path segments ("en" and "egef") are under the band
     expect(keys).toEqual(expect.arrayContaining([10, 14, 15, 17, 18, 19, 20]));

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ANGRY_MS, LIT_MS, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple, type Fallen, type Topple } from "./bobby-slam";
+import type { Box } from "./landing";
 
 export type Mood = "calm" | "shock" | "angry" | "smug";
 
@@ -9,21 +10,28 @@ type Refs = {
   hand: RefObject<HTMLElement | null>;
   four: RefObject<HTMLElement | null>;
   home: RefObject<HTMLElement | null>;
+  /** What the fallen 4 must not cover (client px): Bobby, his switch and the room's things on the floor. */
+  avoid: RefObject<() => Box[]>;
 };
 
 /** Where the last 4 lies once it has fallen, measured from where it stood on the sign. */
-function measureTopple({ root, home }: Refs, el: HTMLElement): Topple | null {
+function measureTopple({ root, home, avoid }: Refs, el: HTMLElement): Topple | null {
   const page = root.current;
   if (!page) return null;
+  // where it stood: measured without its fall
+  const was = el.style.transform;
+  el.style.transform = "none";
+  const four = el.getBoundingClientRect();
+  el.style.transform = was;
   return planTopple({
-    four: el.getBoundingClientRect(),
+    four,
     letters: [...page.querySelectorAll<HTMLElement>(".nf-letter")].map((l) => {
       const { left, right, top, bottom } = l.getBoundingClientRect();
       return { left, right, top, bottom, key: Number(l.dataset.key) };
     }),
     home: home.current?.getBoundingClientRect() ?? null,
-    floor: page.getBoundingClientRect(),
-    phone: window.innerWidth < 768,
+    page: page.getBoundingClientRect(),
+    avoid: avoid.current(),
   });
 }
 
@@ -33,8 +41,14 @@ function measureTopple({ root, home }: Refs, el: HTMLElement): Topple | null {
  * button until the page reloads. While his hand or the 4 is moving the switch ignores clicks, so a
  * click can't cut the sequence short (a hand stuck away, a 4 that never lands).
  */
-export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce: boolean; setDark: (dark: boolean) => void; lightUp: () => void }) {
-  const [lit, setLit] = useState(false);
+export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce: boolean; setDark: (dark: boolean) => void; lightUp: () => number }) {
+  const [lit, setLitState] = useState(false);
+  // the light now, ahead of the render: a held switch can flip it again before React draws
+  const litNow = useRef(false);
+  const setLit = (on: boolean) => {
+    litNow.current = on;
+    setLitState(on);
+  };
   const [mood, setMood] = useState<Mood>("calm");
   const [lean, setLean] = useState(false);
   const [away, setAway] = useState(false);
@@ -46,26 +60,27 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
   const offs = useRef(0);
   // the hand on its way to the switch, or the 4 falling
   const busy = useRef(false);
+  // the floor changed while the 4 was falling: lay it again once it lands
+  const stale = useRef(false);
+  // when the room itself is lit (Date.now): the bulb takes a moment to catch, and Bobby waits for it
+  const litAt = useRef(0);
   // the light is on and the visitor still holds the switch: Bobby waits for the release
   const held = useRef(false);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  // a turned phone or a resized window: lay the fallen 4 on the new floor
+  /** Lays the fallen 4 again, on a floor that changed (a turned phone, a resized window, a room just made). */
+  const layAgain = useCallback(() => {
+    const el = refs.four.current;
+    if (busy.current) stale.current = true;
+    if (!el?.style.transform || busy.current) return;
+    const plan = measureTopple(refs, el);
+    if (plan) setFallen(plan.fallen);
+  }, [refs]);
   useEffect(() => {
-    if (!fallen) return;
-    const onResize = () => {
-      const el = refs.four.current;
-      if (!el || busy.current) return;
-      const was = el.style.transform;
-      el.style.transform = "none";
-      const plan = measureTopple(refs, el);
-      el.style.transform = was;
-      if (plan) setFallen(plan.fallen);
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [fallen, refs]);
+    window.addEventListener("resize", layAgain);
+    return () => window.removeEventListener("resize", layAgain);
+  }, [layAgain]);
 
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
 
@@ -100,11 +115,12 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
       return;
     }
     busy.current = true;
+    stale.current = false;
     el.animate(fallKeyframes(plan.fallen), { duration: plan.landAt });
     later(() => setKnocked(plan.knocked), plan.knockAt);
     later(() => setTilt(true), plan.tiltAt);
     later(() => {
-      setFallen(plan.fallen);
+      setFallen(((stale.current && measureTopple(refs, el)) || plan).fallen);
       busy.current = false;
     }, plan.landAt);
   };
@@ -121,15 +137,19 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
   // Bobby's answer to the light: shock, anger, his hand, the light off (the second time, a slam)
   const answer = () => {
     const slam = offs.current === 1;
-    setMood("shock");
-    later(() => setMood("angry"), ANGRY_MS);
+    const wait = Math.max(0, litAt.current - Date.now());
+    if (wait) {
+      setMood("calm");
+      later(() => setMood("shock"), wait);
+    } else setMood("shock");
+    later(() => setMood("angry"), wait + ANGRY_MS);
     later(() => {
       if (!reduce) {
         setLean(true);
         reach(slam);
       }
-    }, LIT_MS);
-    const off = offDelay(slam, reduce);
+    }, wait + LIT_MS);
+    const off = wait + offDelay(slam, reduce);
     later(lightsOff, off);
     later(() => setMood("smug"), off + 1400);
     later(() => setMood("calm"), off + 4200);
@@ -164,7 +184,7 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
     timers.current.forEach(clearTimeout);
     timers.current = [];
     held.current = false;
-    if (lit) {
+    if (litNow.current) {
       // the visitor can turn it off too, before Bobby gets there
       setDark(true);
       setLit(false);
@@ -173,8 +193,8 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
       return;
     }
     // the visitor turns the light on; Bobby only ever turns it off, angry
-    // the room light catches: the bulb flickers, then the whole room lights up (light-catch.ts)
-    lightUp();
+    // the room light catches: the bulb first, then the whole room lights up (light-catch.ts)
+    litAt.current = Date.now() + lightUp();
     setLit(true);
     setLean(false);
     if (hold) held.current = true;
@@ -182,6 +202,7 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
   };
 
   const isBusy = () => busy.current;
+  const isLit = () => litNow.current;
 
-  return { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy };
+  return { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy, isLit, layAgain };
 }

@@ -45,6 +45,8 @@ describe("Dock", () => {
     const toasts: string[] = [];
     const onToast = (e: Event) => toasts.push((e as CustomEvent<string>).detail);
     window.addEventListener("app-toast", onToast);
+    const cheers = vi.fn();
+    window.addEventListener("gufi-happy", cheers);
     const { container } = renderDock();
     const mail = () => container.querySelector("button path")!.getAttribute("d");
     expect(screen.queryByRole("link", { name: /mailto/ })).toBeNull();
@@ -55,6 +57,7 @@ describe("Dock", () => {
     });
     expect(writeText).toHaveBeenCalledWith(CONTACT.email);
     expect(toasts).toEqual(["E-mail copiado"]);
+    expect(cheers).toHaveBeenCalledTimes(1);
 
     act(() => vi.advanceTimersByTime(600));
     expect(mail()).toBe(MORPHS.mail.to);
@@ -64,6 +67,19 @@ describe("Dock", () => {
     act(() => vi.advanceTimersByTime(600 + 600)); // timer fires, then the morph back plays
     expect(mail()).toBe(MORPHS.mail.from);
     window.removeEventListener("app-toast", onToast);
+    window.removeEventListener("gufi-happy", cheers);
+  });
+
+  it("does not celebrate when the browser blocks the clipboard", async () => {
+    writeText.mockRejectedValue(new Error("blocked"));
+    const cheers = vi.fn();
+    window.addEventListener("gufi-happy", cheers);
+    renderDock();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copiar e-mail" }));
+    });
+    expect(cheers).not.toHaveBeenCalled();
+    window.removeEventListener("gufi-happy", cheers);
   });
 
   it("updates the sizes once per animation frame and resets on leave", () => {

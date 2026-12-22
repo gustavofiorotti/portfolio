@@ -64,6 +64,9 @@
   --room-label: #f4ede4;
   --room-label-ink: #7a2f1a;
   --room-wall-shadow: rgb(60 45 30 / 0.55);
+  --room-contact: #4a3a2c;
+  --room-mat-shade: rgb(40 25 15 / 0.32);
+  --room-bag-fold: rgb(60 20 8 / 0.13);
   --room-daylight: #fffefc;
   --room-ground-light: #f3efe8;
   --room-sun: #fff8ee;

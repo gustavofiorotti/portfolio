@@ -1,10 +1,14 @@
 import {
-  AmbientLight, Box3, Color, DirectionalLight, Fog, Group, HemisphereLight, MeshLambertMaterial, PerspectiveCamera, Plane, PlaneGeometry, Raycaster,
-  Scene, SpotLight, Vector2, Vector3, VSMShadowMap, WebGLRenderer, type Object3D,
+  Color, Fog, MeshLambertMaterial, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, VSMShadowMap, WebGLRenderer, type Object3D,
 } from "three";
+import { pageBox } from "./page-box";
+import { createFront } from "./room-front";
+import { createLights } from "./room-lights";
 import { planRoom, type Box } from "./room-layout";
 import type { Palette } from "./room-palette";
-import { bag, bowl, lamp, mesh, picture, pouf, std, texture, type BagLabel, type Fonts } from "./room-things";
+import { createKit, mesh, std, texture } from "./room-kit";
+import { pouf, poufFront } from "./room-pouf";
+import { bag, bowl, lamp, picture, type BagLabel, type Fonts } from "./room-things";
 
 export type RoomOptions = {
   W: number;
@@ -27,25 +31,38 @@ export type Room = {
   setLit: (v: number) => void;
   /** The flashlight: 0 off … 1 on. */
   setBeam: (v: number) => void;
+  /** The lamp's bulb on its own, before the room light: 0 off … 1 lit, with a little of the room around it. */
+  setBulb: (v: number) => void;
   /** Points the flashlight at a page px. */
   aim: (x: number, y: number) => void;
   /** The lamp's shade as drawn (page px): its middle, its radius, and whether it is in the picture. */
   lamp: () => { x: number; y: number; r: number; shown: boolean };
+  /** The front of the pouf, to go over Bobby (room-front.ts). */
+  front: HTMLCanvasElement;
   /** Draws a frame if anything changed. */
   render: () => void;
   dispose: () => void;
 };
+
+/** The rug's tufts: fewer on a phone, where it is small. */
+const TUFTS = 3800;
+const TUFTS_PHONE = 2200;
+
+const nextFrame = () => new Promise((ok) => requestAnimationFrame(ok));
 
 /**
  * Bobby's room: a small 3D room behind the 404, white and soft. A seamless floor running into a
  * gradient backdrop (no corner anywhere), his low pouf on a fluffy rug, his bowl of tokens and the bag
  * they come in, a pendant lamp and two pictures of him with Gufi. In the dark only the flashlight
  * lights it (the page's veil shows just its circle); with the room light on it is evenly bright.
+ *
+ * It is made a thing per frame and drawn on its canvas before that is on the page, so the shaders, the
+ * shapes and the textures never come all in one frame (a visible hitch on a phone).
  */
-export function mountRoom(canvas: HTMLCanvasElement, o: RoomOptions): Room {
+export async function mountRoom(canvas: HTMLCanvasElement, o: RoomOptions): Promise<Room> {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
   try {
-    return build(renderer, o);
+    return await build(renderer, o);
   } catch (e) {
     // a room that failed half way still holds a WebGL context: give it back
     renderer.dispose();
@@ -54,12 +71,14 @@ export function mountRoom(canvas: HTMLCanvasElement, o: RoomOptions): Room {
   }
 }
 
-function build(renderer: WebGLRenderer, o: RoomOptions): Room {
+async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
   const { W, H, phone, palette: p } = o;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(W, H, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = VSMShadowMap;
+  // nothing in the room moves: its shadows are drawn once, not on every frame of the flashlight
+  renderer.shadowMap.autoUpdate = false;
   const scene = new Scene();
   scene.background = new Color(p.night);
   const camera = new PerspectiveCamera(phone ? 58 : 45, W / H, 0.1, 60);
@@ -104,6 +123,7 @@ function build(renderer: WebGLRenderer, o: RoomOptions): Room {
   };
 
   const plan = planRoom(o);
+  const kit = createKit(p.contact);
   const named: Record<string, Object3D> = {};
   const place = (obj: Object3D, px: number, py: number) => {
     const at = onPlane(px, py, FLOOR);
@@ -112,24 +132,42 @@ function build(renderer: WebGLRenderer, o: RoomOptions): Room {
     return obj;
   };
 
-  const bed = (named.pouf = place(pouf(p), plan.bed.x, plan.bed.y));
-  const bs = ((plan.bed.w / 2) * sizeAt(plan.bed.x, plan.bed.y, FLOOR)) / 1.2;
-  bed.scale.setScalar(bs);
-  bed.position.z -= 0.3 * bs;
+  const { bed, seat } = pouf(p, kit, Math.min(W, H) < 600 ? TUFTS_PHONE : TUFTS);
+  named.rug = place(bed, plan.bed.x, plan.bed.y);
+  bed.scale.setScalar((plan.bed.w / 2) * sizeAt(plan.bed.x, plan.bed.y, FLOOR));
+  const outline = () => {
+    bed.updateMatrixWorld(true);
+    return poufFront((x, y, z) => {
+      const v = bed.localToWorld(new Vector3(x, y, z)).project(camera);
+      return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
+    });
+  };
+  if (plan.bed.max !== null) {
+    // twice: the perspective eases as it gets smaller
+    for (let i = 0; i < 2; i++) {
+      const xs = outline().flat().map((q) => q.x);
+      bed.scale.multiplyScalar(Math.min(1, plan.bed.max / (Math.max(...xs) - Math.min(...xs))));
+    }
+  }
+  const front = createFront({ W, H, ribs: outline(), shade: p.contact });
+  await nextFrame();
 
-  const dish = (named.bowl = place(bowl(p, plan.bowl.half === null), plan.bowl.x, plan.bowl.y));
+  const dish = (named.bowl = place(bowl(p, kit, plan.bowl.half === null), plan.bowl.x, plan.bowl.y));
   if (plan.bowl.half !== null) dish.scale.setScalar(Math.min(1, (plan.bowl.half * sizeAt(plan.bowl.x, plan.bowl.y, FLOOR)) / 0.42));
+  await nextFrame();
 
   if (plan.bag) {
     const { x, y, h } = plan.bag;
-    const b = (named.bag = bag(p, o.label, o.fonts, scene));
+    const b = (named.bag = bag(p, kit, o.label, o.fonts));
+    scene.add(b);
     const at = onPlane(x, y, FLOOR) ?? new Vector3(-3, 0, -2);
-    if (h === null) b.position.set(at.x, 0.55, Math.min(at.z, -1.9));
+    if (h === null) b.position.set(at.x, 0, Math.min(at.z, -1.9));
     else {
       const sc = (h * sizeAt(x, y, FLOOR)) / 1.1;
       b.scale.setScalar(sc);
-      b.position.set(at.x, 0.55 * sc, at.z);
+      b.position.set(at.x, 0, at.z);
     }
+    await nextFrame();
   }
 
   // the pictures hang on the wall, so they shade only the wall (no shadow on the floor in front)
@@ -139,7 +177,7 @@ function build(renderer: WebGLRenderer, o: RoomOptions): Room {
     const at = onPlane(f.x, f.y, WALL);
     if (!at) continue;
     const w = f.w * sizeAt(f.x, f.y, WALL);
-    const pic = picture(p, o.pictures[f.which], w);
+    const pic = picture(p, kit, o.pictures[f.which], w);
     pic.frame.position.set(at.x, at.y, -2.97);
     pic.shadow.position.set(at.x + w * 0.03, at.y - w * 0.06, -3.0);
     scene.add(pic.frame, pic.shadow);
@@ -149,62 +187,58 @@ function build(renderer: WebGLRenderer, o: RoomOptions): Room {
   }
 
   const lampAt = onPlane(plan.lamp.x, plan.lamp.y, new Plane(new Vector3(0, 0, 1), 1.2)) ?? new Vector3(-2.6, 3.4, -1.2);
-  const hanging = new Group();
-  hanging.position.copy(lampAt);
-  hanging.visible = plan.lamp.shown;
-  scene.add(hanging);
-  const pendant = lamp(p, hanging);
-  if (plan.lamp.shown) named.lamp = pendant.shade;
+  const pendant = lamp(p, kit);
+  pendant.shade.position.copy(lampAt);
+  if (plan.lamp.shown) scene.add((named.lamp = pendant.shade));
 
-  // lit: the whole room, evenly (sky + a soft front light casting the shadows) and the lamp's warm
-  // pool. Dark: nothing but the flashlight, from the viewer's eye, with no fall-off
-  const hemi = new HemisphereLight(p.daylight, p.groundLight, 0);
-  const fill = new AmbientLight(p.daylight, 0);
-  const sun = new DirectionalLight(p.sun, 0);
-  sun.position.set(-1.5, 9, 5);
-  sun.target.position.set(0, 0, -1.5);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 14;
-  sun.shadow.blurSamples = 16;
-  sun.shadow.bias = -0.0005;
-  sun.shadow.intensity = 0.45;
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 7, bottom: -4, near: 1, far: 24 });
-  sun.shadow.camera.updateProjectionMatrix();
-  const spot = new SpotLight(p.lamp, 0, 0, 1.0, 1, 1.4);
-  spot.position.copy(lampAt);
-  spot.target.position.set(lampAt.x, 0, lampAt.z + 1.5);
-  const torch = new SpotLight(p.torch, 0, 0, 0.26, 0.5, 0);
-  torch.position.copy(camera.position);
-  scene.add(hemi, fill, sun, sun.target, spot, spot.target, torch, torch.target);
+  const lights = createLights(scene, p, lampAt, camera.position);
 
   let lit = 0;
   let beam = 0;
+  let bulb = 0;
   let dirty = true;
-  Promise.all(pending).then(() => {
+  // the prints may come after the room: drawn with the next frame
+  void Promise.all(pending).then(() => {
     dirty = true;
   });
-  const bulbOff = new Color(p.bulb);
-  const bulbOn = new Color(p.bulbLit);
+
+  const draw = () => {
+    const glow = (1 - lit) * beam;
+    lights.set(lit, glow, bulb);
+    for (const m of wallShadows) m.opacity = lit;
+    back.emissive.setScalar(lit * 0.56);
+    floorMat.emissiveIntensity = lit * 0.3;
+    kit.light(lit, glow);
+    pendant.light(Math.max(lit, bulb));
+    renderer.render(scene, camera);
+    front.copy(renderer);
+  };
+
+  // a lost WebGL context comes back empty, and the shadows are drawn only once: draw it all again
+  const onRestored = () => {
+    renderer.shadowMap.needsUpdate = true;
+    draw();
+  };
+  renderer.domElement.addEventListener("webglcontextrestored", onRestored);
+
+  // the first drawing, a thing per frame (see mountRoom): the shaders first, in the background where the
+  // browser can, then each thing's shapes and textures
+  const things = Object.values(named);
+  await renderer.compileAsync(scene, camera);
+  for (const t of things) t.visible = false;
+  for (const t of [null, ...things]) {
+    if (t) t.visible = true;
+    renderer.shadowMap.needsUpdate = true;
+    await nextFrame();
+    draw();
+  }
 
   return {
+    front: front.canvas,
     boxes() {
       const out: Record<string, Box> = {};
-      const v = new Vector3();
-      for (const [k, obj] of Object.entries(named)) {
-        const b = new Box3().setFromObject(obj);
-        const box = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
-        for (let i = 0; i < 8; i++) {
-          v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(camera);
-          const x = ((v.x + 1) / 2) * W;
-          const y = ((1 - v.y) / 2) * H;
-          box.l = Math.min(box.l, x);
-          box.r = Math.max(box.r, x);
-          box.t = Math.min(box.t, y);
-          box.b = Math.max(box.b, y);
-        }
-        out[k] = box;
-      }
+      for (const [k, obj] of Object.entries(named)) out[k] = pageBox(obj, camera, W, H);
+      out.pouf = pageBox(seat, camera, W, H);
       return out;
     },
     lamp() {
@@ -228,45 +262,41 @@ function build(renderer: WebGLRenderer, o: RoomOptions): Room {
       beam = v;
       dirty = true;
     },
+    setBulb(v) {
+      if (v === bulb) return;
+      bulb = v;
+      dirty = true;
+    },
     aim(px, py) {
-      // whatever the beam really meets first: an object, the floor, the far wall
+      // whatever the beam really meets first: a thing, the floor, the far wall. The small things (tufts,
+      // pompoms, tokens, contact shadows) are left out of it (unaimed, room-kit.ts)
       ndc.set((px / W) * 2 - 1, -(py / H) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.visible && "isMesh" in h.object);
+      const hit = ray.intersectObjects(scene.children, true)[0];
       const q = hit ? hit.point : (onPlane(px, py, FLOOR) ?? onPlane(px, py, WALL));
-      if (q && !torch.target.position.equals(q)) {
-        torch.target.position.copy(q);
-        torch.target.updateMatrixWorld();
+      if (q && !lights.torch.target.position.equals(q)) {
+        lights.torch.target.position.copy(q);
+        lights.torch.target.updateMatrixWorld();
         dirty = true;
       }
     },
     render() {
       if (!dirty) return;
       dirty = false;
-      // with the flashlight on in the dark, a soft light everywhere too: the veil lets only the beam's
-      // circle through, and nothing in it (the grazing far floor) is left black
-      const glow = (1 - lit) * beam;
-      hemi.intensity = lit * 0.85 + glow * 0.45;
-      fill.intensity = lit * 0.3 + glow * 0.3;
-      sun.intensity = lit * 0.9;
-      spot.intensity = lit * 8;
-      torch.intensity = (1 - lit) * beam * 2.6;
-      for (const m of wallShadows) m.opacity = lit;
-      back.emissive.setScalar(lit * 0.56);
-      floorMat.emissiveIntensity = lit * 0.3;
-      pendant.glass.color.copy(lit > 0.5 ? bulbOn : bulbOff);
-      pendant.shadeMat.emissiveIntensity = lit * 0.55;
-      renderer.render(scene, camera);
+      draw();
     },
     dispose() {
-      for (const light of [hemi, fill, sun, spot, torch]) light.dispose();
+      renderer.domElement.removeEventListener("webglcontextrestored", onRestored);
+      lights.dispose();
       type Disposable = { dispose(): void };
-      type Mat = Disposable & { map?: Disposable | null };
+      type Mat = Disposable & { map?: Disposable | null; bumpMap?: Disposable | null };
       scene.traverse((obj) => {
-        const m = obj as Object3D & { geometry?: Disposable; material?: Mat | Mat[] };
+        const m = obj as Object3D & { geometry?: Disposable; material?: Mat | Mat[]; dispose?: () => void };
         m.geometry?.dispose();
+        m.dispose?.(); // the instanced ones' own buffers
         for (const mat of [m.material ?? []].flat()) {
           mat.map?.dispose();
+          mat.bumpMap?.dispose();
           mat.dispose();
         }
       });

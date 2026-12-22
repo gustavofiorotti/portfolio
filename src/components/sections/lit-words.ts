@@ -9,7 +9,7 @@ const LINE = 0.72;
 const TRAIL = 6;
 /** Where the header's "About" link leaves the text, from the top of the screen (px). */
 const LANDING = 190;
-/** A waiting word, dimmed (Gustavo's pick, 22/12: 2.5:1 on the light card, 3.3:1 on the dark one; it only lasts until it is scrolled to). */
+/** A waiting word, dimmed (Gustavo's pick, 22/12: 2.5:1 on the light card, 3.4:1 on the dark one; it only lasts until it is scrolled to). */
 export const DIM = 0.4;
 
 /** How much of the text has lit (0 … 1) with its box at `top`, `height` px tall, in a screen `screen` px high. */

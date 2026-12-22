@@ -7,7 +7,7 @@ import "./sections.css";
 
 const skills = ["languages", "frontend", "backend", "infra", "ai"] as const;
 
-const bio = "mx-0 mt-0 text-[27px] leading-[1.38] font-medium tracking-[-0.02em] max-[720px]:text-[24px]";
+const bio = "mx-0 mt-0 text-[25px] leading-[1.38] font-medium tracking-[-0.02em] max-[720px]:text-[22px]";
 
 function Tile({ className = "", children }: { className?: string; children: ReactNode }) {
   return <div data-bobby-block className={`rounded-[22px] border border-line bg-surface p-[22px] ${className}`}>{children}</div>;
@@ -21,13 +21,13 @@ export async function About({ locale }: { locale: Locale }) {
   return (
     <section id="sobre" className="mx-auto max-w-[1120px] px-6 pt-12 pb-24 max-[720px]:pb-16">
       <div data-bobby-block className="reveal flex flex-wrap gap-12 rounded-[32px] bg-card p-[clamp(22px,5vw,56px)] transition-colors duration-500">
-        <LitText className="flex-[1_1_420px] self-start max-sm:flex-[1_1_100%]">
+        <LitText className="flex-[1_1_360px] self-start max-sm:flex-[1_1_100%]">
           <h2 className="m-0 mb-5 font-display text-[44px] leading-[1.05] font-semibold tracking-[-0.04em]">{t("title")}</h2>
           <LitParagraph text={t("p1")} className={`mb-[18px] ${bio}`} />
           <LitParagraph text={t("p2")} className={`mb-0 ${bio}`} />
         </LitText>
 
-        <div className="grid flex-[1.4_1_480px] grid-cols-2 gap-3 max-sm:flex-[1_1_100%]">
+        <div className="grid flex-[1.4_1_440px] grid-cols-2 gap-3 max-sm:flex-[1_1_100%]">
           <Tile className="col-span-2">
             <CourseProgress buildDay={buildDay} />
           </Tile>

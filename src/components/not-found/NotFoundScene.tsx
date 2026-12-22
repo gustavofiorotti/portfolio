@@ -12,12 +12,13 @@ import type { Box } from "./landing";
 import { localeFromPath, notFoundTitle } from "./locale";
 import { PHONE_MAX, useRoom } from "./room/useRoom";
 import { useBobbySlam } from "./useBobbySlam";
-import { boxIn, noSubscribe, useMedia } from "./scene-utils";
+import { boxIn, noSubscribe, onTheFloor, useMedia } from "./scene-utils";
 import { useDarkRoom } from "./useDarkRoom";
 import { useLedFlicker } from "./useLedFlicker";
 import { useSwitchDrag } from "./useSwitchDrag";
 import "@/components/mascot/switch.css";
 import "./not-found.css";
+import "./landscape.css";
 
 const TEXT = { pt: pt.notFound, en: en.notFound };
 const HOME = { pt: "/", en: "/en" };
@@ -83,13 +84,7 @@ export function NotFoundScene() {
       layAgain();
     };
     avoid.current = () => {
-      const p = root.current?.getBoundingClientRect();
-      const things = roomRef.current?.boxes();
-      const onFloor = p && things ? [things.pouf, things.bowl, things.bag].filter(Boolean) : [];
-      return [
-        ...[bobbyBox, switchBox].flatMap((r) => r.current?.getBoundingClientRect() ?? []),
-        ...onFloor.map((b) => ({ left: p!.left + b.l, right: p!.left + b.r, top: p!.top + b.t, bottom: p!.top + b.b })),
-      ];
+      return onTheFloor(root.current, [bobbyBox.current, switchBox.current], roomRef.current?.boxes());
     };
   }, [lit, wake, layAgain, roomRef]);
   const blink = useLedFlicker(root, { lit, reduce, fallen });

@@ -8,7 +8,7 @@ export type Box = { left: number; right: number; top: number; bottom: number };
 type Point = { x: number; y: number };
 
 /** The smallest the 4 is drawn, as a share of its size on the sign. */
-export const MIN_SCALE = 0.4;
+const MIN_SCALE = 0.4;
 /** Air (px) kept around it. */
 const AIR = 6;
 const STEPS = 48;

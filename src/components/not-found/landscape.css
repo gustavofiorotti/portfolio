@@ -1,0 +1,17 @@
+/* a phone on its side: everything on one screen, the text in the middle and Bobby with his switch in
+   the lower right, where the thumb reaches it, inside the notch's safe area */
+@media (max-height: 599px) and (orientation: landscape) and (min-width: 560px) {
+  .nf-root { --bob: clamp(96px, 34vh, 150px); }
+  .nf-content { padding: 44px 0 16px; }
+  .nf-led { font-size: min(210px, 32vh); }
+  .nf-path { margin-top: 14px; font-size: clamp(13px, calc(46vw / (var(--chars) * 0.62)), 20px); }
+  .nf-message { margin-top: 4px; font-size: 15px; }
+  .nf-actions { margin-top: 14px; }
+  .nf-home { height: 46px; padding: 0 24px; font-size: 16px; }
+  .nf-corner {
+    position: absolute;
+    right: calc(18px + env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    margin: 0;
+  }
+}

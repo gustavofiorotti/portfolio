@@ -71,7 +71,9 @@ export function useSwitchDrag({ switchBox, isLit, reduce, press, release, isBusy
     delete e.currentTarget.dataset.drag;
     let flip = false;
     if (d.lit !== isLit()) {
-      // Bobby turned the light off and the pointer never moved again: that pull is over, nothing flips
+      // Bobby turned the light off and the pointer never moved again: that pull is over, nothing flips,
+      // and the click that follows even a press held still would turn it back on
+      dragged.current = true;
       settle(rocker(), isLit());
     } else if (d.moved) {
       // the release itself is the last sample: a drag that stopped before letting go is no flick

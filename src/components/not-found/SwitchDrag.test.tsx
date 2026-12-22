@@ -157,6 +157,7 @@ describe("the switch as a lever", () => {
 
   /** Moves pointer 1 from `from` to `to` in 4 px steps. */
   const slide = (sw: HTMLElement, from: number, to: number) => {
+    if (to === from) return;
     const step = Math.sign(to - from) * 4;
     for (let y = from + step; Math.abs(y - from) <= Math.abs(to - from); y += step) {
       vi.advanceTimersByTime(16);
@@ -222,7 +223,7 @@ describe("the switch as a lever", () => {
     expect(sw.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it.each([20, 8])("Bobby turning it off mid-pull (%i px down), the pointer let go without moving again leaves it off", (dy) => {
+  it.each([20, 8, 0])("Bobby turning it off mid-pull (%i px down), the pointer let go without moving again leaves it off", (dy) => {
     const { sw, rocker } = setup();
     fireEvent.click(sw, { detail: 1 });
     fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });

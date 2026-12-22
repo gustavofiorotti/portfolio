@@ -7,11 +7,12 @@ describe("the room light catching", () => {
   it("bulb alone, a flicker, out, bulb again, and only then the room", () => {
     const bulb = (ms: number) => catchAt(ms, true).bulb;
     expect(bulb(0)).toBe(0);
-    expect(bulb(200)).toBe(1);
-    expect(bulb(310)).toBeCloseTo(0.3);
-    expect(bulb(420)).toBe(1);
-    expect(bulb(650)).toBe(0);
-    expect(bulb(1000)).toBe(1);
+    expect(bulb(120)).toBe(1);
+    expect(bulb(215)).toBeCloseTo(0.3);
+    expect(bulb(300)).toBe(1);
+    expect(bulb(450)).toBe(0);
+    expect(bulb(700)).toBe(1);
+    expect(CATCH_MS + FADE_MS).toBeLessThanOrEqual(1000);
     for (const { ms, dark } of run()) if (ms < CATCH_MS) expect(dark).toBe(1);
   });
 

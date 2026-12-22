@@ -6,7 +6,8 @@ const SPRING = "transform 0.42s cubic-bezier(0.3, 1.35, 0.5, 1)";
 
 type Options = {
   switchBox: RefObject<HTMLElement | null>;
-  lit: boolean;
+  /** Whether the light is on right now, ahead of the render. */
+  isLit: () => boolean;
   reduce: boolean;
   /** The switch's click: turns the light on (or off, when lit); `hold`: still held, Bobby waits. */
   press: (hold?: boolean) => void;
@@ -25,8 +26,6 @@ type Options = {
 type Drag = {
   id: number;
   lit: boolean;
-  /** The `lit` last rendered, to notice Bobby turning the light off under the visitor's hand. */
-  seen: boolean;
   /** The farthest the pointer went the other way in this pull: how far it has pulled counts from here. */
   yFrom: number;
   /** Where the pointer gripped the rocker, and the rocker's angle there. */
@@ -45,7 +44,7 @@ const pull = (lit: boolean, y: number) => ({ lit, yFrom: y, y0: y, from: restOf(
  * times as they like without letting go. Let go short of that, it springs back. One pointer at a time,
  * and it can be caught again mid-spring. Returns the button's handlers.
  */
-export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, wake }: Options) {
+export function useSwitchDrag({ switchBox, isLit, reduce, press, release, isBusy, wake }: Options) {
   const drag = useRef<Drag | null>(null);
   // the click that follows a drag, or a press begun while busy, is not a click
   const dragged = useRef(false);
@@ -71,7 +70,10 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, 
     drag.current = null;
     delete e.currentTarget.dataset.drag;
     let flip = false;
-    if (d.moved) {
+    if (d.lit !== isLit()) {
+      // Bobby turned the light off and the pointer never moved again: that pull is over, nothing flips
+      settle(rocker(), isLit());
+    } else if (d.moved) {
       // the release itself is the last sample: a drag that stopped before letting go is no flick
       d.samples.push({ y: e.clientY, t: performance.now() });
       flip = !cancel && !isBusy() && shouldFlip({ lit: d.lit, swept: swept(e.clientY - d.yFrom, d.lit), vy: velocity(d.samples) });
@@ -88,7 +90,7 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, 
     // a press begun while Bobby's hand is out or the 4 falls is ignored, even if let go after
     dragged.current = isBusy();
     if (dragged.current || !rocker()) return;
-    drag.current = { id: e.pointerId, seen: lit, ...pull(lit, e.clientY) };
+    drag.current = { id: e.pointerId, ...pull(isLit(), e.clientY) };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -100,13 +102,10 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, 
     if (!d || d.id !== e.pointerId || !el) return;
     const y = e.clientY;
     // Bobby turned the light off meanwhile: the next pull starts from here, from the dark
-    if (d.seen !== lit) {
-      d.seen = lit;
-      if (d.lit !== lit) {
-        Object.assign(d, pull(lit, y));
-        delete e.currentTarget.dataset.drag;
-        settle(el, lit);
-      }
+    if (d.lit !== isLit()) {
+      Object.assign(d, pull(isLit(), y));
+      delete e.currentTarget.dataset.drag;
+      settle(el, isLit());
     }
     d.samples.push({ y, t: performance.now() });
     if (d.samples.length > 12) d.samples.shift();

@@ -74,9 +74,9 @@ export function NotFoundScene() {
   // what the fallen 4 must not cover: Bobby, his switch, and the room's things on the floor
   const avoid = useRef<() => Box[]>(() => []);
   const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home, avoid }), []);
-  const { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy, layAgain } = useBobbySlam(slamRefs, { reduce, setDark, lightUp });
+  const { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy, isLit, layAgain } = useBobbySlam(slamRefs, { reduce, setDark, lightUp });
   // the switch: a click, or its rocker pushed up like a real lever
-  const switchDrag = useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, wake });
+  const switchDrag = useSwitchDrag({ switchBox, isLit, reduce, press, release, isBusy, wake });
   useEffect(() => {
     litRef.current = lit;
     onRoom.current = () => {

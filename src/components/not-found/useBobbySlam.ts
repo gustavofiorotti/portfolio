@@ -202,6 +202,7 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
   };
 
   const isBusy = () => busy.current;
+  const isLit = () => litNow.current;
 
-  return { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy, layAgain };
+  return { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy, isLit, layAgain };
 }

@@ -433,7 +433,12 @@ export default function MascotScene(scene: SceneProps) {
       eventSource={document.body}
       eventPrefix="client"
       flat
-      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (e) => (e.preventDefault(), scene.onContextLost?.()))}
+      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        // R3F drops the context of a canvas it has already unmounted (crossing 1024 px swaps the
+        // scene): that is not a failure of the one on the screen
+        if (gl.domElement.isConnected) scene.onContextLost?.();
+      })}
     >
       <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} onChoke={scene.phone ? scene.onChoke : undefined} />
       <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />

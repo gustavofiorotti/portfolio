@@ -57,13 +57,20 @@ export function FrameDriver({ pointer, press, still, th, layout, greet, onChoke 
   const lastBusyFrame = useRef(-Infinity);
 
   const choke = useRef(createChoke());
+  const probe = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(probe.current), []);
 
   useFrame(() => {
     const now = performance.now();
+    // phones: how late the screen's next frame comes after each one of his, busy or idle
+    if (onChoke && !probe.current) {
+      probe.current = requestAnimationFrame(() => {
+        probe.current = 0;
+        if (chokes(choke.current, performance.now() - now)) onChoke();
+      });
+    }
     const signals = { pointer, press, th, layout, greet };
     if (rests(signals, now) || !(isBusy(signals, now) || tucking(layout.current) || resizing(layout.current, now))) return;
-    // only frames that asked for the next one are a pace to measure
-    if (onChoke && chokes(choke.current, now - lastBusyFrame.current)) return onChoke();
     lastBusyFrame.current = now;
     invalidate(); // the next frame, from inside this one
   });

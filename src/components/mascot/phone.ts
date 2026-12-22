@@ -39,20 +39,26 @@ export const TUCK = 5;
 
 // ---- the safety: a phone that cannot keep up gets the plain switch back ----
 
-const WARM_UP = 30; // frames: shaders compile, textures upload
-const WINDOW = 40; // frames per measure
+const WARM_UP = { frames: 30, ms: 1500 }; // whichever ends first: shaders compile, textures upload
+const WINDOW = { frames: 40, ms: 2000 }; // one measure; by time too, or 2 fps would take a minute
 const SLOW_MS = 50; // under 20 fps
-const GAP_MS = 400; // longer than this is a pause of ours, not a slow frame
+const MAX_MS = 1000; // a hidden tab is one long frame, not a slow phone
 const STRIKES = 2;
 
-export type Choke = { seen: number; n: number; sum: number; strikes: number };
-export const createChoke = (): Choke => ({ seen: 0, n: 0, sum: 0, strikes: 0 });
+export type Choke = { seen: number; seenMs: number; n: number; sum: number; strikes: number };
+export const createChoke = (): Choke => ({ seen: 0, seenMs: 0, n: 0, sum: 0, strikes: 0 });
 
-/** One drawn frame, `ms` after the last. True once he has been too slow for two measures in a row. */
+/** One frame of his, with the screen's next one coming `ms` later. True once that was too slow for
+ * two measures in a row. */
 export function chokes(c: Choke, ms: number): boolean {
-  if (ms > GAP_MS || ++c.seen <= WARM_UP) return false;
-  c.sum += ms;
-  if (++c.n < WINDOW) return false;
+  const took = Math.min(ms, MAX_MS);
+  if (c.seen < WARM_UP.frames && c.seenMs < WARM_UP.ms) {
+    c.seen++;
+    c.seenMs += took;
+    return false;
+  }
+  c.sum += took;
+  if (++c.n < WINDOW.frames && c.sum < WINDOW.ms) return false;
   c.strikes = c.sum / c.n > SLOW_MS ? c.strikes + 1 : 0;
   c.n = c.sum = 0;
   return c.strikes >= STRIKES;

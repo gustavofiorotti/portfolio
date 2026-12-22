@@ -22,7 +22,12 @@ describe("chokes", () => {
   };
   it("gives up on a phone that stays under 20 fps", () => expect(run(70, 200)).toBe(true));
   it("keeps going at 30 fps (low power mode)", () => expect(run(34, 500)).toBe(false));
-  it("does not count our own pauses", () => expect(run(1000, 500)).toBe(false));
+  it("gives up within seconds on a phone at 2 fps", () => expect(run(500, 12)).toBe(true));
+  it("forgives one long frame (hidden tab)", () => {
+    const c = createChoke();
+    const frames = Array.from({ length: 400 }, (_, i) => (i === 100 ? 60_000 : 16));
+    expect(frames.some((ms) => chokes(c, ms))).toBe(false);
+  });
 });
 
 describe("rests", () => {

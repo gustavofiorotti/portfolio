@@ -18,10 +18,13 @@ export function isBusy({ pointer, press, th, layout, greet }: Signals, now: numb
 /** Phones: on his way under the footer, or back up. */
 const tucking = (L: Layout) => Boolean(L.phone) && Math.abs(L.walk - (L.tuck ? -TUCK : 0)) > 0.02;
 
+const resizing = (L: Layout, now: number) => Boolean(L.phone) && now - (L.resizedAt ?? -Infinity) < RESIZE_FOLLOW;
+
 /** A frame drawn this recently (ms) means the busy chain is alive: frames are asking for the next. */
 const ALIVE = 100;
 
 const SCROLL_REST = 160; // ms without a scroll event before he moves again
+const RESIZE_FOLLOW = 250; // ms of frames after the screen changes size
 const NAP_FRAMES = 8000; // ms he is seen asleep before the frames stop
 const PHONE_IDLE = 1000 / 15;
 
@@ -32,6 +35,7 @@ const PHONE_IDLE = 1000 / 15;
 export function rests({ pointer, press, th, layout, greet }: Signals, now: number): boolean {
   const L = layout.current;
   if (!L.phone || th.current.mode !== "home" || press.current.pending > 0 || now - press.current.at < 4000) return false;
+  if (now - (L.resizedAt ?? -Infinity) < RESIZE_FOLLOW) return false; // his corner moved with the browser bar
   if (now - (L.scrolledAt ?? -Infinity) < SCROLL_REST) return true;
   if (tucking(L) || now < greet.current) return false;
   return Boolean(L.tuck) || now - pointer.current.lastMove > ZZZ_AFTER * 1000 + NAP_FRAMES;
@@ -57,7 +61,7 @@ export function FrameDriver({ pointer, press, still, th, layout, greet, onChoke 
   useFrame(() => {
     const now = performance.now();
     const signals = { pointer, press, th, layout, greet };
-    if (rests(signals, now) || !(isBusy(signals, now) || tucking(layout.current))) return;
+    if (rests(signals, now) || !(isBusy(signals, now) || tucking(layout.current) || resizing(layout.current, now))) return;
     // only frames that asked for the next one are a pace to measure
     if (onChoke && chokes(choke.current, now - lastBusyFrame.current)) return onChoke();
     lastBusyFrame.current = now;
@@ -72,7 +76,7 @@ export function FrameDriver({ pointer, press, still, th, layout, greet, onChoke 
       if (now - lastBusyFrame.current < ALIVE) return; // the frames drive themselves
       const signals = { pointer, press, th, layout, greet };
       if (rests(signals, now)) return;
-      if (isBusy(signals, now) || tucking(layout.current) || now - last >= (layout.current.phone && !still ? PHONE_IDLE : idleGap(still))) {
+      if (isBusy(signals, now) || tucking(layout.current) || resizing(layout.current, now) || now - last >= (layout.current.phone && !still ? PHONE_IDLE : idleGap(still))) {
         last = now;
         invalidate();
       }

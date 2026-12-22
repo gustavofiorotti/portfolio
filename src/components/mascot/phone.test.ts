@@ -39,6 +39,9 @@ describe("rests", () => {
     expect(rests(make({ scrolledAt: now - 500 }, now), now)).toBe(false);
     expect(rests(make({ scrolledAt: now - 50, phone: false }, now), now)).toBe(false);
   });
+  it("but follows his corner when the browser bar shrinks mid-scroll", () => {
+    expect(rests(make({ scrolledAt: now, resizedAt: now - 100 }, now), now)).toBe(false);
+  });
   it("not in the air, however much the page scrolls", () => {
     const s = make({ scrolledAt: now }, now);
     s.th.current.mode = "flying";

@@ -28,6 +28,8 @@ export type Layout = {
   headX: number; headY: number;
   /** phones only: he is out of the footer's way, and when the page last scrolled (ms) */
   phone?: boolean; tuck?: boolean; scrolledAt?: number;
+  /** when the screen last changed size (ms): the browser bar shrinks while the page scrolls */
+  resizedAt?: number;
   /** screen point (px) of the switch or bulb his hand goes to, and the raised half above its middle */
   reach?: { x: number; y: number; up: number };
 };

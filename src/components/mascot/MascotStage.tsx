@@ -181,6 +181,7 @@ export function MascotStage() {
         if (rect) anchor.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
         L.reach = undefined;
       }
+      L.resizedAt = performance.now();
       onScroll();
     };
     onResize();

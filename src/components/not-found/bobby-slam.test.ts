@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FALL, KNOCKS, LIT_MS, PRESS_AT, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple } from "./bobby-slam";
+import { FALL, KNOCKS, LIT_MS, PRESS_AT, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple, turnedFour } from "./bobby-slam";
 
 const box = (left: number, top: number, width: number, height: number) => ({ left, top, right: left + width, bottom: top + height });
 
@@ -66,13 +66,13 @@ describe("bobby slam", () => {
     const { fallen } = planTopple({ four: phoneFour, letters: [], home: rect(button), page: rect(box(0, 0, 390, 844)), avoid: [rect(bobby), rect(bowl)] });
     const x = 293 + fallen.dx;
     const y = 163 + 147 / 2 + fallen.dy;
-    const lies = box(x - (147 * fallen.scale) / 2, y - (106 * fallen.scale) / 2, 147 * fallen.scale, 106 * fallen.scale);
-    for (const b of [bobby, bowl, button]) expect(lies.left < b.right && b.left < lies.right && lies.top < b.bottom && b.top < lies.bottom).toBe(false);
+    const parts = turnedFour(106, 147).map((p) => ({ left: x + p.left, right: x + p.right, top: y + p.top, bottom: y + p.bottom }));
+    for (const lies of parts) for (const b of [bobby, bowl, button]) expect(lies.left < b.right && b.left < lies.right && lies.top < b.bottom && b.top < lies.bottom).toBe(false);
   });
 
   it("ends the fall exactly where the 4 stays", () => {
-    const k = fallKeyframes({ dx: -100, dy: 300, turn: 96, scale: 0.8 });
-    expect(k.at(-1)?.transform).toBe("translate(-100px, 300px) rotate(96deg) scale(0.8)");
+    const k = fallKeyframes({ dx: -100, dy: 300, turn: 96 });
+    expect(k.at(-1)?.transform).toBe("translate(-100px, 300px) rotate(96deg)");
   });
 
   it("knocks the address and the message alike, whatever segment a letter is in, and skips hidden ones", () => {

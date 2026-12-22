@@ -262,6 +262,17 @@ describe("NotFoundScene", () => {
     window.history.pushState({}, "", "/projetos/antigo");
   });
 
+  it("stays plain dark until the veil is drawn, so Bobby and his switch never flash while it loads", () => {
+    stubMotion(false);
+    const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) => (kind === "2d" ? ctx : null)) as never);
+    const { container } = render(<NotFoundScene />);
+    const veil = container.querySelector<HTMLElement>(".nf-dark")!;
+    expect(veil.dataset.drawn).toBeUndefined();
+    act(() => void vi.advanceTimersByTime(50));
+    expect(veil.dataset.drawn).toBe("");
+  });
+
   afterEach(() => {
     delete (Element.prototype as Partial<Element>).animate;
   });

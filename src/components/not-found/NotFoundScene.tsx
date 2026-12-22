@@ -49,6 +49,7 @@ export function NotFoundScene() {
 
   const root = useRef<HTMLDivElement>(null);
   const glHost = useRef<HTMLDivElement>(null);
+  const frontHost = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLElement>(null);
   const led = useRef<HTMLDivElement>(null);
   const switchBox = useRef<HTMLDivElement>(null);
@@ -67,7 +68,7 @@ export function NotFoundScene() {
     return text && bobby ? { text, bobby } : null;
   }, []);
   const onRoom = useRef(() => {});
-  const roomRef = useRoom({ root, host: glHost, measure, label: TEXT[locale].bag, onMount: () => onRoom.current() });
+  const roomRef = useRoom({ root, host: glHost, frontHost, measure, label: TEXT[locale].bag, onMount: () => onRoom.current() });
   const band = useCallback(() => switchBand(switchBox.current, litRef.current), []);
   const { canvas, aim, setBeam, setDark, lightUp, wake } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
 
@@ -214,6 +215,7 @@ export function NotFoundScene() {
         onFocus={onSwitchFocus}
         onBlur={onSwitchBlur}
       />
+      <div ref={frontHost} className="nf-gl-host nf-front-host" aria-hidden="true" />
     </div>
   );
 }

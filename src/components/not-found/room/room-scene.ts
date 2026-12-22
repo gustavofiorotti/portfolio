@@ -2,11 +2,12 @@ import {
   Color, Fog, MeshLambertMaterial, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, Vector2, Vector3, VSMShadowMap, WebGLRenderer, type Object3D,
 } from "three";
 import { pageBox } from "./page-box";
+import { createFront } from "./room-front";
 import { createLights } from "./room-lights";
 import { planRoom, type Box } from "./room-layout";
 import type { Palette } from "./room-palette";
 import { createKit, mesh, std, texture } from "./room-kit";
-import { pouf } from "./room-pouf";
+import { pouf, poufFront } from "./room-pouf";
 import { bag, bowl, lamp, picture, type BagLabel, type Fonts } from "./room-things";
 
 export type RoomOptions = {
@@ -36,6 +37,8 @@ export type Room = {
   aim: (x: number, y: number) => void;
   /** The lamp's shade as drawn (page px): its middle, its radius, and whether it is in the picture. */
   lamp: () => { x: number; y: number; r: number; shown: boolean };
+  /** The front of the pouf, to go over Bobby (room-front.ts). */
+  front: HTMLCanvasElement;
   /** Draws a frame if anything changed. */
   render: () => void;
   dispose: () => void;
@@ -129,10 +132,19 @@ async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
     return obj;
   };
 
-  const bed = (named.pouf = place(pouf(p, kit, Math.min(W, H) < 600 ? TUFTS_PHONE : TUFTS), plan.bed.x, plan.bed.y));
-  const bs = ((plan.bed.w / 2) * sizeAt(plan.bed.x, plan.bed.y, FLOOR)) / 1.2;
-  bed.scale.setScalar(bs);
-  bed.position.z -= 0.3 * bs;
+  const { bed, seat } = pouf(p, kit, Math.min(W, H) < 600 ? TUFTS_PHONE : TUFTS);
+  named.rug = place(bed, plan.bed.x, plan.bed.y);
+  bed.scale.setScalar((plan.bed.w / 2) * sizeAt(plan.bed.x, plan.bed.y, FLOOR));
+  bed.updateMatrixWorld(true);
+  const front = createFront({
+    W,
+    H,
+    shade: p.contact,
+    ...poufFront((x, y, z) => {
+      const v = bed.localToWorld(new Vector3(x, y, z)).project(camera);
+      return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
+    }),
+  });
   await nextFrame();
 
   const dish = (named.bowl = place(bowl(p, kit, plan.bowl.half === null), plan.bowl.x, plan.bowl.y));
@@ -194,6 +206,7 @@ async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
     kit.light(lit, glow);
     pendant.light(Math.max(lit, bulb));
     renderer.render(scene, camera);
+    front.copy(renderer);
   };
 
   // a lost WebGL context comes back empty, and the shadows are drawn only once: draw it all again
@@ -216,9 +229,11 @@ async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
   }
 
   return {
+    front: front.canvas,
     boxes() {
       const out: Record<string, Box> = {};
       for (const [k, obj] of Object.entries(named)) out[k] = pageBox(obj, camera, W, H);
+      out.pouf = pageBox(seat, camera, W, H);
       return out;
     },
     lamp() {

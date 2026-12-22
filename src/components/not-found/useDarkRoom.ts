@@ -65,7 +65,12 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
     const cv = canvas.current;
     const ctx = cv?.getContext("2d");
     const page = root.current;
-    if (!cv || !ctx || !page) return;
+    if (!cv || !page) return;
+    // no 2D canvas: no dark to cut the light into, so the plain page shows
+    if (!ctx) {
+      cv.dataset.drawn = "";
+      return;
+    }
     const VEIL = tokenRgb("--room-dark");
     const LED = tokenRgb("--sw-band");
     const LED_HOT = tokenRgb("--led-hot");
@@ -153,6 +158,8 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       const key = [w, h, d, bulb, beam, beam > 0 ? `${L.x},${L.y}` : "", b ? `${b.l},${b.y},${b.w}` : ""].join("|");
       if (key !== drawn) {
         drawn = key;
+        // from here the veil is drawn: the plain dark that stood for it since the first paint goes
+        cv.dataset.drawn = "";
         ctx.clearRect(0, 0, w, h);
         if (d >= 0.01) {
           ctx.globalCompositeOperation = "source-over";

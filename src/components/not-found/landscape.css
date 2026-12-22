@@ -12,7 +12,9 @@
   .nf-corner {
     position: absolute;
     right: calc(18px + env(safe-area-inset-right));
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: calc(22px + env(safe-area-inset-bottom));
     margin: 0;
   }
+  /* clear of the pouf, which is as wide as on a tablet beside a smaller Bobby */
+  .nf-switch-slot { margin-left: 14px; top: calc(var(--bob) * -0.42); }
 }

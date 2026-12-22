@@ -21,8 +21,8 @@ export type RoomInput = {
 type Hang = Point & { w: number; which: 0 | 1 };
 
 export type RoomLayout = {
-  /** Under Bobby: his pouf and rug, on the floor, 1.1 × his width across. */
-  bed: Point & { w: number };
+  /** Around Bobby: the middle of his pouf on the floor, and the cushion's width; `rug`, the half width of the rug under it. */
+  bed: Point & { w: number; rug: number };
   /** His bowl on the floor; `half` (px) caps its half width on screen, null leaves it full size with spilled tokens. */
   bowl: Point & { half: number | null };
   /** The bag of tokens: standing at a foot point `h` px tall, or (desktop) at its natural size; null when it doesn't fit. */
@@ -42,7 +42,10 @@ const cx = (b: Box) => (b.l + b.r) / 2;
 export function planRoom({ W, H, phone, text, bobby }: RoomInput): RoomLayout {
   const bw = bobby.r - bobby.l;
   const bh = bobby.b - bobby.t;
-  const bed = { x: cx(bobby), y: bobby.b - bh * 0.1, w: bw * 1.1 };
+  // wider than all of him, hands too, and far enough up that he sits in it, not on it
+  const w = bw * 1.16;
+  const bed = { x: cx(bobby), y: bobby.t + bh * 0.81, w, rug: w * 0.64 };
+  const left = Math.min(bobby.l, bed.x - bed.rug);
   // a tablet: the text runs almost edge to edge, so the bag and the bowl go on the floor under it,
   // side by side left of Bobby, and the side pictures are left out
   const narrow = !phone && text.l < 300;
@@ -62,11 +65,11 @@ export function planRoom({ W, H, phone, text, bobby }: RoomInput): RoomLayout {
     const band = { t: text.b + 14, b: bobby.t + bh * 0.08 };
     if (band.b - band.t >= MIN_BAND) bag = { x: W * 0.2, y: band.b - 4, h: Math.min(120, band.b - band.t) };
     // the floor left of Bobby, the bowl alone
-    bowl = { x: (bobby.l - 4) / 2, y: bobby.b - 40, half: (bobby.l - 44) / 2 };
+    bowl = { x: left / 2 + 2, y: bobby.b - 30, half: left / 2 - 6 };
   } else if (narrow) {
     const foot = { x: Math.max(60, W * 0.1), y: H - 36 };
     bag = { ...foot, h: 130 };
-    bowl = { x: (foot.x + 60 + bobby.l) / 2, y: H - 46, half: Math.min(78, (bobby.l - foot.x - 60) / 2 - 24) };
+    bowl = { x: (foot.x + 60 + left) / 2, y: H - 46, half: Math.min(78, (left - foot.x - 60) / 2 - 16) };
   } else {
     bag = { x: W * 0.11, y: H - 150, h: null };
     bowl = { x: W * 0.24, y: H - 64, half: null };

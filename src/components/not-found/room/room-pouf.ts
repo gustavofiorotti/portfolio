@@ -20,17 +20,18 @@ function weave() {
   return t;
 }
 
-/** The rug is an oval: its depth as a share of its width, and how far it sits in front of the cushion. */
-const OVAL = 0.78;
-const RUG_Z = 0.1;
-const POMPOMS = 36;
+/** The rug is an oval: its half width, its depth as a share of it, and how far it sits in front of the cushion. */
+const RUG = 1.25;
+const OVAL = 0.86;
+const RUG_Z = 0.05;
+const POMPOMS = 44;
 
 function rug(bed: Group, p: Palette, kit: Kit, tufts: number) {
   const rnd = rng(5);
   const o = new Object3D();
   const c = new Color();
   const cloth = kit.glow(p.rug, 0.34, { roughness: 1 });
-  const base = mesh(new CylinderGeometry(1.1, 1.12, 0.03, 72), cloth, 0, 0.015, RUG_Z, bed);
+  const base = mesh(new CylinderGeometry(RUG - 0.07, RUG - 0.05, 0.03, 72), cloth, 0, 0.015, RUG_Z, bed);
   base.castShadow = false;
   base.scale.z = OVAL;
 
@@ -45,7 +46,7 @@ function rug(bed: Group, p: Palette, kit: Kit, tufts: number) {
   const pile = new InstancedMesh(blade, pileMat, tufts);
   for (let i = 0; i < tufts; i++) {
     // only the ring that shows around the cushion
-    const r = Math.sqrt(0.5 + rnd() * 0.5) * 1.12;
+    const r = Math.sqrt(0.56 + rnd() * 0.44) * (RUG - 0.05);
     const a = rnd() * Math.PI * 2;
     const s = 0.7 + rnd() * 0.6;
     o.position.set(Math.cos(a) * r, 0.02, RUG_Z + Math.sin(a) * r * OVAL);
@@ -69,7 +70,7 @@ function rug(bed: Group, p: Palette, kit: Kit, tufts: number) {
   const colors = [p.yellow, p.rug, p.sky, p.rug];
   for (let i = 0; i < POMPOMS; i++) {
     const a = (i / POMPOMS) * Math.PI * 2;
-    o.position.set(Math.cos(a) * 1.17, 0.058, RUG_Z + Math.sin(a) * 1.17 * OVAL);
+    o.position.set(Math.cos(a) * RUG, 0.058, RUG_Z + Math.sin(a) * RUG * OVAL);
     o.scale.setScalar(0.066 + rnd() * 0.008);
     o.rotation.set(rnd() * 6, rnd() * 6, 0);
     o.updateMatrix();
@@ -79,28 +80,59 @@ function rug(bed: Group, p: Palette, kit: Kit, tufts: number) {
   many(balls, bed, true);
 }
 
-/** His pouf: a stitched floor cushion that gives under him, on a fluffy oval rug ringed with woolly pompoms (2.4 across). */
+/** The cushion's outline, from the middle of its underside round to the seat (radius, height): a deep nest. */
+const PROFILE = [[0, 0], [0.7, 0], [0.88, 0.02], [0.98, 0.11], [1, 0.24], [0.96, 0.37], [0.86, 0.47], [0.74, 0.49], [0.6, 0.41], [0.42, 0.29], [0.2, 0.23], [0, 0.22]];
+/** The crest of its lip. */
+const LIP = { r: 0.76, y: 0.488 };
+/** How far (rad) past its two sides the front of the cushion runs. */
+const PAST = 0.25;
+/** How far the cushion stands off the floor (the rug's pile). */
+const LIFT = 0.055;
+
+/**
+ * His pouf: a big stitched floor cushion he sinks into, on a fluffy rug ringed with woolly pompoms.
+ * The cushion is 2 across. Two groups, so each has its own box on the page.
+ */
 export function pouf(p: Palette, kit: Kit, tufts: number) {
   const bed = new Group();
-  kit.contact(bed, 2.75, 2.2, 0.34, RUG_Z);
-  const profile = [[0, 0], [0.62, 0], [0.8, 0.02], [0.9, 0.09], [0.93, 0.16], [0.9, 0.24], [0.8, 0.31], [0.62, 0.35], [0.4, 0.33], [0.2, 0.27], [0, 0.25]];
-  const cushion = bend(lathe(profile, 120, 44), (v) => {
+  kit.contact(bed, 3, 2.9, 0.34, RUG_Z);
+  const seat = new Group();
+  const cushion = bend(lathe(PROFILE, 144, 56), (v) => {
     const r = Math.hypot(v.x, v.z);
     const a = Math.atan2(v.z, v.x);
-    // gathers running from the middle to the seam, and the cloth pulled in at each stitch
-    if (v.y > 0.17) v.y += Math.sin(a * 18) * 0.009 * smooth(0.12, 0.5, r) * smooth(0.95, 0.7, r);
-    const pull = 1 + Math.cos(a * 18) * 0.006 * smooth(0.7, 0.92, r);
+    // gathers running from the seat to the seam, and the cloth pulled in at each stitch
+    if (v.y > 0.22) v.y += Math.sin(a * 20) * 0.01 * smooth(0.2, 0.6, r) * smooth(1, 0.8, r);
+    const pull = 1 + Math.cos(a * 20) * 0.007 * smooth(0.8, 0.98, r);
     v.x *= pull;
     v.z *= pull;
   });
-  mesh(cushion, kit.glow(p.oat, 0.3, { roughness: 1, bumpMap: weave(), bumpScale: 0.6 }), 0, 0.055, 0, bed);
-  const piping = [0.105, 0.225].map((y) => {
-    const g = new TorusGeometry(0.915, 0.0135, 8, 120);
+  mesh(cushion, kit.glow(p.oat, 0.3, { roughness: 1, bumpMap: weave(), bumpScale: 0.6 }), 0, LIFT, 0, seat);
+  const piping = [[0.985, 0.12], [0.965, 0.37]].map(([r, y]) => {
+    const g = new TorusGeometry(r, 0.0135, 8, 144);
     g.rotateX(Math.PI / 2);
-    g.translate(0, y + 0.055, 0);
+    g.translate(0, y + LIFT, 0);
     return g;
   });
-  mesh(merge(piping), kit.glow(p.seam, 0.2, { roughness: 1 }), 0, 0, 0, bed);
+  mesh(merge(piping), kit.glow(p.seam, 0.2, { roughness: 1 }), 0, 0, 0, seat);
+  bed.add(seat);
   rug(bed, p, kit, tufts);
-  return bed;
+  return { bed, seat };
+}
+
+/**
+ * The front of the cushion as an outline on the page (px), for what sits in it to go behind
+ * (room-front.ts): up its left side, along its `lip` and down its right side (`top`), then back along its `foot`. `at` projects a point
+ * of the pouf's own space.
+ */
+export function poufFront(at: (x: number, y: number, z: number) => { x: number; y: number }) {
+  // a little past the sides, so the lip wraps round him there too
+  const N = 60;
+  const from = Math.PI + PAST;
+  const ring = Array.from({ length: N + 1 }, (_, i) => from - (i / N) * (Math.PI + 2 * PAST));
+  // down the cushion's side at each end, so the cut follows its real outline
+  const side = (a: number) => PROFILE.filter(([r, y]) => r > LIP.r && y > 0.05).map(([r, y]) => at(Math.cos(a) * r, y + LIFT, Math.sin(a) * r));
+  const lip = ring.map((a) => at(Math.cos(a) * LIP.r, LIP.y + LIFT, Math.sin(a) * LIP.r));
+  const top = [...side(from), ...lip, ...side(-PAST).reverse()];
+  const foot = ring.map((a) => at(Math.cos(a) * 0.98, LIFT, Math.sin(a) * 0.98)).reverse();
+  return { top, lip, foot };
 }

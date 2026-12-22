@@ -14,7 +14,8 @@ const LABEL = { top: "", name: "", flavor: "", weight: "" };
 function Page({ onMount }: { onMount?: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
-  useRoom({ root, host, measure: () => ({ text: box, bobby: box }), label: LABEL, onMount });
+  const front = useRef<HTMLDivElement>(null);
+  useRoom({ root, host, frontHost: front, measure: () => ({ text: box, bobby: box }), label: LABEL, onMount });
   return (
     <div
       ref={(el) => {
@@ -27,11 +28,12 @@ function Page({ onMount }: { onMount?: () => void }) {
       data-testid="page"
     >
       <div ref={host} />
+      <div ref={front} data-testid="front" />
     </div>
   );
 }
 
-const fakeRoom = () => ({ dispose: vi.fn(), boxes: vi.fn(), setLit: vi.fn(), setBeam: vi.fn(), setBulb: vi.fn(), aim: vi.fn(), lamp: vi.fn(), render: vi.fn() });
+const fakeRoom = () => ({ front: document.createElement("canvas"), dispose: vi.fn(), boxes: vi.fn(), setLit: vi.fn(), setBeam: vi.fn(), setBulb: vi.fn(), aim: vi.fn(), lamp: vi.fn(), render: vi.fn() });
 const resize = (w: number, h: number) => {
   size.w = w;
   size.h = h;
@@ -56,6 +58,8 @@ describe("useRoom", () => {
     const onMount = vi.fn();
     const { getByTestId } = render(<Page onMount={onMount} />);
     await waitFor(() => expect(getByTestId("page").dataset.room).toBe("on"));
+    // the front of the pouf goes over Bobby
+    expect(getByTestId("front").querySelectorAll("canvas")).toHaveLength(1);
     expect(mountRoom).toHaveBeenCalledTimes(1);
     expect(onMount).toHaveBeenCalledTimes(1);
     expect(getByTestId("page").querySelectorAll("canvas.nf-gl")).toHaveLength(1);

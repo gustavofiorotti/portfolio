@@ -26,10 +26,12 @@ describe("planRoom", () => {
     expect(plan.bag?.h).toBeNull();
   });
 
-  it("puts the rug under Bobby, 1.1 × his width", () => {
+  it("puts the rug under Bobby, wider than him", () => {
     const plan = planRoom(desktop);
     expect(plan.bed.x).toBe(1170);
-    expect(plan.bed.w).toBeCloseTo(264);
+    expect(plan.bed.w).toBeCloseTo(278.4);
+    // the rug shows all around it
+    expect(plan.bed.rug * 2).toBeGreaterThan(plan.bed.w * 1.2);
   });
 
   it("on a tablet sets the bag and the bowl side by side left of Bobby, and one picture above the 404", () => {

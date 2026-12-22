@@ -26,11 +26,11 @@ describe("the room's things", () => {
 
   it("never tries the flashlight's ray on the rug's tufts, the pompoms, the tokens or the contact shadows", () => {
     const kit = createKit("#000001");
-    const bed = pouf(p, kit, 3800);
+    const { bed } = pouf(p, kit, 3800);
     const dish = bowl(p, kit, true);
     const sets: InstancedMesh[] = [];
     for (const o of [bed, dish]) o.traverse((c) => c instanceof InstancedMesh && sets.push(c));
-    expect(sets.map((s) => s.count).sort((a, b) => a - b)).toEqual([36, 104, 3800]);
+    expect(sets.map((s) => s.count).sort((a, b) => a - b)).toEqual([44, 104, 3800]);
     for (const [o, points] of [[bed, [[1.05, 0.1], [0, 0], [1.17, 0.1]]], [dish, [[0, 0], [0.2, 0.1], [0.5, 0]]]] as const) {
       for (const [x, z] of points) for (const hit of under(o, x, z)) {
         expect(hit).not.toBeInstanceOf(InstancedMesh);
@@ -55,7 +55,7 @@ describe("the room's things", () => {
 
   it("bends every shape without a broken vertex", () => {
     const kit = createKit("#000001");
-    for (const o of [pouf(p, kit, 10), bowl(p, kit, false), bag(p, kit, LABEL, FONTS), lamp(p, kit).shade]) {
+    for (const o of [pouf(p, kit, 10).bed, bowl(p, kit, false), bag(p, kit, LABEL, FONTS), lamp(p, kit).shade]) {
       o.traverse((c) => {
         if (!(c instanceof Mesh)) return;
         expect(c.geometry.getAttribute("position").array.every(Number.isFinite)).toBe(true);

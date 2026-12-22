@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOWN, FLICK, FLIP_AT, FLIP_NOW, GIVE, TRAVEL, UP, angleOf, dragAngle, shouldFlip, swept, velocity } from "./switch-drag";
+import { DOWN, FLICK, FLIP_AT, FLIP_NOW, GIVE, TRAVEL, UP, angleOf, dragAngle, regrip, shouldFlip, swept, velocity } from "./switch-drag";
 
 describe("switch-drag", () => {
   it("moves the rocker 1:1 with the pointer over the sweep", () => {
@@ -38,8 +38,25 @@ describe("switch-drag", () => {
     expect(swept(-TRAVEL * 0.7)).toBeGreaterThanOrEqual(FLIP_NOW);
   });
 
-  it("never turns the light off by dragging, nor on by dragging down", () => {
-    expect(shouldFlip({ lit: true, swept: 1, vy: -3 })).toBe(false);
+  it("turns the light off the same way, pulled down", () => {
+    expect(swept(15, true)).toBe(15 / TRAVEL);
+    expect(shouldFlip({ lit: true, swept: swept(15, true), vy: 0 })).toBe(true);
+    expect(shouldFlip({ lit: true, swept: swept(12, true), vy: 0 })).toBe(false);
+    expect(shouldFlip({ lit: true, swept: swept(8, true), vy: 0.25 })).toBe(true);
+    // pushing a lit switch further up does nothing
+    expect(swept(-30, true)).toBe(0);
+    expect(shouldFlip({ lit: true, swept: 0, vy: -3 })).toBe(false);
+  });
+
+  it("grips the rocker again when the pointer goes far past an end", () => {
+    // within the sweep the grip stays put
+    expect(regrip(DOWN, 300, 290)).toBe(300);
+    // 100 px past the lit end, coming back moves the rocker within a few px, not after 100
+    const y0 = regrip(UP, 300, 200);
+    expect(dragAngle(UP, 220 - y0)).toBeGreaterThan(UP);
+  });
+
+  it("never turns it on by dragging down", () => {
     expect(swept(30)).toBe(0);
     expect(shouldFlip({ lit: false, swept: swept(30), vy: 1 })).toBe(false);
     expect(swept(-TRAVEL)).toBe(1);

@@ -8,12 +8,15 @@ const jobs = [
   { id: "support", items: ["a", "b", "c"] },
 ] as const;
 
-/** Experience: company on the left, timeline of roles on the right. */
+/**
+ * Experience: company on the left, timeline of roles on the right. On desktop the title and company
+ * stay under the header while the roles scroll past, and leave with the last one.
+ */
 export async function Experience({ locale }: { locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "experience" });
   return (
     <section id="experiencia" className="mx-auto flex max-w-[1120px] flex-wrap gap-12 px-6 pt-12 pb-24">
-      <div className="reveal flex-[1_1_280px]">
+      <div className="reveal flex-[1_1_280px] lg:sticky lg:top-28 lg:self-start">
         <h2 className="m-0 mb-3 font-display text-[clamp(44px,8vw,56px)] leading-none font-semibold tracking-[-0.045em]">{t("title")}</h2>
         <p className="m-0 text-base leading-relaxed text-muted">
           {t("company")}

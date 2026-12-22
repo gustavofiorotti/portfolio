@@ -6,16 +6,19 @@ import en from "@/messages/en.json";
 import { BrandLogo } from "@/components/header/BrandLogo";
 import { AddressLine, KEYS } from "./AddressLine";
 import { BobbyCorner, switchBand } from "./BobbyCorner";
+import { lying } from "./bobby-slam";
 import { KnockLine } from "./KnockLine";
+import type { Box } from "./landing";
 import { localeFromPath, notFoundTitle } from "./locale";
 import { PHONE_MAX, useRoom } from "./room/useRoom";
 import { useBobbySlam } from "./useBobbySlam";
-import { boxIn, noSubscribe, useMedia } from "./scene-utils";
+import { boxIn, noSubscribe, onTheFloor, useMedia } from "./scene-utils";
 import { useDarkRoom } from "./useDarkRoom";
 import { useLedFlicker } from "./useLedFlicker";
 import { useSwitchDrag } from "./useSwitchDrag";
 import "@/components/mascot/switch.css";
 import "./not-found.css";
+import "./landscape.css";
 
 const TEXT = { pt: pt.notFound, en: en.notFound };
 const HOME = { pt: "/", en: "/en" };
@@ -46,6 +49,7 @@ export function NotFoundScene() {
 
   const root = useRef<HTMLDivElement>(null);
   const glHost = useRef<HTMLDivElement>(null);
+  const frontHost = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLElement>(null);
   const led = useRef<HTMLDivElement>(null);
   const switchBox = useRef<HTMLDivElement>(null);
@@ -63,19 +67,27 @@ export function NotFoundScene() {
     const bobby = page && boxIn(page, bobbyBox.current);
     return text && bobby ? { text, bobby } : null;
   }, []);
-  const wakeVeil = useRef(() => {});
-  const roomRef = useRoom({ root, host: glHost, measure, label: TEXT[locale].bag, onMount: () => wakeVeil.current() });
+  const onRoom = useRef(() => {});
+  const roomRef = useRoom({ root, host: glHost, frontHost, measure, label: TEXT[locale].bag, onMount: () => onRoom.current() });
   const band = useCallback(() => switchBand(switchBox.current, litRef.current), []);
   const { canvas, aim, setBeam, setDark, lightUp, wake } = useDarkRoom({ root, band, faceBox, room: roomRef, reduce, phone, onFace: setSquint });
 
-  const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home }), []);
-  const { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy } = useBobbySlam(slamRefs, { reduce, setDark, lightUp });
+  // what the fallen 4 must not cover: Bobby, his switch, and the room's things on the floor
+  const avoid = useRef<() => Box[]>(() => []);
+  const slamRefs = useMemo(() => ({ root, switchBox, hand, four, home, avoid }), []);
+  const { lit, mood, lean, away, fallen, knocked, tilt, press, release, isBusy, isLit, layAgain } = useBobbySlam(slamRefs, { reduce, setDark, lightUp });
   // the switch: a click, or its rocker pushed up like a real lever
-  const switchDrag = useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, wake });
+  const switchDrag = useSwitchDrag({ switchBox, isLit, reduce, press, release, isBusy, wake });
   useEffect(() => {
     litRef.current = lit;
-    wakeVeil.current = wake;
-  }, [lit, wake]);
+    onRoom.current = () => {
+      wake();
+      layAgain();
+    };
+    avoid.current = () => {
+      return onTheFloor(root.current, [bobbyBox.current, switchBox.current], roomRef.current?.boxes());
+    };
+  }, [lit, wake, layAgain, roomRef]);
   const blink = useLedFlicker(root, { lit, reduce, fallen });
 
   // the flashlight: on while a button or a finger is held down (not on a link or the switch), or
@@ -151,7 +163,7 @@ export function NotFoundScene() {
               className="nf-digit"
               data-digit={i}
               aria-hidden="true"
-              style={i === 2 && fallen ? { transform: `translate(${fallen.dx}px, ${fallen.dy}px) rotate(${fallen.turn}deg)` } : undefined}
+              style={i === 2 && fallen ? { transform: lying(fallen) } : undefined}
             >
               <span className="nf-spill" />
               {glyph}
@@ -203,6 +215,7 @@ export function NotFoundScene() {
         onFocus={onSwitchFocus}
         onBlur={onSwitchBlur}
       />
+      <div ref={frontHost} className="nf-gl-host nf-front-host" aria-hidden="true" />
     </div>
   );
 }

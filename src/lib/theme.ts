@@ -9,7 +9,7 @@ export const INTRO_KEY = "intro-seen";
 export const THEME_COLOR: Record<Theme, string> = { light: "#fafaf9", dark: "#131211" };
 
 /** Browser chrome (Safari's tab bar, Android's status bar) follows the theme chosen on the page. */
-export const syncThemeColorScript = `function(t){var c=t==="dark"?"${THEME_COLOR.dark}":"${THEME_COLOR.light}";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})}`;
+const syncThemeColorScript = `function(t){var c=t==="dark"?"${THEME_COLOR.dark}":"${THEME_COLOR.light}";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})}`;
 
 /**
  * Runs inline before the first paint: applies the saved theme (or the system preference),

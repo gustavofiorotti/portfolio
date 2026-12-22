@@ -143,7 +143,7 @@
   "about": {
     "title": "Sobre",
     "p1": "Atuei na evolução de uma plataforma de integração de sistemas, do frontend ao deploy em servidores de clientes, com Docker e Nginx.",
-    "p2": "Também tenho conhecimentos em Python, C# e Git, certificado Database Foundations (Oracle) e inglês avançado. Conclusão do curso prevista para dez/2027.",
+    "p2": "Também tenho conhecimentos em Python, C# e Git, certificado Database Foundations (Oracle) e inglês avançado. Conclusão da graduação prevista para dez/2027.",
     "education": "Formação",
     "semester": "{semester}º de {semesters} períodos · {pct}%",
     "course": "Ciência da Computação · UVV",

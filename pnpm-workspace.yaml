@@ -3,3 +3,6 @@ allowBuilds:
   unrs-resolver: false
   '@parcel/watcher': false
   '@swc/core': false
+# Security floor (GHSA-w3gc-668g-rf8f). Stays on v7, the major eslint depends on.
+overrides:
+  cross-spawn: ^7.1.1

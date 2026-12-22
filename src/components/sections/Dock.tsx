@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { CONTACT, SOCIAL_LINKS } from "@/lib/contact";
 import { copyText } from "@/lib/copy";
 import { DOCK, dockSizes, dockWidth, fitDock, hoveredIcon, type Geometry } from "@/lib/dock";
+import { celebrate } from "@/components/mascot/gufi-happy";
 import { showToast } from "@/components/ui/Toast";
 import { MORPHS, useMorphPath } from "@/components/ui/MorphIcon";
 import { FilledGlyph, GLYPHS, GlassGlyph, RESTING_LIGHT, StrokedGlyph, type Light } from "./DockIcon";
@@ -163,6 +164,7 @@ export function Dock() {
     const ok = await copyText(CONTACT.email);
     showToast(ok ? t("emailCopied") : CONTACT.email);
     if (!ok) return;
+    celebrate();
     setCopied(true);
     clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setCopied(false), COPIED_MS);

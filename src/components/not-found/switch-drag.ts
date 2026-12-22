@@ -3,8 +3,10 @@
  * (switch.css): DOWN, its bottom half raised, is the dark room; UP, the top half raised, is the
  * light. Dragging moves it 1:1 with the pointer and past either end it gives a little, like rubber.
  * A light pull is enough: released a third of the way up, or pulled up briskly, it turns the light
- * on; pushed most of the way it turns on at once, before letting go. Anything else springs back.
- * How far is counted in pointer travel from the press, so the click slop is not lost.
+ * on; pushed most of the way it turns on at once, before letting go. Pulling down turns it off the
+ * same way, and without letting go it goes on and off as often as wanted. Anything else springs back.
+ * How far is counted in pointer travel from the press, or from where the pointer turned back, so the
+ * click slop is not lost and going far past an end is not made up for on the way back.
  */
 
 /** Rest angles of the rocker (deg, rotateX): dark (bottom raised) and lit (top raised). */
@@ -14,16 +16,18 @@ export const UP = -20;
 export const TRAVEL = 40;
 /** Movement (px) under which a press is still a click. */
 export const SLOP = 6;
-/** How far up (0–1 of the sweep) a release must be to turn the light on. */
+/** How far (0–1 of the sweep) a release must be to flip the switch. */
 export const FLIP_AT = 0.35;
-/** This far up it turns on during the drag, without waiting for the release. */
+/** This far it flips during the drag, without waiting for the release. */
 export const FLIP_NOW = 0.7;
-/** An upward pull this fast (px/ms) turns it on from shorter… */
+/** A pull this fast (px/ms) flips it from shorter… */
 export const FLICK = 0.25;
 /** …but only past this much of the sweep, so a twitch is not a flick. */
-export const FLICK_MIN = 0.15;
+const FLICK_MIN = 0.15;
 /** Most it gives past either end (deg). */
 export const GIVE = 8;
+/** Pointer travel (px) past an end that still counts; beyond it the rocker is gripped again. */
+const PAST = 14;
 
 const DEG_PER_PX = (DOWN - UP) / TRAVEL;
 
@@ -41,21 +45,31 @@ export function dragAngle(from: number, dy: number) {
 }
 
 /**
- * How much of the sweep (0–1, up) the pointer has pulled since it pressed (`dy` px from the press,
- * negative = up). Counted in pointer travel, not from the rocker's angle: a mouse press tilts it a
- * little already (switch.css :active), and the same pull must flip it with a mouse and with a finger.
+ * Where the pointer grips the rocker (`y0`, where its angle was `from`), moved along when the pointer
+ * goes far past an end, so the rocker follows again soon after the pointer turns back.
  */
-export function swept(dy: number) {
-  return Math.max(0, -dy) / TRAVEL;
+export function regrip(from: number, y0: number, y: number) {
+  const past = PAST * DEG_PER_PX;
+  const raw = Math.min(DOWN + past, Math.max(UP - past, from + (y - y0) * DEG_PER_PX));
+  return y - (raw - from) / DEG_PER_PX;
 }
 
 /**
- * Whether a release turns the light on. Only from the dark: dragging never turns it off (Bobby does
- * that, or a click). `vy` is the pointer's velocity at release, px/ms, negative = up.
+ * How much of the sweep (0–1) the pointer has pulled towards the other state: up from the dark, down
+ * from the light (`dy` px, negative = up). Counted in pointer travel, not from the rocker's angle: a
+ * mouse press tilts it a little already (switch.css :active), and the same pull must flip it with a
+ * mouse and with a finger.
+ */
+export function swept(dy: number, lit = false) {
+  return Math.max(0, lit ? dy : -dy) / TRAVEL;
+}
+
+/**
+ * Whether a release flips the switch: on from the dark, off from the light. `vy` is the pointer's
+ * velocity at release, px/ms, negative = up.
  */
 export function shouldFlip({ lit, swept: p, vy }: { lit: boolean; swept: number; vy: number }) {
-  if (lit) return false;
-  return p >= FLIP_AT || (vy <= -FLICK && p >= FLICK_MIN);
+  return p >= FLIP_AT || ((lit ? vy : -vy) >= FLICK && p >= FLICK_MIN);
 }
 
 /** The rotateX angle (deg) of a computed transform (`matrix3d(...)`, `none`), for a grab mid-spring. */

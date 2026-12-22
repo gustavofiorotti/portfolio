@@ -229,6 +229,27 @@ describe("NotFoundScene", () => {
     expect(container.querySelector<HTMLElement>('.nf-digit[data-digit="2"]')!.style.transform).toMatch(/rotate\(96deg\)/);
   });
 
+  it("lays the 4 on the new floor when the window changes while it falls", () => {
+    stubMotion(false);
+    Element.prototype.animate = vi.fn() as unknown as Element["animate"];
+    let height = 800;
+    const rect = (l: number, t: number, w: number, h: number) => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h, x: l, y: t }) as DOMRect;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.classList.contains("nf-root")) return rect(0, 0, 1000, height);
+      return this.classList.contains("nf-digit") ? rect(600, 100, 100, 140) : rect(0, 0, 10, 10);
+    });
+    const { container } = render(<NotFoundScene />);
+    lightAndWait(container.firstChild as HTMLElement, false);
+    fireEvent.click(screen.getByRole("button", { name: "Interruptor de luz" }));
+    act(() => void vi.advanceTimersByTime(offDelay(true, false) + 300));
+    height = 500;
+    fireEvent(window, new Event("resize"));
+    act(() => void vi.advanceTimersByTime(1500));
+    const dy = Number(/, (-?\d+)px\)/.exec(container.querySelector<HTMLElement>('.nf-digit[data-digit="2"]')!.style.transform)?.[1]);
+    expect(170 + dy).toBeLessThan(500);
+    expect(170 + dy).toBeGreaterThan(300);
+  });
+
   it("draws only the first letters of a long address loose, keeping the whole one for screen readers", () => {
     stubMotion(false);
     const long = "/" + "a".repeat(300);
@@ -239,6 +260,29 @@ describe("NotFoundScene", () => {
     expect(container.querySelector(".nf-path .sr-only")?.textContent).toBe("gus.poke.site" + long);
     expect(container.querySelector(".nf-path [aria-hidden]")?.textContent).toBe("gus.poke.site" + long);
     window.history.pushState({}, "", "/projetos/antigo");
+  });
+
+  it("draws the veil at once, on opening and after a resize, so Bobby and his switch never flash", () => {
+    stubMotion(false);
+    // the canvas calls in order: whatever empties it must be followed by the veil before the frame ends
+    const fills: string[] = [];
+    const ctx = new Proxy({}, { get: (_, k) => (...a: unknown[]) => (k === "fillRect" && fills.push(a.join()), { addColorStop() {} }), set: () => true });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) => (kind === "2d" ? ctx : null)) as never);
+    let resized = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: () => void) {
+        resized = cb;
+      }
+      observe() {}
+      disconnect() {}
+    });
+    const { container } = render(<NotFoundScene />);
+    expect(container.querySelector<HTMLElement>(".nf-dark")!.dataset.drawn).toBe("");
+    expect(fills.length).toBeGreaterThan(0);
+    fills.length = 0;
+    // no frame goes by here
+    resized();
+    expect(fills.length).toBeGreaterThan(0);
   });
 
   afterEach(() => {

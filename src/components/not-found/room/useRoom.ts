@@ -5,7 +5,7 @@ import type { Box } from "./room-layout";
 import type { Room } from "./room-scene";
 import type { BagLabel } from "./room-things";
 
-export const PICTURES = ["/not-found/pic-friends.webp", "/not-found/pic-ride.webp"] as const;
+const PICTURES = ["/not-found/pic-friends.webp", "/not-found/pic-ride.webp"] as const;
 /** Below this width the page takes its phone layout (not-found.css), and so does the room. */
 export const PHONE_MAX = 767;
 /** A height change up to this (px) keeps the room as it is: a phone's address bar showing or hiding. */
@@ -15,6 +15,8 @@ type Options = {
   root: RefObject<HTMLElement | null>;
   /** Where the room's <canvas> goes (behind everything). */
   host: RefObject<HTMLElement | null>;
+  /** Where the front of the pouf goes (over Bobby). */
+  frontHost: RefObject<HTMLElement | null>;
   /** The text block and Bobby's box, in root px. */
   measure: () => { text: Box; bobby: Box } | null;
   label: BagLabel;
@@ -23,7 +25,7 @@ type Options = {
 };
 
 /** Whether this browser can draw WebGL at all (switched off, blocklisted GPU): a throwaway context, released at once. */
-export function canWebGL(): boolean {
+function canWebGL(): boolean {
   try {
     const gl = document.createElement("canvas").getContext("webgl2");
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -44,7 +46,7 @@ function savingData() {
  * text and the button never wait for it. Without WebGL (or with data saving on) it never loads and
  * the page keeps its plain room (not-found.css). A resize builds the room again for the new layout.
  */
-export function useRoom({ root, host, measure, label, onMount }: Options): RefObject<Room | null> {
+export function useRoom({ root, host, frontHost, measure, label, onMount }: Options): RefObject<Room | null> {
   const room = useRef<Room | null>(null);
   const latest = useRef({ measure, label, onMount });
   useEffect(() => {
@@ -53,6 +55,7 @@ export function useRoom({ root, host, measure, label, onMount }: Options): RefOb
 
   useEffect(() => {
     if (!canWebGL() || savingData()) return;
+    const over = frontHost.current;
     let gone = false;
     let timer = 0;
     // each build's number: a build that an older one overtook (a resize while it loaded) is dropped
@@ -75,18 +78,24 @@ export function useRoom({ root, host, measure, label, onMount }: Options): RefOb
       next.className = "nf-gl";
       const W = page.clientWidth;
       const H = page.clientHeight;
+      // set before the room is made (it takes a few frames), so a resize meanwhile builds it again
+      const before = built;
+      built = { W, H };
       try {
-        const made = mountRoom(next, { W, H, phone: W <= PHONE_MAX, ...boxes, palette: readPalette(), label: latest.current.label, fonts, pictures: PICTURES });
+        const made = await mountRoom(next, { W, H, phone: W <= PHONE_MAX, ...boxes, palette: readPalette(), label: latest.current.label, fonts, pictures: PICTURES });
+        // overtaken, or the page left, while it was being made
+        if (gone || id !== builds) return made.dispose();
         room.current?.dispose();
         canvas?.remove();
         into.append(next);
+        frontHost.current?.replaceChildren(made.front);
         canvas = next;
         room.current = made;
-        built = { W, H };
         page.dataset.room = "on";
         latest.current.onMount?.();
       } catch {
         // no WebGL after all (mountRoom freed its context): the plain room stays
+        if (id === builds) built = before;
       }
     };
 
@@ -112,8 +121,9 @@ export function useRoom({ root, host, measure, label, onMount }: Options): RefOb
       room.current?.dispose();
       room.current = null;
       canvas?.remove();
+      over?.replaceChildren();
     };
-  }, [root, host]);
+  }, [root, host, frontHost]);
 
   return room;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { FADE_MS, FLICKER_MS, catchAt, drawBulb } from "./light-catch";
+import { CATCH_MS, FADE_MS, REST_MS, catchAt, drawBulb, openHalo } from "./light-catch";
 import { tokenRgb } from "./scene-utils";
 import type { Room } from "./room/room-scene";
 
@@ -16,8 +16,11 @@ export type DarkRoom = {
   setBeam: (on: boolean) => void;
   /** Lights off: the dark eases in (and stops a light still catching where it is). */
   setDark: (dark: boolean) => void;
-  /** The room light on (light-catch.ts): the bulb flickers, then the whole room lights up at once. */
-  lightUp: () => void;
+  /**
+   * The room light on (light-catch.ts): the bulb catches, then the whole room lights up at once.
+   * Returns how long (ms) the room itself stays dark meanwhile.
+   */
+  lightUp: () => number;
   /** Runs the loop again for a moment (the 3D room just came in, or was built again). */
   wake: () => void;
 };
@@ -49,6 +52,9 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
   const dark = useRef(1);
   // the room light catching: when it was switched on (performance.now)
   const catching = useRef<number | null>(null);
+  // the last time it was switched on, and whether the bulb flickers before the room this time
+  const lastOn = useRef(-Infinity);
+  const flickers = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
   const ref = useRef({ band, onFace });
   useEffect(() => {
@@ -59,11 +65,16 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
     const cv = canvas.current;
     const ctx = cv?.getContext("2d");
     const page = root.current;
-    if (!cv || !ctx || !page) return;
+    if (!cv || !page) return;
+    // no 2D canvas: no dark to cut the light into, so the plain page shows
+    if (!ctx) {
+      cv.dataset.drawn = "";
+      return;
+    }
     const VEIL = tokenRgb("--room-dark");
     const LED = tokenRgb("--sw-band");
     const LED_HOT = tokenRgb("--led-hot");
-    const BULB = tokenRgb("--room-bulb-lit");
+    const BULB = { bulb: tokenRgb("--room-bulb-lit"), haze: tokenRgb("--room-yellow") };
     let w = 0;
     let h = 0;
     const resize = () => {
@@ -104,12 +115,13 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       beam += (want - beam) * (reduce ? 1 : 0.3);
       if (Math.abs(beam - want) < 0.01) beam = want;
       const r = room.current;
-      // the light catching: the bulb flickers, then the dark fades out evenly, everywhere at once
+      // the light catching: the bulb comes on alone, flickers, takes, then the dark fades out evenly, everywhere at once
       let bulb = 0;
-      const lamp = catching.current !== null && r ? r.lamp() : null;
+      const lamp = catching.current !== null && r && flickers.current ? r.lamp() : null;
       if (catching.current !== null && darkTarget.current === 0 && !reduce) {
         const c = catchAt(now - catching.current, !!lamp?.shown);
-        dark.current = c.dark;
+        // without the flicker it goes on from however dark it is now, never back to the dark first
+        dark.current = lamp?.shown ? c.dark : Math.min(dark.current, c.dark);
         bulb = c.bulb;
         if (c.done) catching.current = null;
       } else {
@@ -123,6 +135,7 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       if (r) {
         r.setLit(1 - d);
         r.setBeam(beam);
+        r.setBulb(bulb);
         // the beam's spot in the room, only while it is on and has moved
         const spot = beam > 0 ? `${Math.round(L.x)},${Math.round(L.y)}` : aimed;
         if (spot !== aimed) {
@@ -145,6 +158,8 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       const key = [w, h, d, bulb, beam, beam > 0 ? `${L.x},${L.y}` : "", b ? `${b.l},${b.y},${b.w}` : ""].join("|");
       if (key !== drawn) {
         drawn = key;
+        // from here the veil is drawn: the plain dark that stood for it since the first paint goes
+        cv.dataset.drawn = "";
         ctx.clearRect(0, 0, w, h);
         if (d >= 0.01) {
           ctx.globalCompositeOperation = "source-over";
@@ -160,6 +175,10 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
             ctx.fillRect(0, 0, w, h);
           }
           ctx.globalCompositeOperation = "source-over";
+          if (bulb > 0 && lamp?.shown) {
+            openHalo(ctx, lamp, bulb, d);
+            drawBulb(ctx, lamp, bulb, BULB);
+          }
           // the switch's LED, over the veil where its lit band is, with its red glow
           if (b) {
             const glow = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, 34);
@@ -172,7 +191,6 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
             ctx.roundRect(b.l, b.y - 1.2, b.w, 2.4, 1.2);
             ctx.fill();
           }
-          if (bulb > 0 && lamp?.shown) drawBulb(ctx, lamp, bulb, BULB);
         }
       }
       if (moving || now < awakeUntil) raf = requestAnimationFrame(frame);
@@ -182,14 +200,21 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       if (!raf) raf = requestAnimationFrame(frame);
     };
     wakeRef.current = wake;
+    // sizing the canvas empties it, so the veil is drawn again in the same frame: left to the next one,
+    // Bobby and his switch showed for a moment, as the page opened (the observer's first call) or resized
+    const drawNow = () => {
+      awakeUntil = performance.now() + 600;
+      cancelAnimationFrame(raf);
+      frame(performance.now());
+    };
     const onResize = () => {
       resize();
       drawn = "";
-      wake();
+      drawNow();
     };
     const watch = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
     watch?.observe(page);
-    wake();
+    drawNow();
     return () => {
       cancelAnimationFrame(raf);
       raf = 0;
@@ -215,11 +240,17 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
   }, []);
   const lightUp = () => {
     darkTarget.current = 0;
-    catching.current = performance.now();
-    // the text turns to ink with the room, after the bulb's flicker (only when there is a lamp to flicker)
-    const flicker = !reduce && !!room.current?.lamp().shown;
-    root.current?.style.setProperty("--ink-on", `${FADE_MS}ms ease-out ${flicker ? FLICKER_MS : 0}ms`);
+    const now = performance.now();
+    // on and off again quickly: no flicker, or it would flash more than three times in a second
+    flickers.current = !reduce && now - lastOn.current >= REST_MS && !!room.current?.lamp().shown;
+    lastOn.current = now;
+    catching.current = now;
+    // the text (and the page behind it, <html>) turns to ink with the room, once the bulb has caught
+    // (only when there is a lamp to catch)
+    const wait = flickers.current ? CATCH_MS : 0;
+    document.documentElement.style.setProperty("--ink-on", `${FADE_MS}ms ease-out ${wait}ms`);
     wakeRef.current();
+    return wait;
   };
 
   const wake = useCallback(() => wakeRef.current(), []);

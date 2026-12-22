@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Eye, MOODS, type EyeShape } from "./Eye";
-import { Strands } from "./Strands";
+import { GufiCoat } from "./GufiCoat";
 import { useOverlay } from "./overlays";
 import { EYE_TILT, EYE_TILT_FRONT, GAZE_YAW, gazeAt, newGaze, type Look } from "./gufi-gaze";
 import { FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown } from "./gufi-frame";
@@ -173,7 +173,7 @@ export function FooterGufi({ still }: { still: boolean }) {
       <ambientLight intensity={1.7} />
       <directionalLight position={[-2, 3, 4]} intensity={1.4} />
       <group ref={body}>
-        <Strands radius={0.92} count={count} length={0.2} width={FUR_WIDTH} color={RED} rimColor={RIM} faceTrim={0.3} seed={21} still={still} />
+        <GufiCoat radius={0.92} count={count} minY={0.1} length={0.2} width={FUR_WIDTH} color={RED} rimColor={RIM} faceTrim={0.3} seed={21} still={still} />
         {/* eyes high on the face (variant A, Gustavo 12/12): he looks up at the dock, and the outer
             group turns them across his face as he reads it; the tilt lowers them when he looks at you */}
         <group ref={eyes}>
@@ -181,7 +181,7 @@ export function FooterGufi({ still }: { still: boolean }) {
             <group position={[0, 0.08, 1.0]}>
               {[-1, 1].map((sd) => (
                 <group key={sd} position={[sd * 0.215, 0, -0.025]} rotation={[0, sd * 0.13, 0]}>
-                  <Eye side={sd} color={EYES} expr={expr} />
+                  <Eye side={sd} color={EYES} expr={expr} felt />
                 </group>
               ))}
             </group>

@@ -244,6 +244,8 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   height: 100%;
   -webkit-user-drag: none;
 }
+/* in his pouf: what of him is behind it must not come out under it */
+.nf-root[data-room="on"] .nf-bobby img { clip-path: inset(0 0 16% 0); }
 .nf-bobby[data-lean="true"] { transform: translateX(calc(var(--bob) * 0.05)) rotate(5deg); }
 .nf-bobby[data-squint="true"] { transform: translateY(-6px); }
 /* his right hand, a picture of its own: it travels to the switch and back */

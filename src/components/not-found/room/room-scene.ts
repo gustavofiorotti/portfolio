@@ -135,16 +135,21 @@ async function build(renderer: WebGLRenderer, o: RoomOptions): Promise<Room> {
   const { bed, seat } = pouf(p, kit, Math.min(W, H) < 600 ? TUFTS_PHONE : TUFTS);
   named.rug = place(bed, plan.bed.x, plan.bed.y);
   bed.scale.setScalar((plan.bed.w / 2) * sizeAt(plan.bed.x, plan.bed.y, FLOOR));
-  bed.updateMatrixWorld(true);
-  const front = createFront({
-    W,
-    H,
-    shade: p.contact,
-    ...poufFront((x, y, z) => {
+  const outline = () => {
+    bed.updateMatrixWorld(true);
+    return poufFront((x, y, z) => {
       const v = bed.localToWorld(new Vector3(x, y, z)).project(camera);
       return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
-    }),
-  });
+    });
+  };
+  if (plan.bed.max !== null) {
+    // twice: the perspective eases as it gets smaller
+    for (let i = 0; i < 2; i++) {
+      const xs = outline().flat().map((q) => q.x);
+      bed.scale.multiplyScalar(Math.min(1, plan.bed.max / (Math.max(...xs) - Math.min(...xs))));
+    }
+  }
+  const front = createFront({ W, H, ribs: outline(), shade: p.contact });
   await nextFrame();
 
   const dish = (named.bowl = place(bowl(p, kit, plan.bowl.half === null), plan.bowl.x, plan.bowl.y));

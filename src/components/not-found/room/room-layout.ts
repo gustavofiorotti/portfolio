@@ -21,8 +21,8 @@ export type RoomInput = {
 type Hang = Point & { w: number; which: 0 | 1 };
 
 export type RoomLayout = {
-  /** Around Bobby: the middle of his pouf on the floor, and the cushion's width; `rug`, the half width of the rug under it. */
-  bed: Point & { w: number; rug: number };
+  /** Around Bobby: the middle of his pouf on the floor, and the cushion's width; `rug`, the half width of the rug under it; `max` caps the cushion's width as drawn (px), null leaves it to the perspective. */
+  bed: Point & { w: number; rug: number; max: number | null };
   /** His bowl on the floor; `half` (px) caps its half width on screen, null leaves it full size with spilled tokens. */
   bowl: Point & { half: number | null };
   /** The bag of tokens: standing at a foot point `h` px tall, or (desktop) at its natural size; null when it doesn't fit. */
@@ -44,14 +44,14 @@ export function planRoom({ W, H, phone, text, bobby }: RoomInput): RoomLayout {
   const bh = bobby.b - bobby.t;
   // wider than all of him, hands too, and far enough up that he sits in it, not on it
   const w = bw * 1.16;
-  const bed = { x: cx(bobby), y: bobby.t + bh * 0.81, w, rug: w * 0.64 };
+  // a phone on its side (landscape.css): the text in the middle, Bobby in the lower right
+  const low = H < 600 && W > H;
+  // on a page that low the pouf stands so near the camera that it was drawn almost twice his width, over the text
+  const bed = { x: cx(bobby), y: bobby.t + bh * 0.81, w, rug: w * 0.64, max: low ? w * 1.1 : null };
   const left = Math.min(bobby.l, bed.x - bed.rug);
   // a tablet: the text runs almost edge to edge, so the bag and the bowl go on the floor under it,
   // side by side left of Bobby, and the side pictures are left out
   const narrow = !phone && text.l < 300;
-
-  // a phone on its side (not-found.css): the text in the middle, Bobby in the lower right
-  const low = H < 600 && W > H;
 
   let bowl: RoomLayout["bowl"];
   let bag: RoomLayout["bag"] = null;

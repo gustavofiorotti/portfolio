@@ -69,6 +69,11 @@ describe("planRoom", () => {
     expect(plan.lamp.shown).toBe(false);
   });
 
+  it("caps the pouf's drawn width on a phone on its side only", () => {
+    expect(planRoom(landscape).bed.max).toBeCloseTo(116 * 1.16 * 1.1);
+    for (const box of [desktop, tablet, phone390]) expect(planRoom(box).bed.max).toBeNull();
+  });
+
   it("on a phone on its side keeps the bag, the bowl and the pictures beside the text and off Bobby", () => {
     for (const box of [landscape, { ...landscape, W: 667, H: 330, phone: true, text: { l: 210, r: 457, t: 48, b: 262 }, bobby: { l: 432, r: 544, t: 208, b: 320 } }]) {
       const plan = planRoom(box);

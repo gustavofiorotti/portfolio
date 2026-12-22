@@ -1,7 +1,9 @@
 /* a phone on its side: everything on one screen, the text in the middle and Bobby with his switch in
    the lower right, where the thumb reaches it, inside the notch's safe area */
 @media (max-height: 599px) and (orientation: landscape) and (min-width: 560px) {
-  .nf-root { --bob: clamp(96px, 34vh, 150px); }
+  /* svh, the height really on show: on an iPhone 100vh also counts the part under Safari's bars (402 px
+     for 292), and Bobby and his pouf came out too big for the room, over the text and the picture */
+  .nf-root { --bob: clamp(96px, 36svh, 150px); }
   /* the 404 stands beside the brand, not under it; below, room for the button hanging crooked */
   .nf-content { padding: 20px 0 36px; }
   .nf-led { font-size: min(210px, 32vh); }
@@ -12,9 +14,9 @@
   .nf-corner {
     position: absolute;
     right: calc(18px + env(safe-area-inset-right));
-    bottom: calc(22px + env(safe-area-inset-bottom));
+    bottom: calc(18px + env(safe-area-inset-bottom));
     margin: 0;
   }
-  /* clear of the pouf, which is as wide as on a tablet beside a smaller Bobby */
-  .nf-switch-slot { margin-left: 14px; top: calc(var(--bob) * -0.42); }
+  /* beside the pouf and under the picture (room-layout.ts) */
+  .nf-switch-slot { margin-left: 20px; top: calc(var(--bob) * -0.2); }
 }

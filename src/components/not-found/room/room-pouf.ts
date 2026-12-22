@@ -84,8 +84,6 @@ function rug(bed: Group, p: Palette, kit: Kit, tufts: number) {
 const PROFILE = [[0, 0], [0.7, 0], [0.88, 0.02], [0.98, 0.11], [1, 0.24], [0.96, 0.37], [0.86, 0.47], [0.74, 0.49], [0.6, 0.41], [0.42, 0.29], [0.2, 0.23], [0, 0.22]];
 /** The crest of its lip. */
 const LIP = { r: 0.76, y: 0.488 };
-/** How far (rad) past its two sides the front of the cushion runs. */
-const PAST = 0.25;
 /** How far the cushion stands off the floor (the rug's pile). */
 const LIFT = 0.055;
 
@@ -120,19 +118,15 @@ export function pouf(p: Palette, kit: Kit, tufts: number) {
 }
 
 /**
- * The front of the cushion as an outline on the page (px), for what sits in it to go behind
- * (room-front.ts): up its left side, along its `lip` and down its right side (`top`), then back along its `foot`. `at` projects a point
- * of the pouf's own space.
+ * The front half of the cushion on the page (px), for what sits in it to go behind (room-front.ts):
+ * from its left side round to its right, a rib at each angle, from the crest of the lip down to the
+ * foot. `at` projects a point of the pouf's own space.
  */
 export function poufFront(at: (x: number, y: number, z: number) => { x: number; y: number }) {
-  // a little past the sides, so the lip wraps round him there too
+  const down = [[LIP.r, LIP.y], ...PROFILE.filter(([r, y]) => r > LIP.r && y < LIP.y).reverse()];
   const N = 60;
-  const from = Math.PI + PAST;
-  const ring = Array.from({ length: N + 1 }, (_, i) => from - (i / N) * (Math.PI + 2 * PAST));
-  // down the cushion's side at each end, so the cut follows its real outline
-  const side = (a: number) => PROFILE.filter(([r, y]) => r > LIP.r && y > 0.05).map(([r, y]) => at(Math.cos(a) * r, y + LIFT, Math.sin(a) * r));
-  const lip = ring.map((a) => at(Math.cos(a) * LIP.r, LIP.y + LIFT, Math.sin(a) * LIP.r));
-  const top = [...side(from), ...lip, ...side(-PAST).reverse()];
-  const foot = ring.map((a) => at(Math.cos(a) * 0.98, LIFT, Math.sin(a) * 0.98)).reverse();
-  return { top, lip, foot };
+  return Array.from({ length: N + 1 }, (_, i) => {
+    const a = Math.PI * (1 - i / N);
+    return down.map(([r, y]) => at(Math.cos(a) * r, y + LIFT, Math.sin(a) * r));
+  });
 }

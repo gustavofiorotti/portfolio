@@ -10,8 +10,9 @@ const SHADE = 0.05;
  * could only ever be behind him. This small canvas goes above him and holds a copy of the room's own
  * pixels, cut out along the cushion's front, so he sits in it, in whatever light the room has.
  */
-export function createFront({ W, H, top, lip, foot, shade }: { W: number; H: number; top: Point[]; lip: Point[]; foot: Point[]; shade: string }) {
-  const all = [...top, ...foot];
+export function createFront({ W, H, ribs, shade }: { W: number; H: number; ribs: Point[][]; shade: string }) {
+  const all = ribs.flat();
+  const lip = ribs.map((rib) => rib[0]);
   const width = Math.max(...all.map((q) => q.x)) - Math.min(...all.map((q) => q.x));
   const reach = width * SHADE;
   const l = Math.max(0, Math.floor(Math.min(...all.map((q) => q.x)) - reach));
@@ -52,9 +53,16 @@ export function createFront({ W, H, top, lip, foot, shade }: { W: number; H: num
         canvas.width = Math.round((r - l) * k);
         canvas.height = Math.round((b - t) * k);
         mask = layer(k, (c) => {
-          c.beginPath();
-          line(c, all);
-          c.fill();
+          // panel by panel: seen from the side the outline crosses itself, and one path left a hole there
+          c.lineWidth = 1;
+          for (let i = 1; i < ribs.length; i++) {
+            c.beginPath();
+            line(c, [...ribs[i - 1], ...[...ribs[i]].reverse()]);
+            c.closePath();
+            c.fill();
+            // over the seam between two panels
+            c.stroke();
+          }
         });
         // the dark he leaves where he sinks in: strongest at the lip, gone at its ends
         shadow = layer(k, (c) => {

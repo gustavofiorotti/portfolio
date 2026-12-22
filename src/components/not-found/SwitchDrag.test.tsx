@@ -154,4 +154,71 @@ describe("the switch as a lever", () => {
     fireEvent.click(sw, { detail: 1 });
     expect(sw.getAttribute("aria-pressed")).toBe("true");
   });
+
+  /** Moves pointer 1 from `from` to `to` in 4 px steps. */
+  const slide = (sw: HTMLElement, from: number, to: number) => {
+    const step = Math.sign(to - from) * 4;
+    for (let y = from + step; Math.abs(y - from) <= Math.abs(to - from); y += step) {
+      vi.advanceTimersByTime(16);
+      fireEvent.pointerMove(sw, { pointerId: 1, clientY: y });
+    }
+  };
+
+  it("held, it goes on pushed up and off pulled down, as many times as wanted", () => {
+    const { sw, rocker } = setup();
+    fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });
+    let y = 300;
+    for (let i = 0; i < 4; i++) {
+      slide(sw, y, y - 40);
+      y -= 40;
+      expect(sw.getAttribute("aria-pressed")).toBe("true");
+      expect(rocker.dataset.on).toBe("false");
+      slide(sw, y, y + 40);
+      y += 40;
+      expect(sw.getAttribute("aria-pressed")).toBe("false");
+      expect(rocker.dataset.on).toBe("true");
+    }
+    // let go in the dark: it stays off, and Bobby has nothing to answer
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: y });
+    fireEvent.click(sw, { detail: 1 });
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("goes off from where the pointer turned back, however far up it went", () => {
+    const { sw } = setup();
+    fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });
+    slide(sw, 300, 100);
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    slide(sw, 100, 128);
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("stays on through a small wobble while held", () => {
+    const { sw } = setup();
+    fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });
+    slide(sw, 300, 260);
+    slide(sw, 260, 272);
+    slide(sw, 272, 260);
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("pulls down a light turned on by a click", () => {
+    const { sw } = setup();
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    drag(sw, 20, { ms: 16 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("Bobby turning it off under a held pointer leaves the next pull to start from the dark", () => {
+    const { sw } = setup();
+    fireEvent.click(sw, { detail: 1 });
+    fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.pointerMove(sw, { pointerId: 1, clientY: 301 });
+    slide(sw, 301, 269);
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+  });
 });

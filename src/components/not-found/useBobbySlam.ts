@@ -42,7 +42,13 @@ function measureTopple({ root, home, avoid }: Refs, el: HTMLElement): Topple | n
  * click can't cut the sequence short (a hand stuck away, a 4 that never lands).
  */
 export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce: boolean; setDark: (dark: boolean) => void; lightUp: () => void }) {
-  const [lit, setLit] = useState(false);
+  const [lit, setLitState] = useState(false);
+  // the light now, ahead of the render: a held switch can flip it again before React draws
+  const litNow = useRef(false);
+  const setLit = (on: boolean) => {
+    litNow.current = on;
+    setLitState(on);
+  };
   const [mood, setMood] = useState<Mood>("calm");
   const [lean, setLean] = useState(false);
   const [away, setAway] = useState(false);
@@ -172,7 +178,7 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
     timers.current.forEach(clearTimeout);
     timers.current = [];
     held.current = false;
-    if (lit) {
+    if (litNow.current) {
       // the visitor can turn it off too, before Bobby gets there
       setDark(true);
       setLit(false);

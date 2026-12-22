@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent, type PointerEvent, type RefObject } from "react";
-import { DOWN, FLIP_NOW, SLOP, UP, angleOf, dragAngle, shouldFlip, swept, velocity, type Sample } from "./switch-drag";
+import { DOWN, FLIP_NOW, SLOP, UP, angleOf, dragAngle, regrip, shouldFlip, swept, velocity, type Sample } from "./switch-drag";
 
 /** The spring back to rest: a soft overshoot, short enough to feel attached to the finger. */
 const SPRING = "transform 0.42s cubic-bezier(0.3, 1.35, 0.5, 1)";
@@ -18,32 +18,51 @@ type Options = {
   wake: () => void;
 };
 
-type Drag = { id: number; yDown: number; y0: number; from: number; angle: number; moved: boolean; litAtStart: boolean; holding?: boolean; samples: Sample[] };
+/**
+ * One pointer on the rocker. A drag is a run of pulls, each towards the other state (`lit`: the light
+ * is on, so this pull goes down); flipping the switch starts the next one.
+ */
+type Drag = {
+  id: number;
+  lit: boolean;
+  /** The `lit` last rendered, to notice Bobby turning the light off under the visitor's hand. */
+  seen: boolean;
+  /** The farthest the pointer went the other way in this pull: how far it has pulled counts from here. */
+  yFrom: number;
+  /** Where the pointer gripped the rocker, and the rocker's angle there. */
+  y0: number;
+  from: number;
+  moved: boolean;
+  samples: Sample[];
+};
+
+const restOf = (lit: boolean) => (lit ? UP : DOWN);
+const pull = (lit: boolean, y: number) => ({ lit, yFrom: y, y0: y, from: restOf(lit), moved: false, samples: [{ y, t: performance.now() }] });
 
 /**
  * The switch as a lever (switch-drag.ts): besides a click, the visitor can hold its rocker and push
- * it up, 1:1 with the pointer and springy at both ends. Released far enough up, or flicked up, it
- * turns the light on like the click; otherwise it springs back. Dragging down only flexes it. One
- * pointer at a time, and it can be caught again mid-spring. Returns the button's handlers.
+ * it, 1:1 with the pointer and springy at both ends: up turns the light on, down turns it off, as many
+ * times as they like without letting go. Let go short of that, it springs back. One pointer at a time,
+ * and it can be caught again mid-spring. Returns the button's handlers.
  */
 export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, wake }: Options) {
   const drag = useRef<Drag | null>(null);
   // the click that follows a drag, or a press begun while busy, is not a click
   const dragged = useRef(false);
+  const settling = useRef(0);
   const rocker = () => switchBox.current?.querySelector<HTMLElement>(".mascot-rocker") ?? null;
 
-  // the rocker back to its CSS rest angle (the new one if the light comes on), with the spring
-  const settle = (el: HTMLElement | null) => {
+  // the rocker to its CSS rest angle for `on`, with the spring
+  const settle = (el: HTMLElement | null, on: boolean) => {
     if (!el) return;
     el.style.transition = reduce ? "none" : SPRING;
     el.style.transform = "";
-    // the raised half of the switch's state; React sets it again if the light comes on
-    el.dataset.on = String(!lit);
-    const done = () => {
-      if (!drag.current || drag.current.holding) el.style.transition = "";
-    };
-    el.addEventListener("transitionend", done, { once: true });
-    window.setTimeout(done, 500);
+    // the raised half of that state, as React sets it when the light changes
+    el.dataset.on = String(!on);
+    window.clearTimeout(settling.current);
+    settling.current = window.setTimeout(() => {
+      if (!drag.current?.moved) el.style.transition = "";
+    }, 500);
   };
 
   const end = (e: PointerEvent<HTMLButtonElement>, cancel: boolean) => {
@@ -51,18 +70,16 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, 
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
     delete e.currentTarget.dataset.drag;
-    // the switch held since it turned the light on: let go (or lost, cancelled) is a release
-    if (d.holding) {
-      release();
-      wake();
-      return;
+    let flip = false;
+    if (d.moved) {
+      // the release itself is the last sample: a drag that stopped before letting go is no flick
+      d.samples.push({ y: e.clientY, t: performance.now() });
+      flip = !cancel && !isBusy() && shouldFlip({ lit: d.lit, swept: swept(e.clientY - d.yFrom, d.lit), vy: velocity(d.samples) });
+      settle(rocker(), d.lit !== flip);
     }
-    if (!d.moved) return;
-    // the release itself is the last sample: a drag that stopped before letting go is no flick
-    d.samples.push({ y: e.clientY, t: performance.now() });
-    const flip = !cancel && !isBusy() && !d.litAtStart && shouldFlip({ lit, swept: swept(e.clientY - d.yDown), vy: velocity(d.samples) });
-    settle(rocker());
     if (flip) press();
+    // a light turned on and still held (nothing otherwise): let go, lost or cancelled is a release
+    else release();
     wake();
   };
 
@@ -70,11 +87,8 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, 
     if (drag.current || (e.pointerType === "mouse" && e.button !== 0)) return;
     // a press begun while Bobby's hand is out or the 4 falls is ignored, even if let go after
     dragged.current = isBusy();
-    if (dragged.current) return;
-    const el = rocker();
-    if (!el) return;
-    const rest = lit ? UP : DOWN;
-    drag.current = { id: e.pointerId, yDown: e.clientY, y0: e.clientY, from: rest, angle: rest, moved: false, litAtStart: lit, samples: [{ y: e.clientY, t: performance.now() }] };
+    if (dragged.current || !rocker()) return;
+    drag.current = { id: e.pointerId, seen: lit, ...pull(lit, e.clientY) };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
@@ -82,35 +96,48 @@ export function useSwitchDrag({ switchBox, lit, reduce, press, release, isBusy, 
 
   const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
     const d = drag.current;
-    if (!d || d.id !== e.pointerId || d.holding) return;
-    d.samples.push({ y: e.clientY, t: performance.now() });
-    if (d.samples.length > 12) d.samples.shift();
     const el = rocker();
-    if (!el) return;
+    if (!d || d.id !== e.pointerId || !el) return;
+    const y = e.clientY;
+    // Bobby turned the light off meanwhile: the next pull starts from here, from the dark
+    if (d.seen !== lit) {
+      d.seen = lit;
+      if (d.lit !== lit) {
+        Object.assign(d, pull(lit, y));
+        delete e.currentTarget.dataset.drag;
+        settle(el, lit);
+      }
+    }
+    d.samples.push({ y, t: performance.now() });
+    if (d.samples.length > 12) d.samples.shift();
+    d.yFrom = d.lit ? Math.min(d.yFrom, y) : Math.max(d.yFrom, y);
     if (!d.moved) {
-      if (Math.abs(e.clientY - d.y0) < SLOP) return;
+      // from where the pointer turned back once the switch has flipped (until then, from the press)
+      if (Math.abs(y - (dragged.current ? d.yFrom : d.y0)) < SLOP) return;
       // past the slop it is a drag: it starts here, so the rocker doesn't jump by the slop
       d.moved = true;
       dragged.current = true;
-      d.y0 = e.clientY;
+      d.y0 = y;
       // from where the rocker is now, even mid-spring or pressed in, so grabbing it never jumps
       d.from = angleOf(getComputedStyle(el).transform, d.from);
       e.currentTarget.dataset.drag = "";
       el.style.transition = "none";
     }
-    d.angle = dragAngle(d.from, e.clientY - d.y0);
-    el.style.transform = `rotateX(${d.angle.toFixed(2)}deg)`;
-    // pushed most of the way: on at once, and held on (Bobby waiting) until this pointer lets go
-    if (!d.litAtStart && !lit && !isBusy() && swept(e.clientY - d.yDown) >= FLIP_NOW) {
-      d.holding = true;
+    d.y0 = regrip(d.from, d.y0, y);
+    const angle = dragAngle(d.from, y - d.y0);
+    el.style.transform = `rotateX(${angle.toFixed(2)}deg)`;
+    // pushed most of the way: it flips at once. A light turned on is held on (Bobby waiting) until
+    // this pointer lets go, or pulls it off again
+    if (!isBusy() && swept(y - d.yFrom, d.lit) >= FLIP_NOW) {
+      const on = !d.lit;
+      Object.assign(d, pull(on, y));
       delete e.currentTarget.dataset.drag;
-      settle(el);
-      press(true);
-      wake();
-      return;
+      settle(el, on);
+      press(on);
+    } else {
+      // past the middle the other half is the raised one (its shading and the LED follow it)
+      el.dataset.on = String(angle > 0);
     }
-    // past the middle the other half is the raised one (its shading and the LED follow it)
-    el.dataset.on = String(d.angle > 0);
     wake();
   };
 

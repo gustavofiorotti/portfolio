@@ -126,7 +126,16 @@ export function MascotStage() {
     let idle: number | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopWaiting = () => {};
+    // drops a 3D still on its way (waiting for the opening, or for the idle moment after it)
+    const cancelStart = () => {
+      stopWaiting();
+      stopWaiting = () => {};
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      idle = undefined;
+      clearTimeout(timer);
+    };
     const start = () => {
+      cancelStart();
       const can3d = big.matches && hasWebGL() && !savesData();
       setPlain(!can3d);
       if (!can3d) return;
@@ -138,7 +147,9 @@ export function MascotStage() {
         else timer = setTimeout(run, 200);
       });
     };
-    const onSize = () => (big.matches ? start() : (setReady(false), setShown(false), setPlain(true)));
+    // shrinking also cancels the wait: otherwise the desktop Bobby came in over a phone-sized page
+    // when the window got small during the opening
+    const onSize = () => (big.matches ? start() : (cancelStart(), disable3d()));
     const onReduce = () => setStill(reduce.matches);
     onReduce();
     // decide right away whether the drawn switch is needed (both checks are synchronous), so
@@ -158,17 +169,15 @@ export function MascotStage() {
     big.addEventListener("change", onSize);
     reduce.addEventListener("change", onReduce);
     return () => {
-      stopWaiting();
+      cancelStart();
       big.removeEventListener("change", onSize);
       reduce.removeEventListener("change", onReduce);
-      if (idle !== undefined) window.cancelIdleCallback(idle);
-      clearTimeout(timer);
       if (preload !== undefined) {
         if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(preload as number);
         clearTimeout(preload as ReturnType<typeof setTimeout>);
       }
     };
-  }, []);
+  }, [disable3d]);
 
   // the eyes follow the pointer, relative to the character (only while the 3D is on)
   useEffect(() => {

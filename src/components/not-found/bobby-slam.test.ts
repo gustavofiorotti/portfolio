@@ -61,7 +61,9 @@ describe("bobby slam", () => {
     const button = box(110, 414, 170, 56);
     const bobby = box(138, 642, 234, 180);
     const bowl = box(20, 740, 94, 82);
-    const { fallen } = planTopple({ four: phoneFour, letters: [], home: button, page: box(0, 0, 390, 844), avoid: [bobby, bowl] });
+    // as the page gives them: sides that are getters, like a DOMRect's
+    const rect = (b: ReturnType<typeof box>) => Object.create(b) as typeof b;
+    const { fallen } = planTopple({ four: phoneFour, letters: [], home: rect(button), page: rect(box(0, 0, 390, 844)), avoid: [rect(bobby), rect(bowl)] });
     const x = 293 + fallen.dx;
     const y = 163 + 147 / 2 + fallen.dy;
     const lies = box(x - (147 * fallen.scale) / 2, y - (106 * fallen.scale) / 2, 147 * fallen.scale, 106 * fallen.scale);

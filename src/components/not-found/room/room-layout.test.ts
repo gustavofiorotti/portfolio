@@ -7,6 +7,8 @@ const tablet = { W: 768, H: 1024, phone: false, text: { l: 104, r: 664, t: 230, 
 const phone390 = { W: 390, H: 844, phone: true, text: { l: 33, r: 357, t: 163, b: 470 }, bobby: { l: 138, r: 318, t: 642, b: 822 } };
 const phone360short = { W: 360, H: 620, phone: true, text: { l: 30, r: 330, t: 70, b: 355 }, bobby: { l: 108, r: 288, t: 418, b: 598 } };
 
+const landscape = { W: 844, H: 340, phone: false, text: { l: 292, r: 552, t: 48, b: 268 }, bobby: { l: 598, r: 714, t: 214, b: 330 } };
+
 const frameBox = (f: { x: number; y: number; w: number }): Box => ({ l: f.x - f.w / 2, r: f.x + f.w / 2, t: f.y - f.w * 0.4, b: f.y + f.w * 0.4 });
 
 describe("planRoom", () => {
@@ -57,6 +59,21 @@ describe("planRoom", () => {
     expect(plan.frames).toEqual([]);
     expect(plan.bag).toBeNull();
     expect(plan.lamp.shown).toBe(false);
+  });
+
+  it("on a phone on its side keeps the bag, the bowl and the pictures beside the text and off Bobby", () => {
+    for (const box of [landscape, { ...landscape, W: 667, H: 330, phone: true, text: { l: 210, r: 457, t: 48, b: 262 }, bobby: { l: 432, r: 544, t: 208, b: 320 } }]) {
+      const plan = planRoom(box);
+      const bag = { l: plan.bag!.x - plan.bag!.h! * 0.4, r: plan.bag!.x + plan.bag!.h! * 0.4, t: plan.bag!.y - plan.bag!.h!, b: plan.bag!.y };
+      const bowl = { l: plan.bowl.x - plan.bowl.half!, r: plan.bowl.x + plan.bowl.half!, t: plan.bowl.y - 30, b: plan.bowl.y + 20 };
+      expect(bag.l).toBeGreaterThanOrEqual(0);
+      expect(bowl.b).toBeLessThanOrEqual(box.H);
+      expect(plan.frames).toHaveLength(2);
+      for (const b of [bag, bowl, ...plan.frames.map(frameBox)]) {
+        expect(overlaps(b, box.text)).toBe(false);
+        expect(overlaps(b, box.bobby)).toBe(false);
+      }
+    }
   });
 
   it("never hangs a picture too small to read", () => {

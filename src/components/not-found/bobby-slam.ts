@@ -73,11 +73,12 @@ export function planTopple({ four, letters, home, page, avoid }: { four: Box; le
   // the turned 4's box: on its side, about as tall as it was wide
   const a = (FALL.turn * Math.PI) / 180;
   const size = { w: Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a)), h: Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)) };
-  const button = home && { ...home, right: home.right + CROOKED.right, bottom: home.bottom + CROOKED.bottom };
+  // field by field: a DOMRect's sides are getters, which a spread leaves out
+  const button = home && { left: home.left, top: home.top, right: home.right + CROOKED.right, bottom: home.bottom + CROOKED.bottom };
   const { x: landX, y: landY, scale } = findLanding({
     size,
     // the floor it can lie on starts beside the button, under the text
-    floor: { ...page, top: home?.top ?? four.bottom },
+    floor: { left: page.left, right: page.right, top: home?.top ?? four.bottom, bottom: page.bottom },
     avoid: button ? [...avoid, button] : avoid,
     wish: { x: cx - 110, y: page.bottom - size.h / 2 - 20 },
   });

@@ -6,7 +6,9 @@ import "./globals.css";
 
 // no metadata title: NotFoundScene renders <title> in the visitor's language. Next adds
 // <meta name="robots" content="noindex"> to the 404 on its own.
-export const viewport: Viewport = { themeColor: "#131211", colorScheme: "dark" };
+// viewportFit: on a phone on its side the room runs under the notch, instead of between two dark strips
+// (not-found.css keeps the text, Bobby and his switch inside the safe area)
+export const viewport: Viewport = { themeColor: "#131211", colorScheme: "dark", viewportFit: "cover" };
 
 /**
  * One 404 for both root layouts (PT and EN route groups), served as out/404.html. It is always

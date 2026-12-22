@@ -13,7 +13,7 @@ export const MIN_SCALE = 0.4;
 const AIR = 6;
 const STEPS = 48;
 /** How far (px) it would rather go than be drawn at no size at all: a tenth smaller costs a tenth of this. */
-const SHRINK_COST = 600;
+const SHRINK_COST = 1200;
 
 const shared = (a: Box, b: Box) =>
   Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));

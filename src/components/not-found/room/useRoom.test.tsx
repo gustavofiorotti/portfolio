@@ -98,7 +98,7 @@ describe("useRoom", () => {
 
   it("throws away a room that a resize overtook while it was being made", async () => {
     const slow = fakeRoom();
-    let finish = (_: ReturnType<typeof fakeRoom>) => {};
+    let finish: (r: ReturnType<typeof fakeRoom>) => void = () => {};
     mountRoom.mockImplementationOnce(() => new Promise((ok) => (finish = ok))).mockImplementation(fakeRoom);
     const { getByTestId } = render(<Page />);
     await waitFor(() => expect(mountRoom).toHaveBeenCalledTimes(1));

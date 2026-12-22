@@ -15,7 +15,8 @@
   align-items: center;
   min-height: 100vh;
   min-height: 100dvh;
-  overflow-x: clip;
+  /* both ways: the glow around the fallen 4 must not make the page scroll */
+  overflow: clip;
   /* the plain room (no WebGL, or before the 3D is in): dark, and off-white once lit */
   background: var(--room-night);
   color: var(--fg);
@@ -34,6 +35,9 @@
 }
 /* lights on: the text turns to ink with the room, once the bulb has caught (--ink-on, useDarkRoom.ts) */
 .nf-root[data-lit="true"] { --ink: var(--ink-on, 0.2s ease-out); background: var(--room-wall); }
+/* what the browser shows past the page (a bounce at its ends, around the notch) follows the light too */
+html:has(.nf-root) { background: var(--room-night); }
+html:has(.nf-root[data-lit="true"]) { background: var(--room-floor); }
 @media (max-width: 1099px) {
   .nf-root { --bob: 180px; }
 }
@@ -60,7 +64,7 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   position: absolute;
   z-index: 3;
   top: 24px;
-  left: 48px;
+  left: calc(48px + env(safe-area-inset-left));
   display: flex;
   align-items: center;
   gap: 10px;
@@ -301,6 +305,23 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   .nf-brand { top: 16px; }
   .nf-content { padding: 64px 0 24px; }
   .nf-led { font-size: min(46vw, 210px, 36vh); }
+}
+/* a phone on its side: everything on one screen, the text in the middle and Bobby with his switch in
+   the lower right, where the thumb reaches it, inside the notch's safe area */
+@media (max-height: 599px) and (orientation: landscape) and (min-width: 560px) {
+  .nf-root { --bob: clamp(96px, 34vh, 150px); }
+  .nf-content { padding: 44px 0 16px; }
+  .nf-led { font-size: min(210px, 32vh); }
+  .nf-path { margin-top: 14px; font-size: clamp(13px, calc(46vw / (var(--chars) * 0.62)), 20px); }
+  .nf-message { margin-top: 4px; font-size: 15px; }
+  .nf-actions { margin-top: 14px; }
+  .nf-home { height: 46px; padding: 0 24px; font-size: 16px; }
+  .nf-corner {
+    position: absolute;
+    right: calc(18px + env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    margin: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

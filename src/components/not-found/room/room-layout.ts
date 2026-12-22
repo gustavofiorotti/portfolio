@@ -47,9 +47,17 @@ export function planRoom({ W, H, phone, text, bobby }: RoomInput): RoomLayout {
   // side by side left of Bobby, and the side pictures are left out
   const narrow = !phone && text.l < 300;
 
+  // a phone on its side (not-found.css): the text in the middle, Bobby in the lower right
+  const low = H < 600 && W > H;
+
   let bowl: RoomLayout["bowl"];
   let bag: RoomLayout["bag"] = null;
-  if (phone) {
+  if (low) {
+    // the floor left of the text: the bag, and the bowl in front of it
+    const h = Math.min(130, H * 0.36);
+    bag = { x: W * 0.12, y: H - 34, h };
+    bowl = { x: W * 0.12 + h * 0.36 + H * 0.17, y: H - 24, half: H * 0.12 };
+  } else if (phone) {
     // the band between the button and Bobby: the bag stands in it if it is tall enough
     const band = { t: text.b + 14, b: bobby.t + bh * 0.08 };
     if (band.b - band.t >= MIN_BAND) bag = { x: W * 0.2, y: band.b - 4, h: Math.min(120, band.b - band.t) };
@@ -68,7 +76,12 @@ export function planRoom({ W, H, phone, text, bobby }: RoomInput): RoomLayout {
   const hang = (x: number, y: number, w: number, which: 0 | 1) => {
     if (w >= MIN_FRAME) frames.push({ x, y, w, which });
   };
-  if (!phone && !narrow) {
+  if (low) {
+    // either side of the text, over the bag and over Bobby
+    const side = Math.min(150, H * 0.34, text.l * 0.6);
+    hang(Math.max(W * 0.12, text.l / 2), H * 0.34, side, 0);
+    hang(Math.min(W * 0.88, (text.r + W) / 2), H * 0.3, side * 0.82, 1);
+  } else if (!phone && !narrow) {
     // either side of the text block, at the 404's height
     const side = Math.min(240, text.l * 0.62);
     hang(text.l / 2, text.t + side * 0.45, side, 0);

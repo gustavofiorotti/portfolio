@@ -103,8 +103,10 @@ export function useSwitchDrag({ switchBox, isLit, reduce, press, release, isBusy
     const el = rocker();
     if (!d || d.id !== e.pointerId || !el) return;
     const y = e.clientY;
-    // Bobby turned the light off meanwhile: the next pull starts from here, from the dark
+    // Bobby turned the light off meanwhile: the next pull starts from here, from the dark (and letting
+    // go without one, after no more than a tremble, is not a click)
     if (d.lit !== isLit()) {
+      dragged.current = true;
       Object.assign(d, pull(isLit(), y));
       delete e.currentTarget.dataset.drag;
       settle(el, isLit());

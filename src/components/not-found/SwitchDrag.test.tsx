@@ -238,4 +238,22 @@ describe("the switch as a lever", () => {
     expect(rocker.dataset.on).toBe("true");
     expect(rocker.style.transform).toBe("");
   });
+
+  it("a tremble of the held pointer after Bobby turned it off doesn't make letting go a click", () => {
+    const { sw } = setup();
+    fireEvent.click(sw, { detail: 1 });
+    fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.pointerMove(sw, { pointerId: 1, clientY: 302 });
+    fireEvent.pointerMove(sw, { pointerId: 1, clientY: 301 });
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 301 });
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    // the next click is a click again
+    fireEvent.pointerDown(sw, { pointerId: 2, clientY: 300 });
+    fireEvent.pointerUp(sw, { pointerId: 2, clientY: 300 });
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+  });
 });

@@ -221,4 +221,20 @@ describe("the switch as a lever", () => {
     slide(sw, 301, 269);
     expect(sw.getAttribute("aria-pressed")).toBe("true");
   });
+
+  it.each([20, 8])("Bobby turning it off mid-pull (%i px down), the pointer let go without moving again leaves it off", (dy) => {
+    const { sw, rocker } = setup();
+    fireEvent.click(sw, { detail: 1 });
+    fireEvent.pointerDown(sw, { pointerId: 1, clientY: 300 });
+    slide(sw, 300, 300 + dy);
+    expect(sw.getAttribute("aria-pressed")).toBe("true");
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.pointerUp(sw, { pointerId: 1, clientY: 300 + dy });
+    fireEvent.click(sw, { detail: 1 });
+    expect(sw.getAttribute("aria-pressed")).toBe("false");
+    // the rocker rests as in the dark
+    expect(rocker.dataset.on).toBe("true");
+    expect(rocker.style.transform).toBe("");
+  });
 });

@@ -7,6 +7,7 @@ import { Eye, MOODS, type EyeShape } from "./Eye";
 import { GufiCoat } from "./GufiCoat";
 import { useOverlay } from "./overlays";
 import { EYE_TILT, EYE_TILT_FRONT, GAZE_YAW, gazeAt, newGaze, type Look } from "./gufi-gaze";
+import { changingFace, faceAt, hopAt, watchHappy } from "./gufi-happy";
 import { FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown } from "./gufi-frame";
 
 // the logo's Gufi (header): the red face with the darker rim, same seed as the logo render
@@ -30,7 +31,8 @@ function storedCount(base: number): number {
  * The footer's Gufi, live: the header logo's character drawn in Bobby's canvas over the footer
  * stage (.gufi-stage), peeking from the page's bottom edge cut a little under his eyes,
  * breathing, blinking, slowly reading what is above him with his eyes and now and then looking at
- * you, and turning to face you as the page reaches its end. Once he is really
+ * you, and turning to face you as the page reaches its end. When the e-mail is copied he is happy
+ * for a moment: ^^ eyes and two hops (gufi-happy.ts). Once he is really
  * on screen (drawn, in a canvas that finished fading in), <html data-gufi3d> hides the still
  * picture that stands in for him on phones and without 3D; until then the picture stays, so there
  * is never an empty gap between the two.
@@ -50,6 +52,9 @@ export function FooterGufi({ still }: { still: boolean }) {
   const visible = useRef(false);
   const turn = useRef(0);
   const blinkAt = useRef(3);
+  // his mood and when it changed (performance.now, as the scene clock hardly runs while he is still)
+  const mood = useRef({ happy: false, since: -Infinity });
+  const held = useRef(0); // time his gaze stood still while he was happy (s)
   const pace = useRef(newPace());
   const handedOver = useRef(false);
   const stopHandover = useRef(() => {});
@@ -106,7 +111,9 @@ export function FooterGufi({ still }: { still: boolean }) {
         p.up = null;
       } else {
         if (still) follow(true);
-        invalidate(); // the first frame; while moving, each frame then asks for the next
+        // the first frame; while moving, each frame then asks for the next. Two, as his mood may have
+        // changed off screen and the eyes read the expression a frame after prepare() writes it
+        invalidate(2);
       }
     });
     io.observe(el);
@@ -120,6 +127,22 @@ export function FooterGufi({ still }: { still: boolean }) {
     };
   }, [invalidate, still]);
 
+  useEffect(() => {
+    const stop = watchHappy(
+      () => visible.current,
+      (happy) => {
+        mood.current = { happy, since: performance.now() };
+        // with reduced motion nothing else asks for frames; the eyes read the expression a frame
+        // after prepare() writes it, so it takes two
+        invalidate(2);
+      },
+    );
+    return () => {
+      stop();
+      mood.current = { happy: false, since: -Infinity };
+    };
+  }, [invalidate]);
+
   useOverlay({
     scene,
     camera,
@@ -130,16 +153,25 @@ export function FooterGufi({ still }: { still: boolean }) {
       const start = r.top + scrollY - innerHeight;
       const p = still ? 1 : (scrollY - start) / Math.max(1, max - start);
       turn.current = still ? turnAt(1) : THREE.MathUtils.damp(turn.current, turnAt(p), 8, delta);
+      const moodMs = still ? Infinity : performance.now() - mood.current.since;
       if (body.current) {
         body.current.rotation.y = turn.current;
         const breath = still ? 0 : Math.sin(t * 1.5) * 0.012;
-        body.current.scale.set(1 - breath * 0.5, 1 + breath, 1 - breath * 0.5);
+        const hop = hopAt(!still && mood.current.happy ? moodMs : Infinity);
+        const wide = (1 - breath * 0.5) * hop.width;
+        body.current.position.y = hop.y;
+        body.current.scale.set(wide, (1 + breath) * hop.height, wide);
       }
       if (!still && t > blinkAt.current + 0.2) blinkAt.current = t + 2.4 + Math.random() * 3.2;
-      expr.current.open = still ? 1 : blinkOpen(t, blinkAt.current);
+      const face = faceAt(mood.current.happy, moodMs);
+      expr.current.happy = face.smile ? 1 : 0;
+      expr.current.open = still || face.smile || changingFace(moodMs) ? face.open : blinkOpen(t, blinkAt.current);
       // reading what is above him from side to side, and now and then looking down at you
-      // (gufi-gaze.ts); with reduced motion they hold, looking up
-      const l = still ? { side: 0, front: 0 } : gazeAt(gaze.current, t, Math.random, look.current);
+      // (gufi-gaze.ts); with reduced motion they hold, looking up. While he is happy they stop
+      // where they are, and go on from there
+      const busy = mood.current.happy || changingFace(moodMs);
+      if (busy) held.current += delta;
+      const l = still ? { side: 0, front: 0 } : busy ? look.current : gazeAt(gaze.current, t - held.current, Math.random, look.current);
       if (eyes.current) eyes.current.rotation.y = l.side * GAZE_YAW;
       if (tilt.current) tilt.current.rotation.x = THREE.MathUtils.lerp(EYE_TILT, EYE_TILT_FRONT, l.front);
 

@@ -33,6 +33,25 @@ const fragment = /* glsl */ `
     return length(pa - ba * h);
   }
 
+  #ifdef FELT
+    // the still Gufi's ^ (GufiStill.tsx, the same curve): a thick arch in the oval's own box,
+    // where the oval is a circle of radius 50; y up
+    vec2 arch(float t) {
+      float s = 1.0 - t;
+      return s * s * s * vec2(-42.0, -26.0) + 3.0 * s * s * t * vec2(-32.0, 36.0) + 3.0 * s * t * t * vec2(32.0, 36.0) + t * t * t * vec2(42.0, -26.0);
+    }
+    float sdArch(vec2 q) {
+      float d = 1e3;
+      vec2 a = arch(0.0);
+      for (int i = 1; i <= 12; i++) {
+        vec2 b = arch(float(i) / 12.0);
+        d = min(d, sdSeg(q, a, b));
+        a = b;
+      }
+      return d - 11.0;
+    }
+  #endif
+
   void main() {
     vec2 p = (vUv - 0.5) * 0.6;
     float open = max(uOpen, 0.07);
@@ -44,7 +63,11 @@ const fragment = /* glsl */ `
     vec2 n = vec2(-sin(a), cos(a));
     d = max(d, dot(p - vec2(0.0, uLidO), n));
     // smile: a growing circle eats the bottom, leaving an arch
-    d = max(d, -(length(p - vec2(0.0, -0.19)) - 0.19 * uHappy));
+    #ifdef FELT
+      if (uHappy > 0.5) d = sdArch(p / r * 50.0) * min(r.x, r.y) / 50.0;
+    #else
+      d = max(d, -(length(p - vec2(0.0, -0.19)) - 0.19 * uHappy));
+    #endif
     // hurt: blend towards a chevron pointing at the nose
     float s = uSide;
     float chev = min(sdSeg(p, vec2(0.075 * s, 0.09), vec2(-0.065 * s, 0.0)),
@@ -70,7 +93,7 @@ export type EyeShape = { open: number; width: number; lidA: number; lidO: number
 const FELT = { FELT: '' }
 const PLAIN = {}
 
-/** `felt`: a patch with a soft shade on the fur around it (the footer's Gufi). */
+/** `felt`: a patch with a soft shade on the fur around it and a drawn ^ when happy (the footer's Gufi). */
 export function Eye({ side, color, expr, felt = false }: { side: number; color: string; expr: MutableRefObject<EyeShape>; felt?: boolean }) {
   const uniforms = useMemo(
     () => ({

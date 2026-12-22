@@ -1,7 +1,8 @@
 import {
-  BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, Object3D, PlaneGeometry, SRGBColorSpace, SphereGeometry, TorusGeometry, Vector2, type BufferGeometry, type Material,
+  BoxGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Path, PlaneGeometry,
+  Shape, SphereGeometry, Vector3,
 } from "three";
+import { bend, lathe, many, merge, mesh, rng, smooth, std, texture, unaimed, type Kit } from "./room-kit";
 import type { Palette } from "./room-palette";
 
 /** The bag's label, in the visitor's language (messages: notFound.bag). */
@@ -9,89 +10,72 @@ export type BagLabel = { top: string; name: string; flavor: string; weight: stri
 /** The page's font families (next/font), for text painted on textures. */
 export type Fonts = { display: string; sans: string; mono: string };
 
-export const std = (color: string, o: Partial<ConstructorParameters<typeof MeshStandardMaterial>[0]> = {}) =>
-  new MeshStandardMaterial({ color, roughness: 0.85, ...o });
+const HEAPED = 96;
+const SPILLED = 8;
 
-export function mesh(geo: BufferGeometry, mat: Material | Material[], x: number, y: number, z: number, parent: Object3D, cast = true) {
-  const m = new Mesh(geo, mat);
-  m.position.set(x, y, z);
-  m.castShadow = cast;
-  parent.add(m);
-  return m;
-}
-
-export function texture(w: number, h: number, paint: (x: CanvasRenderingContext2D, w: number, h: number) => void) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d");
-  if (ctx) paint(ctx, w, h);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-const lathe = (pts: number[][], segments: number) => new LatheGeometry(pts.map(([a, b]) => new Vector2(a, b)), segments);
-
-/** His pouf, a low round floor cushion, on a fluffy round rug ringed with pompoms (2.4 across with them). */
-export function pouf(p: Palette) {
-  const bed = new Group();
-  const soft = (c: string) => std(c, { roughness: 1 });
-  // flat underneath, round shoulders, a soft dip on top
-  const cushion = mesh(lathe([[0, 0], [0.7, 0], [0.84, 0.03], [0.9, 0.1], [0.9, 0.2], [0.84, 0.27], [0.7, 0.31], [0.35, 0.3], [0, 0.28]], 64), soft(p.oat), 0, 0.05, 0, bed);
-  cushion.receiveShadow = true;
-  const rug = mesh(new CylinderGeometry(1.12, 1.14, 0.05, 72), soft(p.rug), 0, 0.025, 0.1, bed, false);
-  rug.receiveShadow = true;
-  rug.scale.z = 0.78;
-  const bobbles = [soft(p.yellow), soft(p.rug), soft(p.sky), soft(p.rug)];
-  const ball = new SphereGeometry(0.055, 10, 8);
-  for (let k = 0; k < 36; k++) {
-    const a = (k / 36) * Math.PI * 2;
-    mesh(ball, bobbles[k % 4], Math.cos(a) * 1.16, 0.05, 0.1 + Math.sin(a) * 1.16 * 0.78, bed, false);
-  }
-  const seam = mesh(new TorusGeometry(0.9, 0.018, 8, 96), soft(p.seam), 0, 0.2, 0, bed);
-  seam.rotation.x = Math.PI / 2;
-  mesh(new SphereGeometry(0.05, 12, 8), soft(p.seam), 0, 0.34, 0, bed).scale.y = 0.4; // the button in the middle
-  return bed;
-}
-
-/** His bowl (0.84 across), heaped with tokens in his own orange; `spill` adds a few on the floor around it. */
-export function bowl(p: Palette, spill: boolean) {
+/** His bowl (0.82 across): a thick glazed dish heaped with tokens in his own orange; `spill` adds a few on the floor. */
+export function bowl(p: Palette, kit: Kit, spill: boolean) {
   const g = new Group();
-  mesh(lathe([[0.2, 0], [0.34, 0.01], [0.38, 0.05], [0.4, 0.17], [0.36, 0.18], [0.3, 0.06], [0.2, 0.05]], 40), std(p.sky, { roughness: 0.4 }), 0, 0, 0, g);
-  const kib = new InstancedMesh(new BoxGeometry(0.075, 0.04, 0.075), std(p.token, { roughness: 0.55 }), 70);
+  kit.contact(g, 1.12, 1.12, 0.5);
+  const profile = [
+    [0, 0.03], [0.26, 0.03], [0.3, 0], [0.37, 0.005], [0.405, 0.03], [0.41, 0.07], [0.395, 0.13], [0.385, 0.172], // foot and side
+    [0.378, 0.19], [0.36, 0.197], [0.342, 0.188], [0.33, 0.15], [0.28, 0.08], [0.16, 0.055], [0, 0.05], // rolled lip and inside
+  ];
+  mesh(lathe(profile, 72, 60), kit.glow(p.sky, 0.1, { roughness: 0.24 }), 0, 0, 0, g);
+
+  // a token: a cube with its edges rounded off
+  const R = 0.24;
+  const inner = (n: number) => Math.min(0.5 - R, Math.max(R - 0.5, n));
+  const core = new Vector3();
+  const token = bend(new BoxGeometry(1, 1, 1, 3, 3, 3), (v) => {
+    core.set(inner(v.x), inner(v.y), inner(v.z));
+    v.sub(core);
+    if (v.lengthSq() > 0) v.setLength(R);
+    v.add(core);
+  });
+  const set = new InstancedMesh(token, kit.glow("white", 0.1, { roughness: 0.5 }, true), HEAPED + SPILLED);
   const o = new Object3D();
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  let n = 0;
-  for (; n < 62; n++) {
-    const r = Math.sqrt(rnd()) * 0.3;
-    const a = rnd() * 6.283;
-    o.position.set(Math.cos(a) * r, 0.1 + (0.3 - r) * 0.35 + rnd() * 0.03, Math.sin(a) * r);
-    o.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+  const rnd = rng(7);
+  const c = new Color();
+  const tone = new Color(p.token);
+  for (let i = 0; i < HEAPED + SPILLED; i++) {
+    const loose = i >= HEAPED;
+    const a = loose ? rnd() * Math.PI * 2 : i * 2.39996;
+    const r = loose ? 0.52 + rnd() * 0.42 : Math.sqrt((i + 0.5) / HEAPED) * 0.315;
+    const s = 0.92 + rnd() * 0.2;
+    if (loose) {
+      o.position.set(Math.cos(a) * r, 0.024, Math.sin(a) * r * 0.6 + 0.15);
+      o.rotation.set(0, rnd() * 3, 0);
+    } else {
+      o.position.set(Math.cos(a) * r, 0.155 + 0.105 * (1 - (r / 0.33) ** 2) + rnd() * 0.022, Math.sin(a) * r);
+      o.rotation.set((rnd() - 0.5) * 1.5, rnd() * 3, (rnd() - 0.5) * 1.5);
+    }
+    o.scale.set(0.082 * s, 0.048 * s, 0.082 * s);
     o.updateMatrix();
-    kib.setMatrixAt(n, o.matrix);
+    set.setMatrixAt(i, o.matrix);
+    set.setColorAt(i, c.copy(tone).multiplyScalar(0.86 + rnd() * 0.26));
   }
-  for (; n < 70; n++) {
-    const a = rnd() * 6.283;
-    const r = 0.5 + rnd() * 0.45;
-    o.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r * 0.6 + 0.15);
-    o.rotation.set(0, rnd() * 3, 0);
-    o.updateMatrix();
-    kib.setMatrixAt(n, o.matrix);
-  }
-  kib.count = spill ? 70 : 62;
-  kib.castShadow = true;
-  g.add(kib);
+  set.count = spill ? HEAPED + SPILLED : HEAPED;
+  many(set, g, true);
+  // what is under the heap, so the dish never shows through it
+  const under = std(p.token, { roughness: 0.9 });
+  under.color.multiplyScalar(0.55);
+  const heap = mesh(new SphereGeometry(0.325, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2), under, 0, 0.13, 0, g);
+  heap.castShadow = false;
+  heap.scale.y = 0.27;
   return g;
 }
 
-/** The bag of tokens, 1.1 tall, its label facing the visitor. */
-export function bag(p: Palette, label: BagLabel, fonts: Fonts, parent: Object3D) {
-  const art = texture(512, 720, (x, w) => {
+/** The bag's front, painted: the label, and the folds of the seal and the foot. */
+const bagFront = (p: Palette, label: BagLabel, fonts: Fonts) =>
+  texture(1024, 1440, (x) => {
+    x.scale(2, 2);
+    const w = 512;
     x.fillStyle = p.token;
     x.fillRect(0, 0, w, 720);
+    x.fillStyle = p.bagFold;
+    x.fillRect(0, 84, w, 2.5);
+    x.fillRect(0, 700, w, 2);
     x.fillStyle = p.label;
     x.beginPath();
     x.roundRect(46, 150, w - 92, 420, 28);
@@ -110,44 +94,124 @@ export function bag(p: Palette, label: BagLabel, fonts: Fonts, parent: Object3D)
     x.font = `600 34px ${fonts.sans}`;
     x.fillText(label.weight, w / 2, 640);
   });
-  const kraft = std(p.kraft);
-  const m = mesh(new BoxGeometry(0.78, 1.1, 0.34), [kraft, kraft, kraft, kraft, new MeshStandardMaterial({ map: art, roughness: 0.8 }), kraft], 0, 0.55, 0, parent);
-  m.rotation.set(0, 0.32, 0.06);
-  return m;
+
+/** The bag of tokens, 1.1 tall, standing on its foot: a filled pouch with a crimped, saw-edged seal. */
+export function bag(p: Palette, kit: Kit, label: BagLabel, fonts: Fonts) {
+  const group = new Group();
+  kit.contact(group, 1.15, 0.72, 0.55);
+  const pouch = bend(new BoxGeometry(0.78, 1.1, 0.34, 40, 44, 6), (v) => {
+    const u = v.x / 0.39; // -1 … 1 across
+    const t = (v.y + 0.55) / 1.1; // 0 at the foot, 1 at the top
+    const w = v.z / 0.17; // -1 at the back, 1 at the front
+    const seal = smooth(0.8, 0.89, t);
+    const belly = Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12)) ** 0.7;
+    // full in the middle, closing to the thin seal
+    const close = smooth(0.52, 0.89, t);
+    const deep = 0.17 * (0.78 + 0.42 * belly * (1 - 0.75 * Math.abs(u) ** 3));
+    v.z = w * (deep * (1 - close) + 0.012 * close);
+    // creases fanning down from the seal and up from the foot, and the ridges pressed into the seal
+    if (Math.abs(w) > 0.9) {
+      const top = Math.sin(u * 13 + t * 5) * 0.007 * smooth(0.55, 0.8, t) * (1 - seal);
+      const foot = Math.sin(u * 9 - 1) * 0.004 * (1 - smooth(0, 0.2, t));
+      v.z += Math.sign(w) * (top + foot + Math.sin(t * 330) * 0.0022 * seal);
+    }
+    v.x *= 1 - 0.045 * belly * (1 - seal) - 0.02 * (1 - t);
+    // the folded sides
+    if (Math.abs(u) > 0.99) v.x -= Math.sign(u) * 0.05 * (1 - Math.abs(w)) * smooth(0, 0.25, t) * (1 - seal);
+    if (t > 0.999) v.y += Math.abs(((u * 13 + 100) % 1) - 0.5) * 0.03 - 0.008;
+  });
+  const kraft = kit.glow(p.kraft, 0.08);
+  const front = kit.glow("white", 0.3, { map: bagFront(p, label, fonts), roughness: 0.62 });
+  mesh(pouch, [kraft, kraft, kraft, kraft, front, kraft], 0, 0.55, 0, group).rotation.x = -0.02;
+  group.rotation.y = 0.32;
+  return group;
 }
 
-/** A picture in a pale frame, `w` × 0.8 `w` units, with the soft shadow it leaves on the wall behind it. */
-export function picture(p: Palette, src: string, w: number) {
-  const art = texture(600, 480, (x) => {
+const rect = <T extends Path>(s: T, w: number, h: number): T => {
+  s.moveTo(-w / 2, -h / 2);
+  s.lineTo(w / 2, -h / 2);
+  s.lineTo(w / 2, h / 2);
+  s.lineTo(-w / 2, h / 2);
+  s.closePath();
+  return s;
+};
+/** A flat ring: `w` × `h` with a `iw` × `ih` window. */
+const ring = (w: number, h: number, iw: number, ih: number) => {
+  const s = rect(new Shape(), w, h);
+  s.holes.push(rect(new Path(), iw, ih));
+  return s;
+};
+
+/**
+ * A picture in a moulded frame, `w` × 0.8 `w` units, its print set back behind a mat, with the soft
+ * shadow it leaves on the wall behind it. Nothing in it takes or casts the sun's shadow (the soft
+ * shadow map draws whatever receives too): a picture must leave none on the floor.
+ */
+export function picture(p: Palette, kit: Kit, src: string, w: number) {
+  const PW = 1056;
+  const PH = 816;
+  const art = texture(PW, PH, (x) => {
     x.fillStyle = p.mat;
-    x.fillRect(0, 0, 600, 480);
+    x.fillRect(0, 0, PW, PH);
   });
   const img = new Image();
   img.src = src;
   const ready = img
     .decode()
     .then(() => {
-      (art.image as HTMLCanvasElement).getContext("2d")?.drawImage(img, 36, 36, 528, 408);
+      const x = (art.image as HTMLCanvasElement).getContext("2d");
+      if (!x) return;
+      x.drawImage(img, 0, 0, PW, PH);
+      // the mat's edge shades the top and the left of the print
+      for (const [tx, ty] of [[0, 26], [20, 0]]) {
+        const g = x.createLinearGradient(0, 0, tx, ty);
+        g.addColorStop(0, p.matShade);
+        g.addColorStop(1, "transparent");
+        x.fillStyle = g;
+        x.fillRect(0, 0, PW, PH);
+      }
       art.needsUpdate = true;
     })
     .catch(() => {});
-  const edge = std(p.frame, { roughness: 0.6 });
-  const frame = new Mesh(new BoxGeometry(w, w * 0.8, 0.05), [edge, edge, edge, edge, new MeshStandardMaterial({ map: art, roughness: 0.7 }), edge]);
-  const blur = texture(128, 128, (x, tw, th) => {
-    x.filter = "blur(10px)";
-    x.fillStyle = p.wallShadow;
-    x.fillRect(18, 18, tw - 36, th - 36);
+  const h = w * 0.8;
+  const b = w * 0.045; // the frame's width
+  const frame = new Group();
+  const mould = new ExtrudeGeometry(ring(w - b * 0.5, h - b * 0.5, w - b * 2, h - b * 2), {
+    depth: 0.035, bevelEnabled: true, bevelThickness: b * 0.32, bevelSize: b * 0.25, bevelSegments: 4,
   });
-  const shadow = new Mesh(new PlaneGeometry(w * 1.3, w * 0.8 * 1.35), new MeshBasicMaterial({ map: blur, transparent: true, depthWrite: false, fog: false }));
+  mould.translate(0, 0, -0.01);
+  mesh(mould, kit.glow(p.frame, 0.34, { roughness: 0.55 }), 0, 0, 0, frame, false);
+  const print = { w: w * 0.88, h: h * 0.85 };
+  const mat = new ExtrudeGeometry(ring(w - b * 1.6, h - b * 1.6, print.w, print.h), {
+    depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelOffset: -0.004, bevelSegments: 1,
+  });
+  mesh(mat, kit.glow(p.mat, 0.4), 0, 0, 0.006, frame, false);
+  mesh(new PlaneGeometry(print.w, print.h), kit.glow("white", 0.42, { map: art, roughness: 0.6 }), 0, 0, 0.002, frame, false);
+  // drawn as the shadow of a square left out of the canvas: Safari has no canvas filter
+  const blur = texture(160, 160, (x) => {
+    x.shadowColor = p.wallShadow;
+    x.shadowBlur = 22;
+    x.shadowOffsetX = 400;
+    x.fillRect(28 - 400, 28, 104, 104);
+  });
+  const shadow = unaimed(new Mesh(new PlaneGeometry(w * 1.5, h * 1.55), new MeshBasicMaterial({ map: blur, transparent: true, opacity: 0, depthWrite: false, fog: false })));
   return { frame, shadow, ready };
 }
 
-/** The pendant lamp: a yellow cone shade on a long cord, its bulb dark until the room light is on. */
-export function lamp(p: Palette, parent: Object3D) {
-  const shadeMat = std(p.yellow, { roughness: 0.5, side: DoubleSide, emissive: p.yellow, emissiveIntensity: 0 });
+/** The pendant lamp on a long cord: a spun yellow shade with a pale inside, its bulb dark until the room light is on. */
+export function lamp(p: Palette, kit: Kit) {
+  const shade = new Group();
+  const outside = [[0.026, 0.205], [0.034, 0.196], [0.06, 0.17], [0.13, 0.095], [0.2, 0.02], [0.252, -0.036], [0.262, -0.046], [0.264, -0.053], [0.257, -0.058]];
+  mesh(lathe(outside, 72, 30), kit.glow(p.yellow, 0.5, { roughness: 0.38 }), 0, 0, 0, shade, false);
+  const inside = [[0.257, -0.058], [0.246, -0.046], [0.19, 0.012], [0.12, 0.086], [0.05, 0.16], [0, 0.175]];
+  mesh(lathe(inside, 72), kit.glow(p.yellow, 0.72, { roughness: 0.7, side: DoubleSide }), 0, 0, 0, shade, false);
+  const cord = new CylinderGeometry(0.008, 0.008, 3, 8);
+  cord.translate(0, 1.7, 0);
+  const cap = lathe([[0, 0.262], [0.012, 0.258], [0.028, 0.236], [0.031, 0.2], [0.031, 0.196]], 28);
+  const socket = new CylinderGeometry(0.03, 0.034, 0.07, 24);
+  socket.translate(0, 0.085, 0);
+  mesh(merge([cord, cap, socket]), std(p.cord, { roughness: 0.5 }), 0, 0, 0, shade, false);
   const glass = new MeshBasicMaterial({ color: p.bulb });
-  const cord = mesh(new CylinderGeometry(0.008, 0.008, 3, 6), std(p.cord), 0, 1.6, 0, parent, false);
-  const shade = mesh(new ConeGeometry(0.26, 0.24, 40, 1, true), shadeMat, 0, 0.08, 0, parent, false);
-  const bulb = mesh(new SphereGeometry(0.075, 20, 14), glass, 0, -0.03, 0, parent, false);
-  return { cord, shade, bulb, shadeMat, glass };
+  mesh(lathe([[0, -0.108], [0.03, -0.103], [0.06, -0.078], [0.073, -0.04], [0.066, -0.004], [0.042, 0.032], [0.028, 0.058]], 32, 24), glass, 0, 0, 0, shade, false);
+  return { shade, glass };
 }

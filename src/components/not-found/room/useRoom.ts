@@ -75,18 +75,23 @@ export function useRoom({ root, host, measure, label, onMount }: Options): RefOb
       next.className = "nf-gl";
       const W = page.clientWidth;
       const H = page.clientHeight;
+      // set before the room is made (it takes a few frames), so a resize meanwhile builds it again
+      const before = built;
+      built = { W, H };
       try {
-        const made = mountRoom(next, { W, H, phone: W <= PHONE_MAX, ...boxes, palette: readPalette(), label: latest.current.label, fonts, pictures: PICTURES });
+        const made = await mountRoom(next, { W, H, phone: W <= PHONE_MAX, ...boxes, palette: readPalette(), label: latest.current.label, fonts, pictures: PICTURES });
+        // overtaken, or the page left, while it was being made
+        if (gone || id !== builds) return made.dispose();
         room.current?.dispose();
         canvas?.remove();
         into.append(next);
         canvas = next;
         room.current = made;
-        built = { W, H };
         page.dataset.room = "on";
         latest.current.onMount?.();
       } catch {
         // no WebGL after all (mountRoom freed its context): the plain room stays
+        if (id === builds) built = before;
       }
     };
 

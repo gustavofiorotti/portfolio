@@ -96,6 +96,19 @@ describe("useRoom", () => {
     Reflect.deleteProperty(document, "fonts");
   });
 
+  it("throws away a room that a resize overtook while it was being made", async () => {
+    const slow = fakeRoom();
+    let finish = (_: ReturnType<typeof fakeRoom>) => {};
+    mountRoom.mockImplementationOnce(() => new Promise((ok) => (finish = ok))).mockImplementation(fakeRoom);
+    const { getByTestId } = render(<Page />);
+    await waitFor(() => expect(mountRoom).toHaveBeenCalledTimes(1));
+    resize(900, 900);
+    await waitFor(() => expect(mountRoom).toHaveBeenCalledTimes(2));
+    finish(slow);
+    await waitFor(() => expect(slow.dispose).toHaveBeenCalled());
+    expect(getByTestId("page").querySelectorAll("canvas.nf-gl")).toHaveLength(1);
+  });
+
   it("keeps the plain room when the 3D fails to start", async () => {
     mountRoom.mockImplementation(() => {
       throw new Error("no context");

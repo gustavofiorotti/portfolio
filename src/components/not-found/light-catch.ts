@@ -3,7 +3,8 @@
  * and lights a little around itself, flickers, goes out, comes on again with its halo, and then the
  * whole room lights up at once, evenly, never spreading from a point (Gustavo, 22/12). Without the
  * lamp in the picture there is nothing to catch: the room just lights up. Reduced motion: lit at once,
- * no flicker. The bulb comes on three times in all, never more than three flashes in a second.
+ * no flicker. The bulb comes on three times in all, never more than three flashes in a second; switched
+ * on again within REST_MS, the bulb is still warm and the room lights up without the flicker.
  */
 
 /** The bulb's glow (0 … 1) at each moment (ms from the switch), straight lines between them. */
@@ -21,6 +22,8 @@ export const BULB_STEPS: ReadonlyArray<readonly [number, number]> = [
 export const CATCH_MS = BULB_STEPS[BULB_STEPS.length - 1][0];
 /** The flat fade of the dark, the whole room at once (ms). */
 export const FADE_MS = 240;
+/** The bulb only catches again this long (ms) after the last time it was switched on. */
+export const REST_MS = 1200;
 const easeOut = (p: number) => 1 - (1 - p) ** 3;
 
 function bulbAt(ms: number) {

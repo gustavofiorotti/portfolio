@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { CATCH_MS, FADE_MS, catchAt, drawBulb, openHalo } from "./light-catch";
+import { CATCH_MS, FADE_MS, REST_MS, catchAt, drawBulb, openHalo } from "./light-catch";
 import { tokenRgb } from "./scene-utils";
 import type { Room } from "./room/room-scene";
 
@@ -52,6 +52,9 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
   const dark = useRef(1);
   // the room light catching: when it was switched on (performance.now)
   const catching = useRef<number | null>(null);
+  // the last time it was switched on, and whether the bulb flickers before the room this time
+  const lastOn = useRef(-Infinity);
+  const flickers = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
   const ref = useRef({ band, onFace });
   useEffect(() => {
@@ -109,10 +112,11 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
       const r = room.current;
       // the light catching: the bulb comes on alone, flickers, takes, then the dark fades out evenly, everywhere at once
       let bulb = 0;
-      const lamp = catching.current !== null && r ? r.lamp() : null;
+      const lamp = catching.current !== null && r && flickers.current ? r.lamp() : null;
       if (catching.current !== null && darkTarget.current === 0 && !reduce) {
         const c = catchAt(now - catching.current, !!lamp?.shown);
-        dark.current = c.dark;
+        // without the flicker it goes on from however dark it is now, never back to the dark first
+        dark.current = lamp?.shown ? c.dark : Math.min(dark.current, c.dark);
         bulb = c.bulb;
         if (c.done) catching.current = null;
       } else {
@@ -222,10 +226,14 @@ export function useDarkRoom({ root, band, faceBox, room, reduce, phone, onFace }
   }, []);
   const lightUp = () => {
     darkTarget.current = 0;
-    catching.current = performance.now();
+    const now = performance.now();
+    // on and off again quickly: no flicker, or it would flash more than three times in a second
+    flickers.current = !reduce && now - lastOn.current >= REST_MS && !!room.current?.lamp().shown;
+    lastOn.current = now;
+    catching.current = now;
     // the text (and the page behind it, <html>) turns to ink with the room, once the bulb has caught
     // (only when there is a lamp to catch)
-    const wait = !reduce && room.current?.lamp().shown ? CATCH_MS : 0;
+    const wait = flickers.current ? CATCH_MS : 0;
     document.documentElement.style.setProperty("--ink-on", `${FADE_MS}ms ease-out ${wait}ms`);
     wakeRef.current();
     return wait;

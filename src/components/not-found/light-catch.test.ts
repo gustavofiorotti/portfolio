@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATCH_MS, FADE_MS, catchAt } from "./light-catch";
+import { CATCH_MS, FADE_MS, REST_MS, catchAt } from "./light-catch";
 
 const run = (lamp = true) => Array.from({ length: (CATCH_MS + FADE_MS) / 10 + 1 }, (_, i) => ({ ms: i * 10, ...catchAt(i * 10, lamp) }));
 
@@ -39,6 +39,21 @@ describe("the room light catching", () => {
     }
     expect(starts).toHaveLength(3);
     for (const s of starts) expect(starts.filter((x) => x >= s && x < s + 1000).length).toBeLessThanOrEqual(3);
+  });
+
+  it("nor does the bulb when it is switched off and on again as soon as it may catch once more", () => {
+    // the first catch cut off at any moment, or run in full, and the next REST_MS after it began
+    for (let cut = 50; cut <= REST_MS; cut += 50) {
+      const starts: number[] = [];
+      let low = true;
+      for (let ms = 0; ms < REST_MS + CATCH_MS; ms += 10) {
+        const bulb = ms < cut ? catchAt(ms, true).bulb : ms < REST_MS ? 0 : catchAt(ms - REST_MS, true).bulb;
+        if (low && bulb > 0.9) starts.push(ms);
+        if (bulb > 0.9) low = false;
+        if (bulb < 0.5) low = true;
+      }
+      for (const s of starts) expect(starts.filter((x) => x >= s && x < s + 1000).length).toBeLessThanOrEqual(3);
+    }
   });
 
   it("without the lamp in the picture there is nothing to catch: the room lights up at once", () => {

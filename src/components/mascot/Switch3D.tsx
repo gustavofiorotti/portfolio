@@ -8,6 +8,9 @@ import { COLORS, KEY, PAD, PLATE, WELL, tiltFor } from "./switch-model";
 
 const DIST = 300; // camera distance in px: a little perspective on the rocker, the plate face 1:1
 
+/** The canvas's fade-in (globals.css, .mascot-canvas). */
+const CANVAS_FADE_MS = 450;
+
 /** A rounded rectangle centred on the origin (optionally only the top or bottom corners rounded). */
 function rounded(w: number, h: number, r: number, corners: "all" | "top" | "bottom" = "all", s = new THREE.Shape()) {
   const x = -w / 2, y = -h / 2;
@@ -57,6 +60,7 @@ export function Switch3D({ dark, still }: { dark: boolean; still: boolean }) {
   const button = useRef<HTMLElement | null>(null);
   const angle = useRef<number | null>(null);
   const drawn = useRef(false);
+  const handover = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const geo = useMemo(() => {
     const plate = rounded(PLATE.w, PLATE.h, PLATE.r);
@@ -98,6 +102,7 @@ export function Switch3D({ dark, still }: { dark: boolean; still: boolean }) {
     events.forEach((e) => el.addEventListener(e, kick));
     return () => {
       events.forEach((e) => el.removeEventListener(e, kick));
+      clearTimeout(handover.current);
       delete document.documentElement.dataset.switch3d;
     };
   }, [invalidate]);
@@ -149,7 +154,11 @@ export function Switch3D({ dark, still }: { dark: boolean; still: boolean }) {
       camera.updateProjectionMatrix();
       if (!drawn.current) {
         drawn.current = true;
-        document.documentElement.dataset.switch3d = "on";
+        // the button keeps its own paint until the canvas has faded in over it: gone at once, the
+        // switch blinked out and back as Bobby arrived
+        handover.current = setTimeout(() => {
+          document.documentElement.dataset.switch3d = "on";
+        }, CANVAS_FADE_MS);
       }
     },
   });

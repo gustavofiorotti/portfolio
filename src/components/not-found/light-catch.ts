@@ -10,18 +10,18 @@
 /** The bulb's glow (0 … 1) at each moment (ms from the switch), straight lines between them. */
 export const BULB_STEPS: ReadonlyArray<readonly [number, number]> = [
   // on, alone, with its halo
-  [0, 0], [50, 1], [180, 1],
+  [0, 0], [45, 1], [155, 1],
   // a flicker
-  [205, 0.3], [230, 0.3], [255, 1], [330, 1],
+  [178, 0.3], [200, 0.3], [222, 1], [285, 1],
   // out
-  [365, 0], [515, 0],
+  [315, 0], [440, 0],
   // and on again, held a moment before the room follows
-  [580, 1], [800, 1],
+  [495, 1], [690, 1],
 ];
-/** The bulb on its own, before the room lights up (ms); with FADE_MS, the room is fully lit in 1 s. */
+/** The bulb on its own, before the room lights up (ms); with FADE_MS, the room is fully lit in under 0.9 s. */
 export const CATCH_MS = BULB_STEPS[BULB_STEPS.length - 1][0];
 /** The flat fade of the dark, the whole room at once (ms). */
-export const FADE_MS = 200;
+export const FADE_MS = 180;
 /** The bulb only catches again this long (ms) after the last time it was switched on. */
 export const REST_MS = 1200;
 const easeOut = (p: number) => 1 - (1 - p) ** 3;

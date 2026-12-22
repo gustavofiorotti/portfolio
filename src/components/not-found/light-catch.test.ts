@@ -8,11 +8,11 @@ describe("the room light catching", () => {
     const bulb = (ms: number) => catchAt(ms, true).bulb;
     expect(bulb(0)).toBe(0);
     expect(bulb(120)).toBe(1);
-    expect(bulb(215)).toBeCloseTo(0.3);
-    expect(bulb(300)).toBe(1);
-    expect(bulb(450)).toBe(0);
-    expect(bulb(700)).toBe(1);
-    expect(CATCH_MS + FADE_MS).toBeLessThanOrEqual(1000);
+    expect(bulb(190)).toBeCloseTo(0.3);
+    expect(bulb(250)).toBe(1);
+    expect(bulb(380)).toBe(0);
+    expect(bulb(600)).toBe(1);
+    expect(CATCH_MS + FADE_MS).toBeLessThan(900);
     for (const { ms, dark } of run()) if (ms < CATCH_MS) expect(dark).toBe(1);
   });
 

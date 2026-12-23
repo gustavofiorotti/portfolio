@@ -1,4 +1,5 @@
-import { createMachines, machineSolids, publishMachines, rollerHits, stepChase, stepMachines, type Machines } from "./machines";
+import { createMachines, inFan, machineSolids, publishMachines, rollerHits, stepChase, stepMachines, type Machines } from "./machines";
+import { isOn, type Ride } from "./lifts";
 import { overlaps, sweep } from "./physics";
 import * as T from "./tuning";
 import type { GameView, Hazard, LevelData, Rect } from "./types";
@@ -14,6 +15,8 @@ export type Sim = {
   boxes: Box[];
   machines: Machines;
   checkpoint: number;
+  /** Circuits as they were at the checkpoint: coming back finds them that way. */
+  circuits: string[];
   coyote: number;
   buffer: number;
   jumpHeld: boolean;
@@ -38,6 +41,7 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
     boxes: spawnBoxes(level),
     machines: createMachines(level),
     checkpoint: 0,
+    circuits: [],
     coyote: 0,
     buffer: 0,
     jumpHeld: false,
@@ -85,7 +89,7 @@ export function respawn(sim: Sim) {
   const at = sim.level.checkpoints[sim.checkpoint] ?? sim.level.start;
   sim.boxes = spawnBoxes(sim.level);
   const { outrun } = sim.machines;
-  sim.machines = createMachines(sim.level);
+  sim.machines = createMachines(sim.level, sim.circuits);
   // a chase he outran stays outrun, unless he is back inside it
   sim.level.chases.forEach((c, i) => { if (outrun.has(i) && at.x >= c.endX) sim.machines.outrun.add(i); });
   sim.deadFor = sim.coyote = sim.buffer = 0;
@@ -129,7 +133,8 @@ export function step(sim: Sim, input: Input) {
   }
 
   const ending = sim.endingFor !== null;
-  stepMachines(level, sim.machines, [bodyOf(sim), ...sim.boxes]);
+  const rides = stepMachines(level, sim.machines, [bodyOf(sim), ...sim.boxes]);
+  ride(sim, rides);
   moveBoxes(sim);
   moveGufi(sim, ending ? NO_INPUT : input, pressed && !ending);
 
@@ -151,7 +156,10 @@ export function step(sim: Sim, input: Input) {
     sim.happyFor = T.HAPPY_TIME;
   });
   level.checkpoints.forEach((c, i) => {
-    if (i > sim.checkpoint && g.grounded && g.x >= c.x) sim.checkpoint = i;
+    // by height too: a side way over or under a checkpoint is not that checkpoint
+    if (i <= sim.checkpoint || !g.grounded || g.x < c.x || g.x > c.x + T.CHECKPOINT_REACH || Math.abs(g.y - c.y) > T.CHECKPOINT_REACH) return;
+    sim.checkpoint = i;
+    sim.circuits = [...sim.machines.circuits];
   });
 
   finish(sim);
@@ -161,6 +169,24 @@ export function step(sim: Sim, input: Input) {
   g.mood =
     ending || sim.happyFor > 0 ? "happy" : g.pushing ? "strain" : hunted || g.vy < -T.MAX_FALL * 0.7 ? "scared" : "calm";
   publish(sim);
+}
+
+/** Lifts carry whoever stands on them, Gufi and boxes alike. */
+function ride(sim: Sim, rides: Ride[]) {
+  const solids = solidsOf(sim);
+  for (const { rect, dx, dy } of rides) {
+    if (!dx && !dy) continue;
+    const g = sim.view.gufi;
+    const onIt = isOn(bodyOf(sim), rect) && g.vy <= 0;
+    for (const box of sim.boxes) {
+      if (!isOn(box, rect)) continue;
+      box.y += dy;
+      box.x += sweep(box, "x", dx, [...solids, ...sim.boxes.filter((b) => b !== box)]);
+    }
+    if (!onIt) continue;
+    g.y += dy;
+    g.x += sweep(bodyOf(sim), "x", dx, [...solids, ...sim.boxes]);
+  }
 }
 
 const solidsOf = (sim: Sim): Rect[] => [...sim.level.solids, ...machineSolids(sim.level, sim.machines)];
@@ -224,7 +250,8 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
   }
   if (movedX !== wantedX) g.vx = movedX / T.STEP;
 
-  g.vy = Math.max(-T.MAX_FALL, g.vy - (g.vy > 0 ? T.GRAVITY : T.FALL_GRAVITY) * T.STEP);
+  if (inFan(sim.level, sim.view.time, bodyOf(sim))) g.vy = Math.min(Math.max(g.vy, T.FAN_RISE), g.vy + T.FAN_PUSH * T.STEP);
+  else g.vy = Math.max(-T.MAX_FALL, g.vy - (g.vy > 0 ? T.GRAVITY : T.FALL_GRAVITY) * T.STEP);
   const wantedY = g.vy * T.STEP;
   const movedY = sweep(bodyOf(sim), "y", wantedY, [...solids, ...sim.boxes]);
   g.y += movedY;
@@ -253,6 +280,6 @@ function finish(sim: Sim) {
 
 function publish(sim: Sim) {
   sim.view.boxes = sim.boxes.map(({ id, x, y }) => ({ id, x, y }));
-  publishMachines(sim.level, sim.machines, sim.view);
+  publishMachines(sim.level, sim.machines, sim.view, bodyOf(sim));
   sim.view.hazards = sim.level.hazards.map((h) => ({ id: h.id, active: hazardActive(h, sim.view.time) }));
 }

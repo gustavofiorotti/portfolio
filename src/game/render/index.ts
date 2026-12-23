@@ -249,7 +249,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (tokens.taken && !still) puffs.sparks(time, tokens.taken.x, tokens.taken.y, 12, 1.7);
       sparks.draw(next, time, dt, puffs, still);
       const got = next.tokens.filter((t) => t.taken).length;
-      const joy = next.bobby.joy;
+      const { joy } = next.bobby;
       crumbles.draw(from, next, alpha, cut, time, puffs, still);
       doors.draw(from, next, alpha, cut, time, dt, puffs, still);
       rollers.draw(from, next, alpha, cut, time, puffs, still);

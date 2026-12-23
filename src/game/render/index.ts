@@ -29,6 +29,7 @@ const QUALITY = {
 };
 
 const EMBER = new THREE.Color("#ff8a3a");
+const HIS = new THREE.Color("#ffdcc4");
 const ARC = new THREE.Color("#8fc0ff");
 const WARM = new THREE.Color("#ffb066");
 
@@ -156,6 +157,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     for (const s of sparks.lamps) if (s.power > 0.02) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 6, color: ARC, power: s.power * 3.4 });
     const near = tokens.nearest(gufi.center.x);
     if (near) lamps.push({ x: near.x, y: near.y, z: 0.5, reach: 1.9, color: EMBER, power: 0.5 });
+    // the bit of light that came down with him, given back as the place wakes up
+    const carried = 1 - THREE.MathUtils.smoothstep(air.uLight.value, 0.25, 0.95);
+    if (carried > 0) lamps.push({ x: gufi.center.x + 0.15, y: gufi.center.y + 0.75, z: gufi.group.position.z + 0.9, reach: 3.4, color: HIS, power: 1.5 * carried });
     lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: state === "sad" ? 1.5 : 1.9 + joy * 1.5 });
     for (const f of fans.lamps) lamps.push({ x: f.position.x, y: f.position.y, z: f.position.z, reach: 4.5, color: EMBER, power: f.power * 1.5 });
     for (const s of circuits.lamps) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 3.2, color: s.color, power: s.power });
@@ -201,7 +205,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       const over = still || seconds >= ARRIVAL;
       if (over && arriving) touchdown = !still;
       arriving = over ? null : { from, seconds };
-      return over;
+      // before the first frame there is no camera yet, and he is still on the logo anyway
+      const to = warm ? onScreen(camera, g.x, g.y, GUFI_SIZE, size.width, size.height) : from;
+      const { x, y, size: across } = over ? { ...to } : flight(from, to, seconds);
+      return { x, y, size: across, landed: over };
     },
     // the opening lands the header's Gufi here: same framing as the first frame, on a camera of its own
     locate(view: GameView) {
@@ -269,6 +276,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       aim(camera, rig, time, still);
       front.visible = !arriving;
       if (arriving) hang(arriving.from, arriving.seconds);
+      front3.copy(gufi.center).project(camera);
+      air.uDawn.value.set((front3.x + 1) / 2, (front3.y + 1) / 2, camera.aspect, g.x);
       if (next.dark) {
         dark.x = from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x;
         dark.power = Math.min(1, dark.power + dt * 1.6);

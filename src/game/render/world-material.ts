@@ -44,6 +44,7 @@ const fragment = /* glsl */ `
     float open = gaps(vP);
     float key = max(facing, 0.0);
     if (key > 0.0) key *= open * unshadowedSoft(vP + n * 0.05);
+    key *= piercing(gl_FragCoord.xy / uView);
     // light bounced by the lit floor and the bright haze behind: what draws the edges of a dark shape
     float edge = pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 3.0);
     vec3 fill = mix(uLow * 0.4, uHigh * 0.42, n.y * 0.5 + 0.5) * (0.75 + 0.25 * stain.g);

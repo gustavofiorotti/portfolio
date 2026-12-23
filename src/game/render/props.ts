@@ -124,10 +124,10 @@ export function halo(air: AirUniforms, color: string, size: number): THREE.Mesh<
   return mesh;
 }
 
-const BISCUIT = { color: "#d9812f", glow: 0.42, wear: 0.5 };
+const BISCUIT = { color: "#b5712f", glow: 0.12, wear: 0.7 };
 const CRUST = { color: "#8a4a17", glow: 0.12, wear: 0.4 };
 
-/** A dog biscuit: a bone with two knobs at each end and three holes, glowing like something kept warm. */
+/** A dog biscuit: a bone with two knobs at each end and three holes, barely warmer than what is around it: found, not collected. */
 function kibble(): THREE.BufferGeometry {
   const b = new Builder().slab(0.4, 0.15, 0.12, 0.03, BISCUIT, {});
   for (const x of [-1, 1]) for (const y of [-1, 1]) b.add(new THREE.CylinderGeometry(0.098, 0.098, 0.13, 20), BISCUIT, { x: x * 0.2, y: y * 0.075, rx: Math.PI / 2 });
@@ -170,7 +170,7 @@ export class Tokens {
   constructor(level: LevelData, material: THREE.Material, air: AirUniforms) {
     this.items = level.tokens.map((t) => {
       const mesh = new THREE.Mesh(this.geometry, material);
-      const glow = halo(air, "#ff9d45", 1.25);
+      const glow = halo(air, "#ff9d45", 0.8);
       this.group.add(mesh, glow);
       return { x: t.x, y: t.y, mesh, glow, taken: false, since: 0 };
     });
@@ -192,10 +192,10 @@ export class Tokens {
       // a little hop up, then into his fur
       const pull = k * k * k;
       it.mesh.position.set(it.x + (to.x - it.x) * pull, it.y + bob + Math.sin(k * Math.PI) * 0.45 + (to.y - it.y) * pull, 0);
-      it.mesh.rotation.set(0.25, still ? 0.5 : Math.sin(time * 1.1 + i * 1.7) * 0.6 + k * 9, 0.38);
+      it.mesh.rotation.set(0.25, still ? 0.5 : Math.sin(time * 0.7 + i * 1.7) * 0.18 + k * 4, 0.38);
       it.mesh.scale.setScalar((1 + Math.sin(k * Math.PI) * 0.25) * (1 - k * k * 0.85));
       it.glow.position.copy(it.mesh.position);
-      it.glow.material.uniforms.uGain.value = (0.75 + (still ? 0 : Math.sin(time * 2.3 + i) * 0.12)) * (1 + Math.sin(k * Math.PI) * 1.4) * (1 - k);
+      it.glow.material.uniforms.uGain.value = (0.42 + (still ? 0 : Math.sin(time * 2.3 + i) * 0.12)) * (1 + Math.sin(k * Math.PI) * 1.4) * (1 - k);
     });
   }
   /** The nearest token still there, for the lamp it carries. */

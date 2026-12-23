@@ -43,9 +43,9 @@ const furVertex = /* glsl */ `
   }`;
 
 const LIT = /* glsl */ `
-  const float NIGHT = 0.2; // with the lights out he is still faintly there
+  const float NIGHT = 0.42; // with the lights out he keeps a little light of his own
   uniform vec3 uColor, uRim;
-  uniform float uTwoTone, uFill, uLogo;
+  uniform float uTwoTone, uFill, uLogo, uCarry;
   varying vec3 vNor, vView, vDir, vP;
   varying float vOpen;
   vec3 coat() { return uTwoTone > 0.5 ? mix(uRim, uColor, smoothstep(0.42, 0.66, vDir.z)) : uColor; }
@@ -80,7 +80,7 @@ const furFragment = /* glsl */ `
     float rim = pow(max(0.0, 1.0 - abs(dot(G, normalize(vView)))), 1.7) * (0.35 + 0.65 * vT);
     float behind = clamp(dot(G, uDir) * 0.7 + 0.4, 0.0, 1.0);
     col += (coat() * 1.1 + vec3(0.035, 0.028, 0.026)) * uKey * rim * behind * (0.5 + 0.5 * vOpen) * 1.7;
-    gl_FragColor = posed(finishAt(col, 1.0, max(uLight, NIGHT)), n, ao * mix(0.9, 1.1, vShade));
+    gl_FragColor = posed(finishAt(col, 1.0, max(uLight, uCarry * NIGHT)), n, ao * mix(0.9, 1.1, vShade));
   }`;
 
 const skinVertex = /* glsl */ `
@@ -99,7 +99,7 @@ const skinFragment = /* glsl */ `
   #define STEPS 1
   ${AIR}
   ${LIT}
-  void main() { gl_FragColor = posed(finishAt(coat() * light(normalize(vNor)) * 0.7, 1.0, max(uLight, NIGHT)), normalize(vNor), 0.75); }`;
+  void main() { gl_FragColor = posed(finishAt(coat() * light(normalize(vNor)) * 0.7, 1.0, max(uLight, uCarry * NIGHT)), normalize(vNor), 0.75); }`;
 
 const eyeVertex = /* glsl */ `
   varying vec2 vUv;
@@ -170,6 +170,7 @@ export class Character {
       uTwoTone: { value: look.rim ? 1 : 0 },
       uFill: { value: look.fill },
       uLogo: { value: 0 },
+      uCarry: { value: look.rim ? 1 : 0 },
     };
     this.ball(this.body, RADIUS, look.strands, look.seed, this.own);
 

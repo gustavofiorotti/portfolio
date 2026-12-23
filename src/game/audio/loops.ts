@@ -71,10 +71,11 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
   const door = loop(s, out, { color: "brown", filter: "bandpass", freq: 260, q: 1.1, room: 0.3, grit: true, quiver: 13 });
   const roll = loop(s, out, { color: "brown", filter: "lowpass", freq: 420, q: 0.9, room: 0.2, grit: true, quiver: 4 });
   const dark = loop(s, out, { color: "brown", filter: "lowpass", freq: 160, q: 1.4, room: 0.3, grit: true, quiver: 5.5 });
-  const wind = loop(s, out, { color: "pink", filter: "bandpass", freq: 500, q: 2.2, room: 0.4 });
+  // the dark is somebody cleaning: a huge broom, stroke after stroke
+  const broom = loop(s, out, { color: "pink", filter: "bandpass", freq: 1100, q: 0.7, room: 0.5, quiver: 0.8 });
   const fan = loop(s, out, { color: "pink", filter: "bandpass", freq: 620, q: 0.6, room: 0.25, quiver: 11 });
   const lift = loop(s, out, { color: "brown", filter: "bandpass", freq: 210, q: 4, room: 0.2, grit: true, quiver: 21 });
-  const all = [drag, scrape, sparks, arc, slab, door, roll, dark, wind, fan, lift];
+  const all = [drag, scrape, sparks, arc, slab, door, roll, dark, broom, fan, lift];
 
   return {
     /** Returns how close the dark is: 0 when it is not after him, 1 when it touches him. */
@@ -168,9 +169,10 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
       dark.bend.to(120 + dread ** 2 * 520, now, 0.12);
       dark.quiver?.to(4 + dread * 6, now);
       dark.pan.to(-0.45 * (1 - dread), now);
-      wind.level.to(dread ** 2 * 0.3, now, cut);
-      wind.bend.to(420 + dread * 900 + Math.sin(view.time * 1.7) * 120, now);
-      wind.pan.to(-0.6 * (1 - dread * 0.8), now);
+      broom.level.to(dread ** 1.5 * 0.4, now, cut);
+      broom.bend.to(800 + dread * 1100, now);
+      broom.quiver?.to(0.75 + dread * 0.6, now, 0.3);
+      broom.pan.to(-0.6 * (1 - dread * 0.8), now);
       return dread;
     },
     hush(now: number) {

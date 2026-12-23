@@ -1,5 +1,5 @@
 import type { LevelData, Theme } from "../core/types";
-import { chime, TUNE } from "./music";
+import { chime, piece } from "./music";
 import { bell, clamp, Dial, hiss, hz, METAL, spot, tone, vary, WOOD, type Stage } from "./synth";
 
 type Bed = {
@@ -78,8 +78,7 @@ const BEDS: Record<Theme | "unknown", Bed> = {
     air: { freq: 260, q: 0.6, gain: 0.028 },
     every: [5, 12],
     detail: (s, out, at) => {
-      const from = Math.floor(Math.random() * 4) * 4;
-      TUNE.slice(from, from + 2 + Math.floor(Math.random() * 2)).forEach((n, i) => chime(s, out, at + i * 0.46, n - 12, 0.05, 1.7));
+      piece(Math.floor(Math.random() * 4)).forEach((n, i) => chime(s, out, at + i * 0.46, n - 12, 0.05, 1.7));
     },
   },
   unknown: {

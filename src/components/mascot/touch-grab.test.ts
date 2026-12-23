@@ -87,6 +87,12 @@ describe("touchGrab", () => {
     expect(phases).toEqual(["down", "lifted", "idle"]);
     expect(clicked).not.toHaveBeenCalled();
   });
+  it("takes clicks itself, or Chrome gives the touches near his edge to the card behind him", () => {
+    stop();
+    const listen = vi.spyOn(pad, "addEventListener");
+    start();
+    expect(listen.mock.calls.map(([type]) => type)).toContain("click");
+  });
   it("with reduced motion he is never picked up", () => {
     stop();
     start(false);

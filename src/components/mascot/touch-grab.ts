@@ -96,12 +96,16 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onPhase, canLift }: 
     // the poke, for the scene (and for whatever on the page waits for a tap)
     if (tap) pad.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
   };
+  // does nothing, but has to be there: Chrome moves a touch near the edge of something that takes no
+  // clicks to a clickable neighbour (the card behind him), and the page scrolled or the card opened
+  const clickable = () => {};
   const menu = (e: Event) => e.preventDefault(); // Android's long press
 
   pad.addEventListener("touchstart", start, { passive: false });
   pad.addEventListener("touchmove", go, { passive: false });
   pad.addEventListener("touchend", end);
   pad.addEventListener("touchcancel", end);
+  pad.addEventListener("click", clickable);
   pad.addEventListener("contextmenu", menu);
   return () => {
     drop();
@@ -109,6 +113,7 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onPhase, canLift }: 
     pad.removeEventListener("touchmove", go);
     pad.removeEventListener("touchend", end);
     pad.removeEventListener("touchcancel", end);
+    pad.removeEventListener("click", clickable);
     pad.removeEventListener("contextmenu", menu);
   };
 }

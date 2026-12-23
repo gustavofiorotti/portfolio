@@ -105,8 +105,8 @@ export const piece = (n: number) => {
 
 /** After the dark has passed there is nothing. Then, one note: somebody is still here. */
 export function alone(s: Stage, out: AudioNode, at: number) {
-  chime(s, out, at, TUNE[0] - 12, 0.08, 4);
-  chime(s, out, at + 2.6, TUNE[1] - 12, 0.05, 4.5);
+  chime(s, out, at, TUNE[0] - 12, 0.04, 4);
+  chime(s, out, at + 2.6, TUNE[1] - 12, 0.028, 4.5);
 }
 
 /** Leaves the header and floats down: air that opens and closes, with a few notes falling along. */

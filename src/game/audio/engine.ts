@@ -6,7 +6,8 @@ import * as electric from "./electric";
 import { CHARGE, createListener, type GameSound } from "./events";
 import * as foley from "./foley";
 import * as folk from "./folk";
-import { createLoops, near, sideOf } from "./loops";
+import { createCrowd } from "./crowd";
+import { createLoops, near, reachOf, sideOf } from "./loops";
 import * as music from "./music";
 import { clamp, Dial, hiss, hz, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
 import * as voices from "./voices";
@@ -14,7 +15,7 @@ import * as voices from "./voices";
 /** Loops and ambience follow the game this often; one-shot sounds are never late by a frame. */
 const MIX_EVERY = 1 / 30;
 /** A hidden token is heard from this close, in meters: a hint for who listens, not an arrow. */
-const CALL_REACH = 7;
+const CALL_REACH = 11;
 /** The place stays under the footsteps: they are what the ear should follow. */
 const BED = 0.42;
 /** Seconds of true silence after the dark has gone. */
@@ -106,19 +107,26 @@ function createRun(desk: Stage, level: LevelData) {
   const { ctx } = desk;
   const dry = ctx.createGain();
   const wet = ctx.createGain();
+  const hall = ctx.createGain();
   const bed = ctx.createGain();
   const hood = ctx.createBiquadFilter();
+  const bedEcho = ctx.createGain();
   dry.connect(desk.dry);
-  wet.connect(desk.wet);
+  wet.connect(hall).connect(desk.wet);
   hood.type = "lowpass";
   hood.frequency.value = OPEN_AIR;
   bed.connect(hood).connect(dry);
+  // its echo is taken after its volume, or the place would never be quite silent
+  bedEcho.gain.value = 0.25;
+  hood.connect(bedEcho).connect(wet);
   bed.gain.value = 0;
   const s: Stage = { ...desk, dry, wet };
   const place = createAmbience(s, bed, level);
   const loops = createLoops(s, dry, level);
   const listen = createListener(level);
   const bedLevel = new Dial(bed.gain, 0.4);
+  const echo = new Dial(hall.gain, 0.8);
+  const crowd = createCrowd(s, level);
   const hoodLid = new Dial(hood.frequency, 0.25);
 
   let mixed: { view: GameView; at: number } | null = null;
@@ -135,12 +143,12 @@ function createRun(desk: Stage, level: LevelData) {
     const g = view.gufi;
     const his = (gain = 1, wetness = 0.13) => spot(s, { gain, room: wetness });
     /** Somewhere in the level: quieter and to the side as it is farther. Null: too far to hear. */
-    const there = (x: number, gain = 1, reach?: number) => {
-      const v = near(x - g.x, reach);
+    const there = (x: number, y: number, gain = 1, reach?: number) => {
+      const v = near(reachOf(x - g.x, y - g.y), reach);
       return v > 0.01 ? spot(s, { pan: sideOf(x - g.x), gain: gain * v, room: 0.2 + (1 - v) * 0.3 }) : null;
     };
-    const far = (x: number, sound: (out: AudioNode) => void, gain?: number, reach?: number) => {
-      const out = there(x, gain, reach);
+    const far = (from: { x: number; y?: number }, sound: (out: AudioNode) => void, gain?: number, reach?: number) => {
+      const out = there(from.x, from.y ?? g.y, gain, reach);
       if (out) sound(out);
     };
     switch (e.kind) {
@@ -153,7 +161,7 @@ function createRun(desk: Stage, level: LevelData) {
         break;
       case "jump": foley.jump(s, his(1.5), at); break;
       case "land": foley.land(s, his(1.15, 0.2), at, e.floor, e.speed); break;
-      case "boxLand": far(e.x, (o) => foley.boxLand(s, o, at, e.speed)); break;
+      case "boxLand": far(e, (o) => foley.boxLand(s, o, at, e.speed)); break;
       case "token": music.token(s, spot(s, { pan: sideOf(e.x - g.x), room: 0.5 }), at, e.count); break;
       case "caught":
         voices.caught(s, his(0.8, 0.4), at);
@@ -161,21 +169,21 @@ function createRun(desk: Stage, level: LevelData) {
         break;
       case "back": voices.back(s, his(0.8, 0.3), at); break;
       case "light": electric.lightUp(s, his(0.9, 0.5), at); break;
-      case "charge": far(e.x, (o) => electric.charge(s, o, at, e.tall, CHARGE)); break;
-      case "zap": far(e.x, (o) => electric.zap(s, o, at, e.tall), 0.8); break;
-      case "crack": far(e.x, (o) => foley.crack(s, o, at), 2); break;
-      case "crumbled": far(e.x, (o) => foley.crumbled(s, o, at)); break;
-      case "plate": far(e.x, (o) => foley.plate(s, o, at, e.down), 1, 20); break;
-      case "doorStop": far(e.x, (o) => foley.doorStop(s, o, at, e.open), 1, 20); break;
+      case "charge": far(e, (o) => electric.charge(s, o, at, e.tall, CHARGE)); break;
+      case "zap": far(e, (o) => electric.zap(s, o, at, e.tall), 0.8); break;
+      case "crack": far(e, (o) => foley.crack(s, o, at), 2); break;
+      case "crumbled": far(e, (o) => foley.crumbled(s, o, at)); break;
+      case "plate": far(e, (o) => foley.plate(s, o, at, e.down), 1, 20); break;
+      case "doorStop": far(e, (o) => foley.doorStop(s, o, at, e.open), 1, 20); break;
       case "switch": electric.toggle(s, spot(s, { pan: sideOf(e.x - g.x), gain: 0.85, room: 0.3 }), at, e.on); break;
       case "veil": foley.veil(s, his(1, 0.2), at, e.open); break;
-      case "dock": far(e.x, (o) => foley.dock(s, o, at)); break;
+      case "dock": far(e, (o) => foley.dock(s, o, at)); break;
       case "arrive": music.arrive(s, spot(s, { gain: 0.9, room: 0.8 }), at + 0.2, e.place); break;
       case "darkWakes":
-        electric.bulb(s, spot(s, { pan: -0.7, gain: 0.8, room: 0.8 }), at);
-        hiss(s, spot(s, { pan: -0.4, room: 0.7 }), { at, color: "brown", filter: "lowpass", freq: 90, to: 420, gain: 0.7, attack: 0.9, decay: 0.8 });
+        electric.bulb(s, spot(s, { pan: -0.7 * e.dir, gain: 0.8, room: 0.8 }), at);
+        hiss(s, spot(s, { pan: -0.4 * e.dir, room: 0.7 }), { at, color: "brown", filter: "lowpass", freq: 90, to: 420, gain: 0.7, attack: 0.9, decay: 0.8 });
         break;
-      case "lamp": far(e.x, (o) => electric.bulb(s, o, at + vary(0, 0.05)), 0.75, 24); break;
+      case "lamp": far(e, (o) => electric.bulb(s, o, at + vary(0, 0.05)), 0.75, 24); break;
       case "darkGone":
         // light it cannot put out: it stops as if a door had closed, and nothing is left but his steps
         if (g.dead) break;
@@ -248,7 +256,9 @@ function createRun(desk: Stage, level: LevelData) {
         lonelyBobby(view, now);
         idleGufi(view, now);
       }
-      place.move(view.gufi.x, now, quiet || ended ? 0 : clamp(view.light - dread * 2, 0, 1));
+      crowd(view, now, quiet);
+      const size = place.move(view.gufi.x, view.gufi.y, now, quiet || ended ? 0 : clamp(view.light - dread * 2, 0, 1));
+      echo.to(size ** 1.5, now);
     },
     stop() {
       const now = ctx.currentTime;
@@ -258,7 +268,7 @@ function createRun(desk: Stage, level: LevelData) {
       place.stop(now + 0.5);
       setTimeout(() => {
         dry.disconnect();
-        wet.disconnect();
+        hall.disconnect();
       }, 900);
     },
   };

@@ -99,7 +99,7 @@ export function GameGate() {
           <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} from={start} running={phase === "open"} ready={landed && phase === "open"} onPlace={place} onMove={move} onLand={land} onExit={exit} />
         </SceneBoundary>
       )}
-      {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={corner} gone={landed} />}
+      {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={corner} drawn={drawn} gone={landed} />}
       {/* the 3D one takes over on the very spot, once the canvas has drawn him */}
       {start && !drawn && phase !== "idle" && <HeaderGufi from={start} towards={{ x: away.x / far, y: away.y / far }} />}
     </>

@@ -1,0 +1,52 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { FIRST_LEVEL } from "../levels/first";
+import "./game.css";
+import { TouchPad } from "./TouchPad";
+import { useGame, type GameStatus } from "./useGame";
+
+type Props = { dark: boolean; checkpoint: number; onExit: () => void };
+
+/** The game, over the whole home page. Esc or the button goes back to it. */
+export default function GameOverlay({ dark, checkpoint, onExit }: Props) {
+  const t = useTranslations("game");
+  const root = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [status, setStatus] = useState<GameStatus>({ lit: !dark, tokens: 0, ended: false });
+  const touch = useGame(canvas, { dark, checkpoint }, setStatus);
+
+  useEffect(() => {
+    const before = document.activeElement;
+    const html = document.documentElement;
+    const overflow = html.style.overflow;
+    html.style.overflow = "hidden";
+    root.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onExit();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      html.style.overflow = overflow;
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true });
+    };
+  }, [onExit]);
+
+  const total = FIRST_LEVEL.tokens.length;
+  return (
+    <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-lenis-prevent>
+      <canvas ref={canvas} className="game-canvas" aria-hidden="true" />
+      <p className="game-hint" role="status">
+        {status.ended ? t("end", { tokens: status.tokens, total }) : status.lit ? "" : (
+          <>
+            <span className="game-with-keys">{t("lightKeys")}</span>
+            <span className="game-with-touch">{t("lightTouch")}</span>
+          </>
+        )}
+      </p>
+      <p className="game-turn">{t("turn")}</p>
+      <TouchPad input={touch} />
+      {/* never focused by the space bar in the middle of a jump: Tab still reaches it */}
+      <button type="button" className="game-exit" onClick={onExit}>{t("exit")}</button>
+    </div>
+  );
+}

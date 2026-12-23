@@ -1,4 +1,4 @@
-import { createMachines, inFan, machineSolids, publishMachines, rollerHits, stepChase, stepMachines, type Machines } from "./machines";
+import { beyondChase, createMachines, inFan, machineSolids, publishMachines, rollerHits, stepChase, stepMachines, type Machines } from "./machines";
 import { isOn, type Ride } from "./lifts";
 import { overlaps, sweep } from "./physics";
 import * as T from "./tuning";
@@ -69,6 +69,7 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
       phantoms: [],
       veils: [],
       bobby: { mood: "sad", joy: 0 },
+      ending: 0,
       light: dark ? 0 : 1,
       respawns: 0,
     },
@@ -86,14 +87,13 @@ export const tokensTaken = (sim: Sim) => sim.view.tokens.filter((t) => t.taken).
 export function respawn(sim: Sim) {
   const at = sim.level.checkpoints[sim.checkpoint] ?? sim.level.start;
   sim.boxes = spawnBoxes(sim.level);
-  const { outrun } = sim.machines;
   sim.machines = createMachines(sim.level, sim.circuits);
-  // a chase he outran stays outrun, unless he is back inside it
-  sim.level.chases.forEach((c, i) => { if (outrun.has(i) && at.x >= c.endX) sim.machines.outrun.add(i); });
+  // the dark is behind whoever starts past it, also when a saved game goes on
+  sim.level.chases.forEach((c, i) => { if (beyondChase(c, at)) sim.machines.outrun.add(i); });
   sim.deadFor = sim.coyote = sim.buffer = 0;
   sim.rising = false;
   Object.assign(sim.view.gufi, {
-    x: at.x, y: at.y, vx: 0, vy: 0, facing: 1, grounded: true, pushing: false, dead: false, mood: "calm",
+    x: at.x, y: at.y, vx: 0, vy: 0, facing: ("facing" in at && at.facing) || 1, grounded: true, pushing: false, dead: false, mood: "calm",
   });
   sim.view.respawns += 1;
 }
@@ -135,7 +135,7 @@ export function step(sim: Sim, input: Input) {
   const body = bodyOf(sim);
   // only his fur brushes the edge of the sparks: that is forgiven
   const skin = { ...body, x: body.x + T.FUR, w: body.w - T.FUR * 2 };
-  const caught = !ending && stepChase(level, sim.machines, g.x);
+  const caught = !ending && stepChase(level, sim.machines, g.x, g.y);
   const hit = caught || level.hazards.some((h) => hazardActive(h, view.time) && overlaps(skin, h)) || level.rollers.some((r) => rollerHits(r, view.time, body));
   if (hit || g.y < T.FALL_LIMIT) {
     Object.assign(g, { dead: true, vx: 0, vy: 0, pushing: false, mood: "scared" });
@@ -150,8 +150,9 @@ export function step(sim: Sim, input: Input) {
     sim.happyFor = T.HAPPY_TIME;
   });
   level.checkpoints.forEach((c, i) => {
+    const past = (g.x - c.x) * (c.facing ?? 1);
     // by height too: a side way over or under a checkpoint is not that checkpoint
-    if (i <= sim.checkpoint || !g.grounded || g.x < c.x || g.x > c.x + T.CHECKPOINT_REACH || Math.abs(g.y - c.y) > T.CHECKPOINT_REACH) return;
+    if (i <= sim.checkpoint || !g.grounded || past < 0 || past > T.CHECKPOINT_REACH || Math.abs(g.y - c.y) > T.CHECKPOINT_REACH) return;
     sim.checkpoint = i;
     sim.circuits = [...sim.machines.circuits];
   });
@@ -159,7 +160,7 @@ export function step(sim: Sim, input: Input) {
   finish(sim);
   sim.happyFor = Math.max(0, sim.happyFor - T.STEP);
   const { chase } = sim.machines;
-  const hunted = chase !== null && g.x - chase.x < T.DARK_NEAR;
+  const hunted = chase !== null && Math.abs(g.x - chase.x) < T.DARK_NEAR;
   g.mood =
     ending || sim.happyFor > 0 ? "happy" : g.pushing ? "strain" : hunted || view.light < 0.12 || g.vy < -T.MAX_FALL * 0.7 ? "scared" : "calm";
   publish(sim);
@@ -269,6 +270,7 @@ function finish(sim: Sim) {
     return;
   }
   sim.endingFor += T.STEP;
+  sim.view.ending = Math.min(1, Math.max(0, (sim.endingFor - T.RELIGHT_AT) / T.RELIGHT_TIME));
   bobby.mood = tokensTaken(sim) > 0 && sim.endingFor < T.EAT_TIME ? "eating" : "happy";
 }
 

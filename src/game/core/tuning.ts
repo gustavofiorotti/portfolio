@@ -29,6 +29,9 @@ export const DEAD_TIME = 0.9;
 export const LIGHT_TIME = 11;
 export const LIGHT_WALKING = 1.7;
 export const EAT_TIME = 3;
+/** The reunion: seconds until the wire is whole again, and until its light reaches the page. */
+export const RELIGHT_AT = 4.5;
+export const RELIGHT_TIME = 7;
 export const BOBBY_REACH = 1.6;
 export const TOKEN_REACH = 0.75;
 export const HAPPY_TIME = 0.8;

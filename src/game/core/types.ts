@@ -37,9 +37,11 @@ export type Plate = { id: string; x: number; y: number; w: number; door: string 
 export type Roller = { id: string; y: number; r: number; fromX: number; toX: number; speed: number; every: number; delay?: number };
 /**
  * The dark comes after him: the lights die from the left. Starts when Gufi passes `triggerX`, with
- * its front at `startX`, and dies at `endX`, where there is light it cannot put out.
+ * its front at `startX`, and dies at `endX`, where there is light it cannot put out. With `endX` left
+ * of `triggerX` it runs the other way. `fromY`/`toY`: only on the floor between them, for levels
+ * whose way folds back over itself.
  */
-export type Chase = { id: string; triggerX: number; startX: number; endX: number; speed: number };
+export type Chase = { id: string; triggerX: number; startX: number; endX: number; speed: number; fromY?: number; toY?: number };
 
 /** A column of warm air: it lifts a ball of fur like him. `period`/`onFor`/`phase` as in `Hazard`; none = always on. */
 export type Fan = Rect & { id: string; period?: number; onFor?: number; phase?: number };
@@ -58,33 +60,33 @@ export type Veil = Rect & { id: string };
 
 /** Center of the token. */
 export type TokenSpawn = { id: string; x: number; y: number };
-export type Checkpoint = { id: string; x: number; y: number };
+/** In the order of the way, never by x. `facing`: where the way goes from here (1, right, when absent). */
+export type Checkpoint = { id: string; x: number; y: number; facing?: 1 | -1 };
 
 export type Section = {
   id: string;
   fromX: number;
   toX: number;
+  /** Only between these heights, when floors with other airs or framings lie over the same x. */
+  fromY?: number;
+  toY?: number;
   theme: Theme;
   /** Framing hint: visible world height in meters and how far above the feet the camera looks. */
   camera?: { height: number; offsetY: number };
 };
 
 /**
- * Who and what tells the story. Nothing here touches the game: the drawing and the sound read it.
- * cursor: sleep (wakes and flees when he comes), hover (around a light), rise (up the warm air),
- * flee (ahead of the dark), follow (goes with him from there on), gather (around Bobby).
- * draft: peek, flee, cross (far away), help (opens `door`), run (all three), gather (only at the end).
- * bobby: far (his shape, once). trace: punch (a mark on the wall), fur, niche (empty, his shape),
- * lamp (a small light he left on for the drafts), bowl (what he fed them from).
+ * Who and what tells the story; `y` is the floor unless said. Nothing here touches the game: the
+ * drawing and the sound read it. Cursors live there like moths; drafts are early versions of Bobby.
  */
-export type Extra = { id: string; x: number; y: number } & (
-  | { kind: "cursor"; act: "sleep" | "hover" | "rise" | "flee" | "follow" | "gather"; count?: number }
-  | { kind: "draft"; act: "peek" | "flee" | "cross" | "help" | "run" | "gather"; who?: "cream" | "grey" | "small"; door?: string }
-  | { kind: "bobby"; act: "far" }
-  | { kind: "trace"; act: "punch" | "fur" | "niche" | "lamp" | "bowl" }
-);
-/** The broken light's wire, from the page's switch to Bobby's hand. `sparks`: x where it spits. */
-export type Wire = { points: { x: number; y: number }[]; sparks: number[] };
+export type ExtraKind =
+  | "cable-spark" // where the broken light's wire spits
+  | "cursor-asleep" | "cursor-light" | "cursor-wind" | "cursor-flee" | "cursor-follow" | "cursor-home"
+  | "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home"
+  | "punch-mark" | "fur-scrap" | "bobby-far"
+  | "niche" // empty, his shape
+  | "lamp" | "bowl"; // the small light he left on for the drafts, and what he fed them from
+export type Extra = { id: string; kind: ExtraKind; x: number; y: number; count?: number };
 
 export type LevelData = {
   width: number;
@@ -102,7 +104,6 @@ export type LevelData = {
   phantoms: Phantom[];
   veils: Veil[];
   extras?: Extra[];
-  wire?: Wire;
   tokens: TokenSpawn[];
   checkpoints: Checkpoint[];
   sections: Section[];
@@ -147,8 +148,8 @@ export type GameView = {
   plates: { id: string; down: boolean }[];
   /** Center. Not `active`: out of sight, waiting for its next trip. Same order as `LevelData.rollers`. */
   rollers: { id: string; x: number; y: number; active: boolean }[];
-  /** Front of the dark that is after him, in x; null when nothing is. */
-  dark: { x: number } | null;
+  /** Front of the dark that is after him, in x, and which way it runs; null when nothing is. */
+  dark: { x: number; dir: 1 | -1 } | null;
   /** Same order as `LevelData.fans`. */
   fans: { id: string; active: boolean }[];
   /** Bottom-left corner now. Same order as `LevelData.lifts`. */
@@ -161,6 +162,8 @@ export type GameView = {
   veils: { id: string; open: boolean }[];
   /** `joy`: 0..1, the share of the tokens Gufi brought; every single one shows. */
   bobby: { mood: BobbyMood; joy: number };
+  /** The end: 0 = the wire's two ends apart, 1 = the light has run back along it to the page's switch. */
+  ending: number;
   /** 0 = dark (he has just landed), 1 = lit: it comes up by itself, over many seconds, never all at once. */
   light: number;
   /** Goes up by one on every respawn: the camera cuts instead of travelling back. */

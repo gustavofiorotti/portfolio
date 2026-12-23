@@ -36,20 +36,6 @@ export function drawnBack(t: number): number {
 /** How long his fist stays busy with the switch; after that he glares at what he did, fists up. */
 export const FIST_S = RIP + 0.45;
 
-/** The switch on the wall, for the page's own drawing of it: px (y down) and degrees. */
-export function switchPose(t: number): { x: number; y: number; turn: number } {
-  let x = 0, turn = 0;
-  if (t >= BLOWS[0]) turn += 3 * out((t - BLOWS[0]) / 0.08);
-  if (t >= BLOWS[1]) { turn += 11 * out((t - BLOWS[1]) / 0.1); x += 3; }
-  for (const blow of BLOWS) {
-    const since = t - blow;
-    if (since > 0 && since < 0.4) turn += Math.sin(since * 60) * 4 * (1 - since / 0.4);
-  }
-  if (t < RIP) return { x, y: 0, turn };
-  const fall = t - RIP;
-  return { x: x + 40 * fall, y: -120 * fall + 1300 * fall * fall, turn: turn + 150 * fall };
-}
-
 /** On phones: the hand that holds the bulb (scene units from his middle) smashes it down, three times. */
 export function bulbSmash(t: number): [number, number, number] {
   if (t > FIST_S) {

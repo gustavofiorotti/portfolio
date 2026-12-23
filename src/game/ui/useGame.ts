@@ -2,7 +2,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { createClock } from "../core/loop";
 import { createSim, respawn, snapshot, step, tokensTaken, type Sim } from "../core/sim";
-import { STEP } from "../core/tuning";
+import { RELIGHT_TIME, STEP } from "../core/tuning";
 import type { Spot } from "../core/types";
 import { gameAudio } from "../audio";
 import { bindKeyboard } from "../input/keyboard";
@@ -50,8 +50,10 @@ export type GameControls = {
   resume(): void;
 };
 
+const indexOf = (p: Progress | null) => (p ? JOURNEY.checkpoints.findIndex((c) => c.id === p.checkpoint) : -1);
+
 function startAt(sim: Sim, p: Progress) {
-  sim.checkpoint = Math.max(0, JOURNEY.checkpoints.findIndex((c) => c.id === p.checkpoint));
+  sim.checkpoint = Math.max(0, indexOf(p));
   sim.circuits = p.circuits;
   sim.view.tokens.forEach((t) => { t.taken = p.tokens.includes(t.id); });
   respawn(sim);
@@ -92,7 +94,11 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let lost = 0;
     let stuck = 0;
     let paused = false;
-    let saved = JSON.stringify(progressOf(sim));
+    let relit = false;
+    const mark = () => `${sim.checkpoint}/${tokensTaken(sim)}/${sim.view.ending === 1}`;
+    let saved = mark();
+    // walking on without choosing "continue" must not cost anyone a longer way already made
+    let farthest = indexOf(readProgress());
     const advance = createClock(() => {
       const a = keys.take(), b = fingers.take();
       step(sim, { left: a.left || b.left, right: a.right || b.right, jump: a.jump || b.jump });
@@ -109,6 +115,8 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       fresh.view.respawns = sim.view.respawns + 1;
       sim = fresh;
       prev = next = snapshot(sim);
+      fingers.release(); // the buttons may have gone away under a finger
+      saved = mark();
     };
     controls.current = {
       pause: (on) => {
@@ -118,11 +126,12 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         gameAudio.setPaused(on);
       },
       back: () => { if (sim.endingFor === null) respawn(sim); },
-      again: () => { writeProgress(null); replace(createSim(JOURNEY)); gameAudio.start(JOURNEY); },
+      again: () => { writeProgress(null); farthest = -1; replace(createSim(JOURNEY)); gameAudio.start(JOURNEY); },
       resume: () => {
         const p = readProgress();
         const fresh = createSim(JOURNEY);
         if (p) startAt(fresh, p);
+        farthest = -1;
         replace(fresh);
       },
     };
@@ -155,6 +164,14 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let frame = 0;
     let last = performance.now();
     const loop = (now: number) => {
+      try {
+        tick(now);
+      } catch (error) {
+        console.error(error);
+        live.current.onFail(); // a frozen picture would trap whoever is playing
+      }
+    };
+    const tick = (now: number) => {
       const dt = Math.max(0, (now - last) / 1000);
       last = now;
       if (!prepared || !live.current.running) {
@@ -184,13 +201,15 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       }
       renderer.draw(prev, next, alpha, dt);
       gameAudio.frame(next);
+      if (prev.ending === 0 && next.ending > 0 && !relit) gameAudio.cue("relight", RELIGHT_TIME);
+      relit = next.ending > 0;
       if (!placed) {
         placed = true;
         live.current.onPlace();
       }
       const moved = sim.checkpoint > 0 || Math.abs(next.gufi.x - JOURNEY.start.x) > 1;
       const status: GameStatus = {
-        moved, tokens: tokensTaken(sim), ended: next.bobby.mood === "happy",
+        moved, tokens: tokensTaken(sim), ended: next.ending === 1,
         hint: !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
         paused,
       };
@@ -199,12 +218,11 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         told = key;
         live.current.onStatus(status);
       }
-      const progress = JSON.stringify(progressOf(sim));
-      if (progress !== saved) {
-        saved = progress;
-        writeProgress(progressOf(sim));
+      if (mark() !== saved) {
+        saved = mark();
+        if (status.ended) writeProgress(null);
+        else if (sim.checkpoint >= farthest) writeProgress(progressOf(sim));
       }
-      if (status.ended) writeProgress(null);
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);

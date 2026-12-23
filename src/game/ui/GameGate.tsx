@@ -90,7 +90,7 @@ export function GameGate() {
   const far = Math.hypot(away.x, away.y) || 1;
   return (
     <>
-      {phase === "breaking" && broken && <BrokenLight {...broken} />}
+      {phase === "breaking" && broken?.plain && <BrokenLight x={broken.x} y={broken.y} glass={broken.glass} />}
       {waiting && <div className="game-blackout" aria-hidden="true" />}
       {/* the file did not download, or there is no WebGL: back to the page, which must survive it */}
       {phase === "open" && (

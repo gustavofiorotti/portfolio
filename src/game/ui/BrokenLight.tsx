@@ -2,13 +2,13 @@
 import { useEffect, type CSSProperties } from "react";
 import { ripSeconds, switchPose } from "./rip";
 
-export type BrokenSpot = { x: number; y: number; glass: boolean };
+export type BrokenSpot = { x: number; y: number; glass: boolean; /** No 3D: the page draws the breaking itself. */ plain: boolean };
 
 /** Where the light is on this page: the bulb in Bobby's hand on phones, the wall switch on desktops. */
 export function lightSpot(): BrokenSpot | null {
   for (const [selector, glass] of [[".bobby-bulb", true], [".mascot-switch", false]] as const) {
     const r = document.querySelector(selector)?.getBoundingClientRect();
-    if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 + (glass ? 45 : 0), glass }; // the bulb breaks where the hand ends, lower
+    if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 + (glass ? 45 : 0), glass, plain: !document.querySelector(".mascot-canvas, .bobby-canvas canvas") }; // the bulb breaks where the hand ends, lower
   }
   return null;
 }
@@ -17,7 +17,7 @@ export function lightSpot(): BrokenSpot | null {
 const PIECES = [[-160, 74, 9, 210], [-128, 96, 6, -160], [-104, 60, 11, 120], [-82, 104, 7, -240], [-58, 78, 10, 180], [-34, 92, 6, -130], [-12, 58, 8, 260], [-146, 48, 5, 90], [-70, 52, 5, -200]];
 
 /** What is left where the light was: glass flying off the bulb, or two bare wires spitting where the switch hung. */
-export function BrokenLight({ x, y, glass }: BrokenSpot) {
+export function BrokenLight({ x, y, glass }: Omit<BrokenSpot, "plain">) {
   useEffect(() => {
     const el = document.querySelector<HTMLElement>(".mascot-switch");
     if (glass || !el) return;

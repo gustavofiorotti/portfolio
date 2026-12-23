@@ -38,7 +38,7 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null });
+  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
   const { touch, controls } = useGame(canvas, { dark, checkpoint, from, ready, onPlace, onMove, onLand, onStatus: setStatus });
 

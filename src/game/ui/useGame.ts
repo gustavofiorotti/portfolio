@@ -29,7 +29,7 @@ type Options = {
 };
 
 /** `moved`: he has left the place where he started. */
-export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hint: Hint };
+export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hint: Hint; paused: boolean };
 
 /** Nobody is told what to do. Only who seems lost sees the keys, as a drawing, for a moment. */
 export type Hint = "walk" | "jump" | null;
@@ -40,6 +40,8 @@ export type GameControls = {
   /** Back to the last checkpoint, on purpose. */
   back(): void;
   again(): void;
+  /** Stops the game's time and its sound, and lets go of every key; the picture stays. */
+  pause(on: boolean): void;
   /** From where the last visit stopped. */
   resume(): void;
 };
@@ -85,6 +87,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let jumped = false;
     let lost = 0;
     let stuck = 0;
+    let paused = false;
     let saved = JSON.stringify(progressOf(sim));
     const advance = createClock(() => {
       const a = keys.take(), b = fingers.take();
@@ -104,6 +107,13 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       prev = next = snapshot(sim);
     };
     controls.current = {
+      pause: (on) => {
+        paused = on;
+        keys.release();
+        fingers.release();
+        if (on) gameAudio.stop();
+        else gameAudio.start(JOURNEY);
+      },
       back: () => { if (sim.endingFor === null) respawn(sim); },
       again: () => { writeProgress(null); replace(createSim(JOURNEY)); gameAudio.start(JOURNEY); },
       resume: () => {
@@ -123,6 +133,9 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       if (e.code === "KeyR" && !e.metaKey && !e.ctrlKey && !e.repeat && live.current.ready) controls.current?.back();
     };
     window.addEventListener("keydown", onKey);
+    // someone who left the tab comes back to a game that waited
+    const onHide = () => { if (document.hidden && live.current.ready) controls.current?.pause(true); };
+    document.addEventListener("visibilitychange", onHide);
 
     gameAudio.start(JOURNEY);
     const { from } = live.current;
@@ -136,8 +149,8 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       const dt = Math.max(0, (now - last) / 1000);
       last = now;
       // the game's own time starts when he lands
-      const alpha = arriving ? 0 : advance(dt);
-      if (arriving) {
+      const alpha = arriving || paused ? 1 : advance(dt);
+      if (arriving && !paused) {
         const spot = renderer.arrive(from!, since);
         since += Math.min(dt, 0.05); // a hiccup must not make him jump ahead
         live.current.onMove(spot);
@@ -160,6 +173,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       const status: GameStatus = {
         moved, tokens: tokensTaken(sim), ended: next.bobby.mood === "happy",
         hint: !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
+        paused,
       };
       const key = JSON.stringify(status);
       if (key !== told) {
@@ -180,6 +194,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       size.disconnect();
       unbind();
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", onHide);
       fingers.release();
       controls.current = null;
       gameAudio.stop();

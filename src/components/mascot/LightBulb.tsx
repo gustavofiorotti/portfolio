@@ -2,8 +2,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { RIP, ripSeconds } from "@/game/ui/rip";
+import { BLOWS, ripSeconds } from "@/game/ui/rip";
 import { bulbLight } from "./bulb-light";
+import { SmashedBulb } from "./SmashedBulb";
 
 // the 3D bulb in Bobby's hand on phones; the numbers are units from the hand
 const GLASS: [number, number][] = [[0.14, 0], [0.16, 0.1], [0.24, 0.26], [0.34, 0.44], [0.38, 0.62], [0.35, 0.8], [0.25, 0.94], [0.12, 1.01], [0, 1.03]];
@@ -42,8 +43,8 @@ export function LightBulb({ lit, still }: { lit: boolean; still: boolean }) {
 
   useFrame(() => {
     const now = performance.now();
-    // furious, he smashed it (the game's opening): only the base and the wire are left in his hand
-    if (whole.current) whole.current.visible = ripSeconds() < RIP;
+    // from the first blow of the game's opening on, SmashedBulb draws the glass
+    if (whole.current) whole.current.visible = ripSeconds() < BLOWS[0];
     if (change.current.lit !== lit) change.current = { lit, at: now };
     const k = bulbLight(lit, still ? Infinity : now - change.current.at);
     if (!glass.current || !wire.current || !halo.current) return;
@@ -64,6 +65,7 @@ export function LightBulb({ lit, still }: { lit: boolean; still: boolean }) {
         <tubeGeometry args={[filament, 32, 0.018, 6]} />
         <meshBasicMaterial ref={wire} />
       </mesh>
+      <SmashedBulb lit={lit} />
       <group ref={whole}>
       <mesh position={[0, 0.58, -0.3]}>
         <planeGeometry args={[1.9, 1.9]} />

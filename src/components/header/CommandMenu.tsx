@@ -18,6 +18,7 @@ import { projectName, projects } from "@/lib/projects";
 import { siteUrl } from "@/lib/site";
 import { clientShortcutLabel } from "@/lib/shortcut";
 import { giveFocusBack, lastModality, type Modality } from "@/lib/quiet-focus";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import { SECTION_IDS } from "./sections";
 import { MenuCloseButton } from "./MenuCloseButton";
 
@@ -102,6 +103,7 @@ export function CommandMenu() {
         title={key ? t("openKey", { key }) : t("open")}
         className="btn btn-ghost flex h-11 min-w-11 items-center justify-center rounded-full border border-line px-2.5 font-mono text-xs font-medium text-muted sm:h-9 sm:min-w-0"
       >
+        <ButtonLight border />
         {/* phones get a menu icon (sections live here on small screens); desktops see the shortcut */}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="lg:hidden">
           <path d="M4 7h16M4 12h16M4 17h10" />

@@ -52,4 +52,71 @@ describe("MascotStage", () => {
 
     for (const props of sceneProps) expect(props).not.toHaveProperty("running");
   });
+
+  describe("when the window shrinks below 1024 px before the 3D is up", () => {
+    let big: boolean;
+    let idle: Map<number, () => void>;
+    let resize: (toBig: boolean) => void;
+    const flushIdle = () =>
+      act(async () => {
+        const runs = [...idle.values()];
+        idle.clear();
+        runs.forEach((run) => run());
+      });
+    const endIntro = () => act(async () => void delete document.documentElement.dataset.intro);
+
+    beforeEach(() => {
+      big = true;
+      idle = new Map();
+      const listeners = new Set<() => void>();
+      vi.stubGlobal("matchMedia", (q: string) => ({
+        get matches() {
+          return q.includes("min-width") && big;
+        },
+        addEventListener: (_: string, run: () => void) => q.includes("min-width") && listeners.add(run),
+        removeEventListener: (_: string, run: () => void) => listeners.delete(run),
+      }));
+      let id = 0;
+      vi.stubGlobal("requestIdleCallback", (run: () => void) => (idle.set(++id, run), id));
+      vi.stubGlobal("cancelIdleCallback", (n: number) => idle.delete(n));
+      resize = (toBig) =>
+        act(() => {
+          big = toBig;
+          listeners.forEach((run) => run());
+        });
+      document.documentElement.dataset.intro = "play";
+      render(
+        <NextIntlClientProvider locale="pt" messages={pt}>
+          <MascotStage />
+        </NextIntlClientProvider>,
+      );
+    });
+    afterEach(() => {
+      delete document.documentElement.dataset.intro;
+    });
+
+    it("brings the phone Bobby, never the desktop one, when it shrinks during the opening", async () => {
+      resize(false);
+      await endIntro();
+      await flushIdle();
+      expect(sceneProps.length).toBeGreaterThan(0);
+      for (const props of sceneProps) expect(props.phone).toBe(true);
+    });
+
+    it("brings the phone Bobby, never the desktop one, when it shrinks in the idle wait after the opening", async () => {
+      await endIntro();
+      resize(false);
+      await flushIdle();
+      expect(sceneProps.length).toBeGreaterThan(0);
+      for (const props of sceneProps) expect(props.phone).toBe(true);
+    });
+
+    it("still brings the 3D in when it grows back during the opening", async () => {
+      resize(false);
+      resize(true);
+      await endIntro();
+      await flushIdle();
+      expect(sceneProps.length).toBeGreaterThan(0);
+    });
+  });
 });

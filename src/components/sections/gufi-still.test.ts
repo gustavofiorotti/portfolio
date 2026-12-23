@@ -84,3 +84,13 @@ describe("still Gufi's eyes follow the live look", () => {
     });
   }
 });
+
+describe("the still Gufi rising with the scroll", () => {
+  it("keeps rising while he celebrates: the hop is added to the rise, on another property", () => {
+    const happy = css.slice(css.indexOf("@supports (animation-timeline: view())")).match(/\.gufi-still\[data-happy="on"\] \{([^}]*)\}/)?.[1];
+    expect(happy).toMatch(/gufi-rise[^;]*gufi-hop/);
+    expect(happy).toContain("animation-timeline: --gufi-stage, auto;");
+    const rise = css.slice(css.indexOf("@keyframes gufi-rise")).split("\n}")[0];
+    expect(rise).not.toContain("transform");
+  });
+});

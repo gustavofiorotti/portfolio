@@ -29,7 +29,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "contact" });
   return (
     <footer className="site-credits">
-      <p className="site-credits-text">
+      <p className="site-credits-text reveal">
         <span>{t.rich("copyright", { year: () => <CurrentYear fallback={new Date().getFullYear()} /> })}</span>
         <span aria-hidden="true" className="site-credits-dot">·</span>
         <span>{t("madeWith")}</span>

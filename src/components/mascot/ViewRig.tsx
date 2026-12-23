@@ -9,10 +9,10 @@ import { PPU } from "./ppu";
 
 export { PPU };
 
-const CAM_Z = 4.6;
-const RADIUS = 1.3; // Bobby's body, hands and fur, for the screen edges
+export const CAM_Z = 4.6;
+export const RADIUS = 1.3; // Bobby's body, hands and fur, for the screen edges
 const STAGE = { w: 220, h: 190 }; // box around Bobby, with room for hops and his hands
-const BOBBY_HOME = new THREE.Vector2(-0.45, 0.05); // his spot inside the scene group
+export const BOBBY_HOME = new THREE.Vector2(-0.45, 0.05); // his spot inside the scene group
 
 /** Screen point (px) of the stage center, where the original scene was framed. */
 export type Anchor = { x: number; y: number };
@@ -26,6 +26,11 @@ export type Layout = {
   rootX: number; rootY: number; bounds: Bounds; progress: number; walk: number; moving: boolean;
   /** screen point (px) just above Bobby's head, for his speech bubble */
   headX: number; headY: number;
+  /** phones only: the box he moves in and the size of the screen he can be thrown around (px) */
+  phone?: { box: HTMLElement; w: number; h: number };
+  /** phones only: when he went out of the footer's way (ms), 0 when he is not; the last touch on him;
+   * a finger is petting him */
+  touchedAt?: number; scrolledAt?: number; stroking?: boolean;
 };
 
 export function toOffset(layout: Layout, clientX: number, clientY: number): [number, number] {

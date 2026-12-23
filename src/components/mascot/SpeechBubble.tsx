@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useTranslations } from "next-intl";
 import type { Say, SayExtra } from "./MascotScene";
 import type { Layout } from "./ViewRig";
@@ -13,6 +13,7 @@ const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "held", "y
 // "soothed" is the first happy stroke after the pokes: it answers at once, with the pet lines
 // "thrown" replaces the "held" complaint at once, however quick the throw (the hand let go)
 const URGENT: Say[] = ["hello", "angry", "egg", "eggStep", "wake", "soothed", "held", "thrown"]; // always replace what he was saying
+const BULB_LEFT = 2; // px from his middle to the light bulb he holds on phones: the words stay on its left
 const SPIN = "✻ "; // lines starting with it get Claude Code's spinner in front
 const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry face
 
@@ -80,16 +81,17 @@ function Spinner() {
 
 export function SpeechBubble({ line, layout }: { line: Line | null; layout: MutableRefObject<Layout> }) {
   const el = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // before the first paint: on a busy phone a later effect left it in the top left corner for a while
+  useLayoutEffect(() => {
     if (!line) return;
     let raf = 0;
     const follow = () => {
-      const { headX, headY } = layout.current;
+      const { headX, headY, phone } = layout.current;
       const b = el.current;
       if (b) {
         // kept on screen: along the edges, and under him at the top (bubble-place.ts)
         const vw = document.documentElement; // without the scrollbar, unlike innerWidth
-        const { x, y } = placeBubble(headX, headY, b.offsetWidth, b.offsetHeight, vw.clientWidth, vw.clientHeight);
+        const { x, y } = placeBubble(phone ? headX + BULB_LEFT - b.offsetWidth / 2 : headX, headY, b.offsetWidth, b.offsetHeight, vw.clientWidth, vw.clientHeight);
         b.style.transform = `translate(${x}px, ${y}px)`;
       }
       raf = requestAnimationFrame(follow);

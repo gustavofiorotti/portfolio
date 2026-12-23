@@ -8,6 +8,7 @@ import { ResumeDialog } from "./ResumeDialog";
 import { CHECK, DOC, DOWNLOAD } from "./resume-icons";
 import { useResumeDialog } from "./use-resume-dialog";
 import { giveFocusBack, lastModality, type Modality } from "@/lib/quiet-focus";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import "./resume.css";
 
 const SPLIT_MS = 5000;
@@ -111,6 +112,7 @@ export function ResumeButton() {
           onClick={(e) => (!split && isTap(pointer.current, e.detail) ? setSplit(true) : dialog.show())}
           className="btn btn-ghost resume-pill"
         >
+          <ButtonLight border />
           <MorphIcon from={DOC} to={DOC} active={false} size={18} strokeWidth={2} />
           <span className="resume-label" style={widths ? { width: split ? widths[1] : widths[0] } : undefined}>
             <span ref={fullLabel} className="resume-label-text" aria-hidden={split || undefined}>{tHero("seeResume")}</span>
@@ -120,6 +122,7 @@ export function ResumeButton() {
         <span className="resume-split-slot" aria-hidden={!split || undefined} inert={!split || undefined}>
           <span className="resume-split-clip">
             <a href={url} download onClick={markSaved} tabIndex={split ? undefined : -1} className="btn btn-ghost resume-pill resume-split-dl">
+              <ButtonLight border />
               <MorphIcon from={DOC} to={saved ? CHECK : DOWNLOAD} active={arrow || saved} size={18} strokeWidth={2} />
               {t("download")}
             </a>
@@ -135,6 +138,7 @@ export function ResumeButton() {
           tabIndex={split ? -1 : undefined}
           className="btn btn-ghost resume-download"
         >
+          <ButtonLight border />
           <MorphIcon from={DOC} to={saved ? CHECK : DOWNLOAD} active={hover || saved} size={18} strokeWidth={2} />
         </a>
       </div>

@@ -1,6 +1,7 @@
 import type { LevelData, Theme } from "../core/types";
+import { mixAt } from "./places";
 import { chime, piece } from "./music";
-import { bell, clamp, Dial, hiss, hz, METAL, spot, tone, vary, WOOD, type Stage } from "./synth";
+import { bell, Dial, hiss, hz, METAL, spot, tone, vary, WOOD, type Stage } from "./synth";
 
 type Bed = {
   /** Drone: note, volume, wave. Two slightly different voices each. */
@@ -95,7 +96,6 @@ function playBed(s: Stage, out: AudioNode, bed: Bed) {
   const { ctx } = s;
   const level = ctx.createGain();
   const lid = ctx.createBiquadFilter();
-  const send = ctx.createGain();
   const running: AudioScheduledSourceNode[] = [];
   const run = <T extends AudioScheduledSourceNode>(n: T) => {
     n.start();
@@ -103,7 +103,6 @@ function playBed(s: Stage, out: AudioNode, bed: Bed) {
     return n;
   };
   level.gain.value = 0;
-  send.gain.value = 0.25;
   lid.type = "lowpass";
   lid.frequency.value = bed.lid;
   lid.connect(level);
@@ -170,7 +169,6 @@ function playBed(s: Stage, out: AudioNode, bed: Bed) {
     }
   }
   level.connect(out);
-  level.connect(send).connect(s.wet);
   return {
     level: new Dial(level.gain, 0.5),
     /** The drone comes and goes like a tide: never the same length, silence as long as sound. */
@@ -187,28 +185,8 @@ function playBed(s: Stage, out: AudioNode, bed: Bed) {
     },
     stop(at: number) {
       running.forEach((n) => n.stop(at));
-      send.gain.setTargetAtTime(0, at - 0.3, 0.1);
     },
   };
-}
-
-/** Meters over which one place turns into the next, the same as its light. */
-const BLEND = 9;
-
-/** How much of each theme is heard at `x`. */
-export function mixAt(level: LevelData, x: number): Map<Theme, number> {
-  const mix = new Map<Theme, number>();
-  const add = (t: Theme, v: number) => v > 0 && mix.set(t, (mix.get(t) ?? 0) + v);
-  const list = level.sections;
-  const i = Math.max(0, list.findIndex((s) => x < s.toX || s === list[list.length - 1]));
-  const here = list[i];
-  if (!here) return mix;
-  const after = list[i + 1] ? clamp((x - (here.toX - BLEND / 2)) / BLEND, 0, 0.5) : 0;
-  const before = i > 0 ? clamp((here.fromX + BLEND / 2 - x) / BLEND, 0, 0.5) : 0;
-  add(here.theme, 1 - after - before);
-  if (after) add(list[i + 1].theme, after);
-  if (before) add(list[i - 1].theme, before);
-  return mix;
 }
 
 /** The place itself. Only what is near is running; a bed nobody hears is let go. */
@@ -216,9 +194,9 @@ export function createAmbience(s: Stage, out: AudioNode, level: LevelData) {
   const beds = new Map<Theme, ReturnType<typeof playBed> & { silent: number }>();
   let nextDetail = s.ctx.currentTime + 3;
   return {
-    /** `calm` 0..1: details keep quiet while something is after him, or in the dark. */
-    move(x: number, now: number, calm: number) {
-      const mix = mixAt(level, x);
+    /** Returns how big the place is. `calm` 0..1: details keep quiet while something is after him, or in the dark. */
+    move(x: number, y: number, now: number, calm: number) {
+      const { themes: mix, size } = mixAt(level, x, y);
       for (const [theme, share] of mix) {
         const bed = beds.get(theme) ?? { ...playBed(s, out, BEDS[theme] ?? BEDS.unknown), silent: 0 };
         beds.set(theme, bed);
@@ -234,11 +212,12 @@ export function createAmbience(s: Stage, out: AudioNode, level: LevelData) {
         bed.stop(now + 0.1);
         beds.delete(theme);
       }
-      if (now < nextDetail) return;
+      if (now < nextDetail) return size;
       const theme = [...mix].sort((a, b) => b[1] - a[1])[0]?.[0];
       const bed = (theme && BEDS[theme]) || BEDS.unknown;
       nextDetail = now + vary(...bed.every);
       if (calm > 0.6) bed.detail(s, spot(s, { pan: vary(-0.8, 0.8), gain: vary(0.6, 1), room: 0.9 }), now + 0.03);
+      return size;
     },
     stop(at: number) {
       beds.forEach((b) => b.stop(at));

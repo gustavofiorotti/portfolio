@@ -17,6 +17,7 @@ import { useDarkRoom } from "./useDarkRoom";
 import { useLedFlicker } from "./useLedFlicker";
 import { useSwitchDrag } from "./useSwitchDrag";
 import "@/components/mascot/switch.css";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import "./not-found.css";
 import "./landscape.css";
 
@@ -191,9 +192,11 @@ export function NotFoundScene() {
         </p>
         <div ref={home} className="nf-actions">
           <a className="nf-home" data-l="pt" href={HOME.pt}>
+            <ButtonLight />
             {TEXT.pt.home}
           </a>
           <a className="nf-home" data-l="en" href={HOME.en} lang="en">
+            <ButtonLight />
             {TEXT.en.home}
           </a>
         </div>

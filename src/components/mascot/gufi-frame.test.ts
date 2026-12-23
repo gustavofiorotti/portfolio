@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BALL_R, STAGE_OVER_BALL, FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown, type Pace } from "./gufi-frame";
+import { BALL_R, STAGE_OVER_BALL, FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, riseAt, turnAt, whenShown, type Pace } from "./gufi-frame";
 import { clip } from "./overlays";
 
 describe("footer Gufi framing", () => {
@@ -110,5 +110,14 @@ describe("hand-over from the still picture", () => {
     whenShown(null, done);
     vi.advanceTimersByTime(20);
     expect(done).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the footer Gufi rising with the scroll", () => {
+  it("starts 48 px low and is in place once his stage is all on screen", () => {
+    expect(riseAt(900, 300, 900)).toBe(48);
+    expect(riseAt(750, 300, 900)).toBe(24);
+    expect(riseAt(600, 300, 900)).toBe(0);
+    expect(riseAt(200, 300, 900)).toBe(0);
   });
 });

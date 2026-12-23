@@ -192,8 +192,34 @@
   54% { transform: translateY(0) scale(1.015, 0.98); }
   74% { transform: translateY(-2.5%) scale(1); }
 }
+/* he rises with the scroll like the page's sections (section-rise, sections.css), but inside his
+   stage, which cuts him, so the page never grows; he is the page's last thing, so he is in place when
+   the stage is all on screen. The stage clips, so it has to lend him its timeline. The rise uses
+   `translate` and the hop `transform`, so celebrating halfway up plays both, without a jump */
+@supports (animation-timeline: view()) {
+  .gufi-stage {
+    view-timeline: --gufi-stage;
+  }
+  .gufi-still {
+    animation: gufi-rise linear both;
+    animation-timeline: --gufi-stage;
+    animation-range: entry 0% entry 100%;
+  }
+  .gufi-still[data-happy="on"] {
+    animation:
+      gufi-rise linear both,
+      gufi-hop 950ms ease-in-out;
+    animation-timeline: --gufi-stage, auto;
+    animation-range: entry 0% entry 100%, normal;
+  }
+}
+@keyframes gufi-rise {
+  from { translate: 0 48px; opacity: 0.3; }
+  to { translate: none; opacity: 1; }
+}
 /* less motion: the face changes at once and he stays put */
 @media (prefers-reduced-motion: reduce) {
+  .gufi-still,
   .gufi-still[data-happy],
   .gufi-still[data-happy] .gufi-eye > span,
   .gufi-still[data-happy] .gufi-smile {

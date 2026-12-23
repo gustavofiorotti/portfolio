@@ -65,6 +65,13 @@ describe("text lit by the scroll", () => {
     expect(wordOpacity(litProgress(176, 457, 800), 40, 41)).toBe(1);
   });
 
+  it("on a phone the last line is lit well before the middle of the screen", () => {
+    // text 700 px tall on a 390 × 844 screen, its bottom at 80% of the height
+    const top = 844 * 0.8 - 700;
+    expect(wordOpacity(litProgress(top, 700, 844, 390), 79, 80)).toBe(1);
+    expect(wordOpacity(litProgress(top, 700, 844, 1440), 79, 80)).toBe(DIM);
+  });
+
   it("taller than the screen, it lights with the reading line, never ahead of it", () => {
     // the last word is still below the line: waiting
     expect(wordOpacity(litProgress(0, 1000, 700), 40, 41)).toBe(DIM);

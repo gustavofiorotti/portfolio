@@ -10,13 +10,22 @@ export const STAGE_OVER_BALL = 1.1;
  * (STAGE_OVER_BALL), the stage's top edge where a 2:1 stage showing his upper half would put it.
  * A 2:1 stage ends on the equator; a shorter one cuts him higher (the footer cuts him a little under
  * his eyes). Returns the vertical field of view (degrees) and the height the camera looks at, for a
- * camera `dist` units away.
+ * camera `dist` units away, and the size of a px there.
  */
-export function frameUpperHalf(w: number, h: number, dist: number): { fov: number; y: number } {
+export function frameUpperHalf(w: number, h: number, dist: number): { fov: number; y: number; unitsPerPx: number } {
   const unitsPerPx = (2 * BALL_R) / (w / STAGE_OVER_BALL);
   const visible = h * unitsPerPx;
   const top = (w / 2) * unitsPerPx;
-  return { fov: (2 * Math.atan(visible / 2 / dist) * 180) / Math.PI, y: top - visible / 2 };
+  return { fov: (2 * Math.atan(visible / 2 / dist) * 180) / Math.PI, y: top - visible / 2, unitsPerPx };
+}
+
+/** How far he starts below his place (px), like the page's sections (section-rise, sections.css). */
+const RISE = 48;
+
+/** How far below his place he is (px), for a stage with its top at `top`: in place once it is all on screen. */
+export function riseAt(top: number, height: number, screen: number): number {
+  const shown = (screen - top) / Math.max(1, height);
+  return RISE * (1 - Math.min(1, Math.max(0, shown)));
 }
 
 /** Turn around the vertical axis for a scroll progress 0..1: his back, then his face at the end. */

@@ -7,7 +7,7 @@ import { CHARGE, createListener, type GameSound } from "./events";
 import * as foley from "./foley";
 import { createLoops, near, sideOf } from "./loops";
 import * as music from "./music";
-import { clamp, Dial, hiss, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
+import { clamp, Dial, hiss, hz, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
 import * as voices from "./voices";
 
 /** Loops and ambience follow the game this often; one-shot sounds are never late by a frame. */
@@ -16,6 +16,8 @@ const MIX_EVERY = 1 / 30;
 const CALL_REACH = 7;
 /** The place stays under the footsteps: they are what the ear should follow. */
 const BED = 0.42;
+/** Meters. */
+const SIGH_REACH = 22;
 const OPEN_AIR = 14000;
 /** Behind a veil the world outside goes dull. */
 const BEHIND_VEIL = 480;
@@ -114,6 +116,9 @@ function createRun(desk: Stage, level: LevelData) {
   let ended = false;
   let strainIn = 0;
   let nextCall = 0;
+  let nextSigh = 0;
+  let stillSince = 0;
+  let humAfter = 14;
 
   const play = (e: GameSound, view: GameView, at: number) => {
     const g = view.gufi;
@@ -154,6 +159,7 @@ function createRun(desk: Stage, level: LevelData) {
       case "switch": electric.toggle(s, spot(s, { pan: sideOf(e.x - g.x), gain: 0.85, room: 0.3 }), at, e.on); break;
       case "veil": foley.veil(s, his(1, 0.2), at, e.open); break;
       case "dock": far(e.x, (o) => foley.dock(s, o, at)); break;
+      case "arrive": music.arrive(s, spot(s, { gain: 0.9, room: 0.8 }), at + 0.2, e.place); break;
       case "darkWakes":
         electric.bulb(s, spot(s, { pan: -0.7, gain: 0.8, room: 0.8 }), at);
         hiss(s, spot(s, { pan: -0.4, room: 0.7 }), { at, color: "brown", filter: "lowpass", freq: 90, to: 420, gain: 0.7, attack: 0.9, decay: 0.8 });
@@ -190,6 +196,27 @@ function createRun(desk: Stage, level: LevelData) {
     nextCall = now + vary(3.2, 5.2) - close * 1.2;
   };
 
+  /** Bobby is heard before he is seen: small sad sighs from the end of the way. */
+  const lonelyBobby = (view: GameView, now: number) => {
+    const dx = level.bobby.x - view.gufi.x;
+    if (now < nextSigh || view.bobby.mood !== "sad" || Math.abs(dx) > SIGH_REACH) return;
+    voices.sigh(s, spot(s, { pan: sideOf(dx), gain: 0.35 + 0.65 * near(dx, SIGH_REACH), room: 0.7 }), now + 0.02);
+    nextSigh = now + vary(5, 9);
+  };
+
+  const idleGufi = (view: GameView, now: number) => {
+    const g = view.gufi;
+    if (!g.grounded || Math.abs(g.vx) > 0.1) {
+      stillSince = now;
+      humAfter = vary(12, 20);
+    }
+    if (now - stillSince < humAfter) return;
+    const from = Math.floor(vary(0, 13));
+    voices.hum(s, spot(s, { gain: 0.7, room: 0.3 }), now + 0.02, music.TUNE.slice(from, from + 3).map((n) => hz(n - 12)));
+    stillSince = now;
+    humAfter = vary(22, 45);
+  };
+
   return {
     frame(view: GameView) {
       const now = ctx.currentTime;
@@ -204,7 +231,11 @@ function createRun(desk: Stage, level: LevelData) {
       const target = BED * (quiet ? 0.08 : 1) * (quiet ? 1 : (0.22 + 0.78 * view.light) * (1 - dread * 0.75) * (ended ? 0.35 : 1));
       bedLevel.to(target, now, quiet ? 0.07 : 0.9);
       hoodLid.to(view.veils?.some((v) => v.open) ? BEHIND_VEIL : OPEN_AIR, now);
-      if (!quiet && !ended && view.light === 1 && dread === 0) callToken(view, now);
+      if (!quiet && !ended && view.light === 1 && dread === 0) {
+        callToken(view, now);
+        lonelyBobby(view, now);
+        idleGufi(view, now);
+      }
       place.move(view.gufi.x, now, quiet || ended ? 0 : clamp(view.light - dread * 2, 0, 1));
     },
     stop() {

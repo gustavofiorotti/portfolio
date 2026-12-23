@@ -72,7 +72,7 @@ const BEDS: Record<Theme | "unknown", Bed> = {
   },
   // warm, small, close: pieces of the tune, as if remembered
   "bobby-corner": {
-    drone: [[50, 0.03, "triangle"], [57, 0.031, "triangle"], [62, 0.0186], [66, 0.0198, "triangle"], [73, 0.0074]],
+    drone: [[50, 0.03, "triangle"], [57, 0.031, "triangle"], [62, 0.0186], [66, 0.0198, "triangle"], [73, 0.004]],
     other: [43, 55, 62, 66, 74],
     lid: 950,
     air: { freq: 260, q: 0.6, gain: 0.028 },

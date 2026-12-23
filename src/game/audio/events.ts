@@ -29,6 +29,7 @@ export type GameSound =
   | { kind: "switch"; x: number; on: boolean }
   | { kind: "veil"; open: boolean }
   | { kind: "dock"; x: number }
+  | { kind: "arrive"; place: number }
   | { kind: "darkWakes" }
   | { kind: "lamp"; x: number }
   | { kind: "darkGone" }
@@ -59,6 +60,7 @@ export function createListener(level: LevelData) {
   let fall: number[] = [];
   let lamp = 0;
   const going: boolean[] = [];
+  let farthest = -1;
 
   return (view: GameView): GameSound[] => {
     const was = prev;
@@ -67,6 +69,14 @@ export function createListener(level: LevelData) {
     const out: GameSound[] = [];
     const g = view.gufi;
     const dt = view.time - was.time;
+
+    // each stretch greets him once, and never while something is after him
+    const place = level.sections.findIndex((s) => g.x < s.toX);
+    if (farthest < 0) farthest = place;
+    else if (place > farthest && g.grounded && !g.dead && !view.dark && g.x > level.sections[place].fromX + 1.5) {
+      farthest = place;
+      out.push({ kind: "arrive", place });
+    }
 
     if (view.light > 0 && was.light === 0) out.push({ kind: "light" });
     if (view.respawns !== was.respawns) {

@@ -64,6 +64,11 @@ export function back(s: Stage, out: AudioNode, at: number) {
   say(s, out, { at: at + 0.16, from: 440, top: 470, to: 600, len: 0.17, gain: 0.12, mouth: 800 });
 }
 
+/** Left alone for a while, Gufi hums to himself. */
+export function hum(s: Stage, out: AudioNode, at: number, notes: number[]) {
+  notes.forEach((f, i) => say(s, out, { at: at + i * 0.42, from: f * 0.96, top: f, to: f * 0.985, len: 0.4, gain: 0.1, mouth: 560 }));
+}
+
 export function strain(s: Stage, out: AudioNode, at: number) {
   say(s, out, { at, from: 330, top: 355, to: 285, len: 0.16, gain: vary(0.07, 0.12), mouth: 620 });
 }

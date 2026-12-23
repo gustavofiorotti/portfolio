@@ -91,6 +91,13 @@ export function call(s: Stage, out: AudioNode, at: number, count: number) {
   tone(s, out, { at: at + 0.16, freq: hz(note) * 1.004, gain: 0.03, attack: 0.03, decay: 1.3 });
 }
 
+/** A new stretch of the way: a slow chord and three notes of the tune, a different three each time. */
+export function arrive(s: Stage, out: AudioNode, at: number, place: number) {
+  pad(s, out, at, CHORDS[place % 4], 9, 0.017);
+  const from = (place * 3) % (TUNE.length - 3);
+  TUNE.slice(from, from + 3).forEach((n, i) => chime(s, out, at + 2.2 + i * 1.15, n - 12, 0.055, 2.8));
+}
+
 /** Leaves the header and floats down: air that opens and closes, with a few notes falling along. */
 export function flight(s: Stage, out: AudioNode, at: number, lasts = 1.6) {
   hiss(s, out, { at, color: "pink", freq: 1700, to: 300, q: 1.1, gain: 0.3, attack: lasts * 0.45, decay: lasts * 0.6 });

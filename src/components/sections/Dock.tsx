@@ -188,7 +188,7 @@ export function Dock() {
         e.stopPropagation();
       }}
       data-active={pointer ? "" : undefined}
-      className="dock glass flex items-end overflow-visible rounded-[24px] [border-color:var(--dock-border)]"
+      className="dock glass reveal flex items-end overflow-visible rounded-[24px] [border-color:var(--dock-border)]"
       style={{ height: geo.base + BAR_ABOVE, gap: geo.gap, padding: `0 ${geo.pad}px ${BAR_BOTTOM}px` }}
     >
       <button type="button" onClick={copyEmail} aria-label={t("email")} title={t("email")} className={`${ICON_CLASS} ${pressed === 0 ? "is-pressed" : ""} cursor-pointer border-0 bg-transparent p-0`} style={box(0)}>

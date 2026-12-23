@@ -39,7 +39,7 @@ export function LitText({ className, children }: { className?: string; children:
     const draw = () => {
       raf = 0;
       const { top, height } = el.getBoundingClientRect();
-      const progress = litProgress(top, height, window.innerHeight);
+      const progress = litProgress(top, height, window.innerHeight, window.innerWidth);
       words.forEach((word, i) => {
         const opacity = calm.matches ? "" : wordOpacity(progress, i, words.length).toFixed(3);
         // most words stay as they are on most frames

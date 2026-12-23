@@ -1,0 +1,84 @@
+/* Bobby on phones and tablets (phone.ts, PhoneStage.tsx). The room is as tall as the screen at its
+   smallest (svh, the browser's bar open): a spot measured from the real bottom edge would slide
+   along with that bar on every scroll. */
+.bobby-room {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100svh;
+  z-index: 16;
+  overflow-x: clip;
+  pointer-events: none;
+}
+.bobby-home { position: absolute; width: 0; height: 0; }
+/* moved by a throw (PhoneRig.tsx); everything of his goes along */
+.bobby-box { position: absolute; will-change: transform; }
+.bobby-canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s ease, scale 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* held still, he gives in under the finger; picked up, he pops out bigger with a ring around him */
+.bobby-box[data-touch="down"] .bobby-canvas { scale: 0.93; transition: opacity 0.35s ease, scale 0.4s ease-out; }
+.bobby-box[data-touch="lifted"] .bobby-canvas { scale: 1.14; }
+.bobby-ring {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  margin: -42px;
+  border: 3px solid var(--bobby);
+  border-radius: 50%;
+  opacity: 0;
+}
+.bobby-box[data-touch="lifted"] .bobby-ring { animation: bobby-picked 0.45s ease-out; }
+@keyframes bobby-picked {
+  from { opacity: 0.9; scale: 0.8; }
+  to { opacity: 0; scale: 1.6; }
+}
+.bobby-box[data-shown="true"] .bobby-canvas { opacity: 1; }
+.bobby-pad {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: auto;
+  /* a finger that lands on him never moves the page (touch-grab.ts) */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* the light switch: over the 3D bulb, at least 44 px for the finger */
+.bobby-bulb {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 25px;
+  background: none;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bobby-bulb:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.mascot-bulb {
+  display: block;
+  width: 31px;
+  height: 45px;
+  margin: 0 auto;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bulb-glass { fill: color-mix(in srgb, var(--surface) 70%, transparent); stroke: var(--muted); stroke-width: 1.5; transition: fill 0.2s ease, stroke 0.2s ease; }
+.bulb-wire { stroke: var(--muted); stroke-width: 1.4; transition: stroke 0.2s ease; }
+.bulb-shine { stroke: var(--glass-hi); stroke-width: 2; }
+.bulb-cap { fill: var(--muted); }
+.bulb-thread { stroke: var(--bg); stroke-width: 1.2; opacity: 0.6; }
+.mascot-bulb[data-lit="true"] { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--room-yellow) 75%, transparent)); }
+.mascot-bulb[data-lit="true"] .bulb-glass { fill: var(--room-yellow); stroke: color-mix(in srgb, var(--room-yellow) 70%, var(--fg)); }
+.mascot-bulb[data-lit="true"] .bulb-wire { stroke: var(--room-bulb-lit); }
+html[data-intro="wait"] .bobby-room { opacity: 0; }
+html[data-intro="play"] .bobby-room { animation: intro-focus 1.1s cubic-bezier(0.25, 0.7, 0.25, 1) 1.75s backwards; }
+@media (max-width: 1023px) {
+  .mascot-stage { display: none; } /* the wall switch is the desktop's */
+  /* Bobby is smaller here: so are his words and hearts */
+  .bobby-bubble { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bobby-canvas, .bulb-glass, .bulb-wire { transition: none; }
+}

@@ -58,9 +58,9 @@ export function onGyroGranted(fn: () => void): () => void {
   return () => waiting.delete(fn);
 }
 
-/** Whether a tap landed on a link or button (or inside one). */
+/** Whether a tap landed on a link or button (or inside one), or on Bobby, who takes touches too. */
 export function isControl(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("a, button") !== null;
+  return target instanceof Element && target.closest("a, button, .bobby-pad") !== null;
 }
 
 let armed = false;

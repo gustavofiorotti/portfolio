@@ -14,6 +14,9 @@ export class Pilot {
   /** Presses jump number `at` this many seconds early (< 0) or late (> 0): measures how forgiving it is. */
   slip: { at: number; seconds: number } | null = null;
 
+  /** Called after every step, to measure while the orders run. */
+  watch: (() => void) | null = null;
+
   constructor(readonly level: LevelData, checkpoint = 0) {
     this.sim = createSim(level);
     if (checkpoint > 0) {
@@ -35,6 +38,7 @@ export class Pilot {
   tick(input: Partial<Input>) {
     step(this.sim, { ...NO_INPUT, ...input });
     if (this.sim.view.gufi.dead) this.fail("died");
+    this.watch?.();
   }
 
   /** Repeats an input until something is true. */
@@ -123,6 +127,35 @@ export class Pilot {
     this.tick({ jump: true });
     for (let t = 0; !this.sim.view.gufi.grounded || t < 0.1; t += STEP) this.tick({ jump: t < 0.4 });
     return this;
+  }
+
+  /** Lets the wind carry him, leaning towards `x`, until he stands beyond it. */
+  drift(x: number) {
+    const right = x > this.x;
+    return this.until(() => (right ? this.x >= x : this.x <= x) && this.sim.view.gufi.grounded, right ? { right: true } : { left: true }, `the wind did not take him to ${x}`);
+  }
+
+  /** Jumps into the wind and lets it carry him towards `x`. */
+  leap(x: number) {
+    if (this.sim.jumpHeld) this.tick({});
+    for (let t = 0; t < 0.35; t += STEP) this.tick({ jump: true });
+    return this.drift(x);
+  }
+
+  /** Waits for a lift to come back to where it starts, so he has all its rest to step on. */
+  lift(id: string) {
+    const i = this.level.lifts.findIndex((l) => l.id === id);
+    const home = () => {
+      const at = this.sim.view.lifts[i];
+      return Math.hypot(at.x - this.level.lifts[i].x, at.y - this.level.lifts[i].y) < 0.01;
+    };
+    return this.until(() => !home()).until(home, {}, "the lift never came back", 20);
+  }
+
+  /** Waits for the wind to start. */
+  wind(id: string) {
+    const i = this.level.fans.findIndex((f) => f.id === id);
+    return this.until(() => !this.sim.view.fans[i].active).until(() => this.sim.view.fans[i].active);
   }
 
   /** Waits until no roller is between two places. */

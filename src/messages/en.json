@@ -302,5 +302,16 @@
       "flavor": "long context flavor",
       "weight": "net weight"
     }
+  },
+  "game": {
+    "title": "Gufi's game",
+    "exit": "Exit",
+    "left": "Walk left",
+    "right": "Walk right",
+    "jump": "Jump",
+    "lightKeys": "space",
+    "lightTouch": "tap the jump button",
+    "turn": "Turn your phone for a better game",
+    "end": "Bobby ate {tokens} of {total} tokens"
   }
 }

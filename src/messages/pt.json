@@ -302,5 +302,16 @@
       "flavor": "sabor contexto longo",
       "weight": "peso líquido"
     }
+  },
+  "game": {
+    "title": "Jogo do Gufi",
+    "exit": "Sair",
+    "left": "Andar para a esquerda",
+    "right": "Andar para a direita",
+    "jump": "Pular",
+    "lightKeys": "espaço",
+    "lightTouch": "toque no botão de pular",
+    "turn": "Vire o celular para jogar melhor",
+    "end": "O Bobby comeu {tokens} de {total} tokens"
   }
 }

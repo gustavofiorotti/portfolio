@@ -24,7 +24,7 @@
   pointer-events: none;
 }
 .game-hint { top: 22%; font-size: 18px; }
-.game-turn { display: none; top: calc(env(safe-area-inset-top) + 72px); font-size: 14px; opacity: 0.75; }
+.game-turn { display: none; top: calc(env(safe-area-inset-top) + 72px); padding: 8px 16px; border-radius: 999px; background: rgb(19 18 17 / 0.62); font-size: 14px; }
 .game-exit {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 16px);
@@ -51,12 +51,14 @@
   width: 68px;
   height: 68px;
   border-radius: 999px;
-  background: rgb(19 18 17 / 0.5);
+  /* a rim, so it shows on the black ground as well as over the light */
+  border: 1px solid rgb(236 236 238 / 0.28);
+  background: rgb(58 58 64 / 0.5);
   pointer-events: auto;
   touch-action: none;
   transition: background 0.15s ease, scale 0.15s ease;
 }
-.game-key:active { background: rgb(19 18 17 / 0.78); scale: 0.96; }
+.game-key:active { background: rgb(120 120 128 / 0.6); scale: 0.96; }
 @media (pointer: coarse) {
   .game-pad { display: flex; }
   .game-with-touch { display: inline; }

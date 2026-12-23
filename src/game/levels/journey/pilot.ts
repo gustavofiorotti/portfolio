@@ -160,6 +160,12 @@ export class Pilot {
     return this.until(() => !this.sim.view.fans[i].active).until(() => this.sim.view.fans[i].active);
   }
 
+  /** Where a box or a lift is now, measured like the orders. */
+  at(id: string) {
+    const o = [...this.sim.boxes, ...this.sim.view.lifts].find((i) => i.id === id) ?? this.fail(`no ${id}`);
+    return { x: o.x - this.origin, y: o.y - this.base };
+  }
+
   /** Waits until no roller is between two places. */
   clear(from: number, to: number) {
     return this.until(() => this.sim.view.rollers.every((r) => !r.active || r.x - this.origin < from || r.x - this.origin > to));

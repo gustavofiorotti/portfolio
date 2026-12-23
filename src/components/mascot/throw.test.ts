@@ -12,6 +12,22 @@ function run(s: ReturnType<typeof createThrow>, seconds: number, t0 = 0) {
   return t;
 }
 
+describe("the top of the screen", () => {
+  const up = (top?: number) => {
+    const s: ReturnType<typeof createThrow> = { ...createThrow(), mode: "flying", vy: 38 };
+    let highest = 0;
+    for (let i = 0; i < 600 && s.mode !== "home"; i++) {
+      step(s, 1 / 60, i / 60, { left: -8, right: 1, floor: -1, top });
+      highest = Math.max(highest, s.y);
+    }
+    return { highest, mode: s.mode };
+  };
+  it("stops him on phones, and he still comes home; on desktops he flies past it", () => {
+    expect(up(12)).toEqual({ highest: 12, mode: "home" });
+    expect(up().highest).toBeGreaterThan(18);
+  });
+});
+
 describe("throw physics", () => {
   it("a press without moving is a click, not a drag", () => {
     const s = createThrow();

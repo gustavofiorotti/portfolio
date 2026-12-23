@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { addBurst, BELOW_TOP_PX, HEART_LIFE_MS, makeBurst, type Burst } from "./heart-burst";
 import type { Layout } from "./ViewRig";
+import { DESKTOP_PPU, PPU } from "./ppu";
 import "./hearts.css";
 
 /** Bursts of hearts and the function that adds one. With less motion it never adds any. */
@@ -37,7 +38,8 @@ export function Hearts({ bursts, layout }: { bursts: Burst[]; layout: MutableRef
     let raf = 0;
     const follow = () => {
       const { headX, headY } = layout.current;
-      if (el.current) el.current.style.transform = `translate(${headX}px, ${headY + BELOW_TOP_PX}px)`;
+      const k = PPU / DESKTOP_PPU; // he is smaller on phones
+      if (el.current) el.current.style.transform = `translate(${headX}px, ${headY + BELOW_TOP_PX * k}px) scale(${k})`;
       raf = requestAnimationFrame(follow);
     };
     follow();

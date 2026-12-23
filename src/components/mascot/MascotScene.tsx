@@ -17,7 +17,15 @@ import { DepthShade } from "./DepthShade";
 import { useShadowTexture } from "./shadow-texture";
 import { Switch3D } from "./Switch3D";
 import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
+import { PhoneRig, phonePointer } from "./PhoneRig";
+import { LightBulb } from "./LightBulb";
+import { MeterProbe } from "./MeterProbe";
+import { readClicks, writeClicks } from "./egg-clicks";
 import { walkOffsetPx } from "./walk";
+import { bringHome } from "./lost";
+import { bulbHand, handPose } from "./hands";
+import type { Mood } from "./moods";
+import { COAT } from "./phone";
 import { angerAt, calm, createFeel, EGG_EMPTY, eggProgress, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, stroke } from "./feelings";
 import { heartsDue } from "./heart-burst";
 import { BREATH_SWELL, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
@@ -30,7 +38,6 @@ const GAIN = 1.75; // the fur lighting reads darker than the chosen orange; this
 const EYES = "#1C1C20";
 const damp = THREE.MathUtils.damp;
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-type Mood = "normal" | "feliz" | "dor" | "irritado" | "bravo" | "furioso" | "susto" | "sono";
 /** What Bobby says in a bubble; the stage picks the words (messages bobby.*). */
 export type Say =
   | "hello" | "poke" | "angry" | "egg" | "eggStep" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
@@ -39,7 +46,6 @@ export type Say =
 export type SayExtra = { filled: number; total: number; done: boolean };
 const HAND_Z = 0.13; // the pressing hand, in front of the switch plane (units)
 const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway
-const CLICKS_KEY = "bobby-clicks";
 
 type State = {
   squash: number; vel: number; hurtT: number; pet: number; surpriseT: number;
@@ -60,26 +66,17 @@ type SceneProps = {
   onHearts?: () => void;
   /** greeting wave: the left hand waves until this time (performance.now ms) */
   greet: MutableRefObject<number>;
+  /** phones and tablets: small, in a box of his own, with the light bulb in his hand (phone.ts) */
+  phone?: boolean;
+  /** phones: one pixel per point, after a slow spell */
+  light?: boolean;
+  /** the phone cannot keep up with him */
+  onChoke?: () => void;
 };
 
 const wallS = () => performance.now() / 1000;
 
-function readClicks(): number {
-  try {
-    return Number(sessionStorage.getItem(CLICKS_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-function writeClicks(n: number) {
-  try {
-    sessionStorage.setItem(CLICKS_KEY, String(n));
-  } catch {
-    // private mode: the count lives only in memory for this visit
-  }
-}
-
-function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, onFirstFrame, onSay, onHearts, greet }: SceneProps) {
+function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, onFirstFrame, onSay, onHearts, greet, phone }: SceneProps) {
   const feel = useRef(createFeel());
   const zzz = useRef<Zzz>({ count: 0, nextAt: 0 });
   const carrier = useRef<THREE.Group>(null);
@@ -89,6 +86,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
   const clickAt = useRef(-Infinity); // last click (wall clock s): a pause resets the count
   const clock = useThree((s) => s.clock);
   const { grab, hover, dragged } = useGrab({ th, layout, clock, still });
+  const lost = useRef({ out: 0 });
   const float = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const eyesPivot = useRef<THREE.Group>(null);
@@ -111,6 +109,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     // drag and throw: physics in throw.ts; hits squash him, and he runs home behind the cards
     const f = th.current;
     step(f, delta, t, layout.current.bounds);
+    if (bringHome(lost.current, f, layout.current, delta)) Object.assign(s, { squash: 1, vel: 0, shake: 0 });
     if (f.impact > 0) {
       s.vel -= Math.min(4, f.impact * 0.12);
       s.shake = Math.min(1, f.impact / 20);
@@ -128,9 +127,9 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const wantsSwitch = (press.current.pending > 0 && !away) || t < s.holdUntil;
     // while he is out (held, flying, dizzy, running home) the walk freezes, so scrolling the page
     // does not drag him along; once home he walks on to where the scroll wants him
-    const walkTo = away ? L.walk : still || wantsSwitch ? 0 : -walkOffsetPx(L.progress, state.size.height) / PPU;
+    const walkTo = phone ? 0 : away ? L.walk : still || wantsSwitch ? 0 : -walkOffsetPx(L.progress, state.size.height) / PPU;
     const before = L.walk;
-    L.walk = still ? 0 : damp(L.walk, walkTo, wantsSwitch && !away ? 9 : 4.5, delta);
+    L.walk = still ? walkTo : damp(L.walk, walkTo, wantsSwitch && !away ? 9 : 4.5, delta);
     L.moving = Math.abs(walkTo - L.walk) > 0.004;
     s.walking = damp(s.walking, Math.min(1, Math.abs(L.walk - before) / Math.max(delta, 1e-3) / 2), 10, delta);
     carrier.current.position.set(f.x, f.y + L.walk, 0);
@@ -179,7 +178,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     }
     const pp = (t - s.pressT0) / PRESS_S;
     const pressing = pp >= 0 && pp < 1;
-    if (pressing && pp >= 0.5 && !s.pressed) {
+    if (pressing && pp >= (phone ? 0.3 : 0.5) && !s.pressed) {
       s.pressed = true;
       s.happyT = t + 2.4; // pleased with himself after every press
       onSay?.(dark ? "switchOn" : "switchOff");
@@ -251,7 +250,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     body.current.position.x = Math.sin(t * 55) * 0.04 * s.shake * motion + tremble;
     const rz = mood === "feliz" ? Math.sin(t * 7) * 0.12 * motion : mood === "sono" ? 0.16 : 0;
     const rx = mood === "furioso" ? 0.22 : mood === "bravo" ? 0.14 : mood === "irritado" ? 0.06 : pose ? pose.nod : mood === "sono" ? 0.12 : 0;
-    const lean = pressing && pp < 0.8;
+    const lean = pressing && pp < 0.8 && !phone;
     const tilt = away ? THREE.MathUtils.clamp(-f.vx * 0.015, -0.5, 0.5) : rz;
     body.current.rotation.z = damp(body.current.rotation.z, lean ? -0.13 : tilt, 8, delta);
     float.current.position.x = damp(float.current.position.x, lean ? 0.22 : 0, 6, delta);
@@ -269,21 +268,15 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     hands.current.forEach((h, i) => {
       if (!h || !h.parent) return;
       const sd = i === 0 ? -1 : 1;
-      let y = -0.36, x = sd * 1.02, z = 0.22;
-      if (mood === "feliz") y = -0.2 + (sd > 0 ? Math.sin(t * 10) * 0.12 * motion : 0);
-      if (mood === "susto") { y = 0.15; x = sd * 1.05; }
-      if (mood === "irritado") { y = -0.3; x = sd * 0.86; z = 0.5; } // arms crossed, more or less
-      if (mood === "bravo") { y = -0.42 + Math.sin(t * 40 + sd) * 0.015 * motion; x = sd * 0.98; z = 0.32; }
-      if (mood === "furioso") { y = 0.12 + Math.sin(t * 30 + sd * 2) * 0.06 * motion; x = sd * 1.0; z = 0.38; } // fists up
-      if (mood === "sono") { y = -0.5 + (pose?.yawn ?? 0) * 0.75; x = sd * (0.96 + (pose?.yawn ?? 0) * 0.12); }
-      if (mood === "dor") { y = -0.05; x = sd * 0.9; z = 0.45; }
+      let { x, y, z } = handPose(mood, sd, t, motion, pose?.yawn ?? 0);
       let kk = 10;
       if (waving && sd < 0 && !pressing) {
         // hand up beside the head, waving side to side
         y = 0.46; x = sd * (1.06 + Math.sin(t * 13) * 0.12 * motion); z = 0.3;
         kk = 16;
       }
-      if (sd > 0 && pressing && pp < 0.66) {
+      if (phone && sd > 0) [x, y, z] = bulbHand(pressing ? pp : 1, mood === "furioso" ? Math.sin(t * 30) * motion : 0);
+      else if (sd > 0 && pressing && pp < 0.66) {
         // the raised half when the press began: top in light, bottom in dark. Not `dark`, which
         // flips some frames after the press (the theme swap runs in a view transition), and
         // used to send the hand to the other half right as it pressed
@@ -321,8 +314,8 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const tx = (p.x * 0.42 + s.glance[0] * 0.3 * motion) * follow;
     const ty = (p.y * 0.28 + s.glance[1] * 0.3 * motion) * follow;
     const look = pressing && pp < 0.75;
-    eyesPivot.current.rotation.y = damp(eyesPivot.current.rotation.y, look ? 0.34 : tx, look ? 14 : 8, delta);
-    eyesPivot.current.rotation.x = damp(eyesPivot.current.rotation.x, look ? 0.02 : -ty, 8, delta);
+    eyesPivot.current.rotation.y = damp(eyesPivot.current.rotation.y, look ? (phone ? 0.2 : 0.34) : tx, look ? 14 : 8, delta);
+    eyesPivot.current.rotation.x = damp(eyesPivot.current.rotation.x, look ? (phone ? -0.3 : 0.02) : -ty, 8, delta);
   });
 
   const poke = (ev: ThreeEvent<MouseEvent>) => {
@@ -386,7 +379,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
           <group ref={float}>
             <group ref={body}>
               {/* fewer, thicker, longer strands: at Bobby's size fine fur blurred into a smooth surface (Gustavo, 19/11) */}
-              <Strands radius={0.92} count={9000} length={0.25} width={0.033} color={BODY} gain={GAIN} faceTrim={0.3} still={still} onClick={poke} onPointerMove={petMove} onPointerDown={grab} onPointerOver={hover(true)} onPointerOut={(e) => (hover(false)(e), petEnd())} />
+              <Strands radius={0.92} {...(phone ? COAT.body : { count: 9000, width: 0.033 })} length={0.25} color={BODY} gain={GAIN} faceTrim={0.3} still={still} onClick={poke} onPointerMove={petMove} onPointerDown={grab} onPointerOver={hover(true)} onPointerOut={(e) => (hover(false)(e), petEnd())} />
               <mesh ref={drool} position={[0.36, -0.3, 0.9]} visible={false}>
                 <sphereGeometry args={[1, 16, 12]} />
                 <meshStandardMaterial color="#cfe3f2" roughness={0.1} metalness={0.1} transparent opacity={0.85} />
@@ -402,7 +395,8 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
               </group>
               {[-1, 1].map((sd, i) => (
                 <group key={sd} ref={(g) => { hands.current[i] = g; }} position={[sd * 1.02, -0.36, 0.22]}>
-                  <Strands radius={0.17} count={1800} length={0.09} width={0.013} color={BODY} gain={GAIN} seed={sd > 0 ? 11 : 13} still={still} />
+                  <Strands radius={0.17} {...(phone ? COAT.hand : { count: 1800, width: 0.013 })} length={0.09} color={BODY} gain={GAIN} seed={sd > 0 ? 11 : 13} still={still} />
+                  {phone && sd > 0 && <LightBulb lit={!dark} still={still} />}
                 </group>
               ))}
             </group>
@@ -423,27 +417,54 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
  */
 export default function MascotScene(scene: SceneProps) {
   const root = useRef<THREE.Group>(null);
+  const { phone } = scene;
+  const plush = (
+    <group ref={root}>
+      <Plush {...scene} />
+    </group>
+  );
   return (
     <Canvas
       frameloop="demand"
-      dpr={[1, 1.25]}
+      dpr={phone ? (scene.light ? 1 : [1, 2]) : [1, 1.25]}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       camera={{ manual: true, position: [0, 0.35, 4.6], fov: 36, near: 0.1, far: 60 }}
       eventSource={document.body}
       eventPrefix="client"
+      // phones: a box that never changes size. R3F measures it again on every resize, and Safari's bar
+      // fires dozens per scroll: by its layout size, or a gesture's scale (phone.css) resized the canvas
+      resize={phone ? { scroll: false, offsetSize: true } : undefined}
       flat
-      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", (e) => (e.preventDefault(), scene.onContextLost?.()))}
+      onCreated={(state) => {
+        if (phone) state.setEvents({ compute: phonePointer(scene.layout, scene.th) });
+        const canvas = state.gl.domElement;
+        canvas.addEventListener("webglcontextlost", (e) => {
+          e.preventDefault();
+          // R3F drops the context of a canvas it has already unmounted (crossing 1024 px swaps the
+          // scene): that is not a failure of the one on the screen
+          if (canvas.isConnected) scene.onContextLost?.();
+        });
+      }}
     >
-      <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} />
-      <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />
-      <Overlays>
-        <DepthShade th={scene.th} layout={scene.layout} />
-        <group ref={root}>
-          <Plush {...scene} />
-        </group>
-        <Switch3D dark={scene.dark} still={scene.still} />
-        <FooterGufi still={scene.still} />
-      </Overlays>
+      <FrameDriver pointer={scene.pointer} press={scene.press} still={scene.still} th={scene.th} layout={scene.layout} greet={scene.greet} onChoke={phone ? scene.onChoke : undefined} />
+      {phone ? (
+        <>
+          {plush}
+          {/* after him: it moves his box to where this very frame left him */}
+          <PhoneRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />
+          {MeterProbe && <MeterProbe th={scene.th} layout={scene.layout} />}
+        </>
+      ) : (
+        <>
+          <ViewRig anchor={scene.anchor} root={root} th={scene.th} layout={scene.layout} />
+          <Overlays>
+            <DepthShade th={scene.th} layout={scene.layout} />
+            {plush}
+            <Switch3D dark={scene.dark} still={scene.still} />
+            <FooterGufi still={scene.still} />
+          </Overlays>
+        </>
+      )}
     </Canvas>
   );
 }

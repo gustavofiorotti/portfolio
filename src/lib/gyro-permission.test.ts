@@ -59,10 +59,11 @@ describe("armGyroOnTap", () => {
     const { armGyroOnTap, isControl } = await import("./gyro-permission");
     const ask = vi.fn(() => Promise.resolve("granted"));
     fakeDOE(ask);
-    document.body.innerHTML = `<a id="link" href="#"><span id="in">x</span></a><button id="btn">b</button><p id="body">t</p>`;
+    document.body.innerHTML = `<a id="link" href="#"><span id="in">x</span></a><button id="btn">b</button><div id="bobby" class="bobby-pad"></div><p id="body">t</p>`;
     expect(isControl(document.getElementById("in"))).toBe(true);
     expect(isControl(document.getElementById("btn"))).toBe(true);
     expect(isControl(document.getElementById("body"))).toBe(false);
+    expect(isControl(document.getElementById("bobby"))).toBe(true);
     armGyroOnTap();
     armGyroOnTap();
     const tap = (id: string) => document.getElementById(id)!.dispatchEvent(new Event("touchend", { bubbles: true }));

@@ -30,6 +30,8 @@ export function airUniforms(cookie: Cookie, noise: THREE.Texture, shadow: THREE.
     /** Gufi's ball (center, radius): the soft dark he leaves on what he touches. */
     uBall: { value: new THREE.Vector4(0, 0, 0, 0.5) },
     /** The dark that hunts him: where its front is across the screen (0..1), meters per screen width, how much of it there is, and the world x of the screen's left edge. */
+    /** Where Gufi is: across and up the screen (0..1), the screen's aspect, and his world x. The light comes back from him outwards. */
+    uDawn: { value: new THREE.Vector4(0.5, 0.5, 1, 0) },
     uDark: { value: new THREE.Vector4(0, 1, 0, 0) },
   };
 }
@@ -40,7 +42,7 @@ export const OPENING = /* glsl */ `
   uniform float uShaft, uDensity, uLight, uTime, uFloor;
   uniform vec2 uView;
   uniform sampler2D uCookie, uNoise;
-  uniform vec4 uCookieBox;
+  uniform vec4 uCookieBox, uDawn;
   uniform highp sampler2DShadow uShadow;
   uniform mat4 uShadowMat;
   uniform vec4 uLampPos[${LAMPS}];
@@ -48,12 +50,20 @@ export const OPENING = /* glsl */ `
 
   float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
+  // the gaps overhead do not all wake at once: one beam, then another, the nearest to him first
+  float woken(float x) {
+    if (uLight >= 1.0) return 1.0;
+    float c = x * 0.3, i = floor(c), f = fract(c);
+    float n = mix(fract(sin(i * 12.99) * 437.5), fract(sin((i + 1.0) * 12.99) * 437.5), f * f * (3.0 - 2.0 * f));
+    float t = min(0.78, 0.12 + abs(x - uDawn.w - 2.0) * 0.03 + n * 0.34);
+    return smoothstep(t, t + 0.16, uLight);
+  }
   // how much of the light above reaches p through the gaps in the ceiling
   // (blur: mip level; the shafts read it soft, so a few steps are enough to look smooth)
   float gapsAt(vec3 p, float blur) {
     vec2 q = p.xz + uDir.xz * ((${CEILING.toFixed(1)} - p.y) / uDir.y);
     vec2 uv = (q - uCookieBox.xy) * uCookieBox.zw;
-    return textureLod(uCookie, uv, blur).r;
+    return textureLod(uCookie, uv, blur).r * woken(q.x);
   }
   float gaps(vec3 p) { return gapsAt(p, 0.0); }
   float unshadowed(vec3 p) {
@@ -80,12 +90,30 @@ export const AIR = /* glsl */ `
           + textureLod(uShadow, vec3(s.xy + v, s.z), 0.0) + textureLod(uShadow, vec3(s.xy - v, s.z), 0.0)) * 0.25;
   }
 
+  // in screen heights from him
+  float fromHim(vec2 screen) { return length((screen - uDawn.xy) * vec2(uDawn.z, 1.0)); }
+  // what the dark lets through: at first only a little round him, then wider and wider
+  float dawn(vec2 screen) {
+    if (uLight >= 1.0) return 1.0;
+    float reach = 0.2 + uLight * uLight * 1.6 + uLight * 0.35;
+    float k = 1.0 - smoothstep(reach * 0.15, reach, fromHim(screen));
+    return mix(k * k * (0.6 + 0.4 * uLight), 1.0, smoothstep(0.55, 1.0, uLight));
+  }
+
+  // a beam that has woken shows through the dark around it, before the rest of the place does
+  float piercing(vec2 screen) { return uLight >= 1.0 ? 1.0 : mix(1.0, 0.75 / max(dawn(screen), 0.14), 1.0 - uLight); }
+
   // the haze behind everything: brighter up where the light comes from, uneven, never a flat gradient
   vec3 haze(vec2 screen) {
     float up = smoothstep(-0.15, 1.05, screen.y);
     vec3 c = mix(uLow, uHigh, up * up * 0.75 + up * 0.25);
     vec2 g = (screen - vec2(0.5 + uDir.x * 0.5, 1.02)) * vec2(1.0, 1.25);
     c += uKey * 0.13 * exp(-dot(g, g) * 5.0);
+    // the far end of the place is the last thing to show; the haze next to him, one of the first
+    if (uLight < 1.0) {
+      float d = fromHim(screen) / 0.42;
+      c *= max(smoothstep(0.4, 1.0, uLight), exp(-d * d) * smoothstep(0.05, 0.45, uLight) * 0.55);
+    }
     return c;
   }
 
@@ -102,7 +130,7 @@ export const AIR = /* glsl */ `
       sum += gapsAt(q, 3.0) * unshadowed(q) * smoothstep(-1.5, 7.0, q.y - uFloor);
       t += stepT;
     }
-    return uKey * (sum * stepT * length(ray) * uShaft * 0.021);
+    return uKey * (sum * stepT * length(ray) * uShaft * 0.021 * piercing(gl_FragCoord.xy / uView));
   }
 
   // haze by depth, mist on the floor, the dark near the lens, and the shafts in front
@@ -142,13 +170,12 @@ export const AIR = /* glsl */ `
     // gentle shoulder, so the shafts never clip to a flat white
     col = col * (1.0 + col * 0.16) / (1.0 + col * 0.62);
     col = pow(max(col, 0.0), vec3(0.4545));
-    // lights out is the page's own dark (#131211), so the opening hands over without a change of tone
-    col = max(col, vec3(0.0745, 0.0706, 0.0667) * (1.0 - uLight));
     // half a step of noise after encoding: dark gradients without bands
     float n = grain(gl_FragCoord.xy + 5.588238 * mod(floor(uTime * 24.0), 64.0));
-    return vec4(col + (n - 0.5) * 0.014, alpha);
+    // (and none on what is truly black: lights out is #000)
+    return vec4(col + (n - 0.5) * 0.014 * min(1.0, dot(col, vec3(20.0))), alpha);
   }
-  vec4 finish(vec3 col, float alpha) { return finishAt(col, alpha, uLight); }
+  vec4 finish(vec3 col, float alpha) { return finishAt(col, alpha, dawn(gl_FragCoord.xy / uView)); }
 
   vec3 lamps(vec3 p, vec3 n) {
     vec3 sum = vec3(0.0);

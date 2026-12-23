@@ -21,7 +21,13 @@ const fragment = /* glsl */ `
   ${AIR}
   uniform vec4 uBall;
   varying vec3 vP, vN, vC, vS;
+  #ifdef FADES
+  uniform float uGone;
+  #endif
   void main() {
+    #ifdef FADES
+    if (grain(gl_FragCoord.xy) < uGone) discard;
+    #endif
     // the front of the ground is nearly black: a quarter of the screen that needs no light worked out
     if (vP.z > 1.5 && vP.y < uFloor - 1.2) {
       gl_FragColor = finish(vC * mix(uLow, uHigh, 0.2) * 0.16, 1.0);
@@ -38,6 +44,7 @@ const fragment = /* glsl */ `
     float open = gaps(vP);
     float key = max(facing, 0.0);
     if (key > 0.0) key *= open * unshadowedSoft(vP + n * 0.05);
+    key *= piercing(gl_FragCoord.xy / uView);
     // light bounced by the lit floor and the bright haze behind: what draws the edges of a dark shape
     float edge = pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 3.0);
     vec3 fill = mix(uLow * 0.4, uHigh * 0.42, n.y * 0.5 + 0.5) * (0.75 + 0.25 * stain.g);
@@ -57,12 +64,13 @@ const fragment = /* glsl */ `
     gl_FragColor = finish(through(col, vP), 1.0);
   }`;
 
-export function worldMaterial(air: AirUniforms, steps: number): THREE.ShaderMaterial {
+/** `fades`: dissolves with `uGone` 0..1, which the caller adds to the uniforms. */
+export function worldMaterial(air: AirUniforms, steps: number, fades = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
     uniforms: air,
-    defines: { STEPS: steps },
+    defines: fades ? { STEPS: steps, FADES: 1 } : { STEPS: steps },
     vertexColors: true,
   });
 }

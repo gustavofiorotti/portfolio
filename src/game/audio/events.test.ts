@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { createSim, NO_INPUT, snapshot, step, type Input } from "../core/sim";
+import type { LevelData } from "../core/types";
+import { createListener, themeAt, type GameSound } from "./events";
+
+const level = (extra: Partial<LevelData> = {}): LevelData => ({
+  width: 40,
+  start: { x: 1, y: 0 },
+  bobby: { x: 38, y: 0 },
+  solids: [{ x: -2, y: -6, w: 44, h: 6, kind: "ground" }],
+  hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [],
+  fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [],
+  checkpoints: [{ id: "a", x: 1, y: 0 }],
+  sections: [
+    { id: "1", fromX: 0, toX: 20, theme: "under-page" },
+    { id: "2", fromX: 20, toX: 40, theme: "fuse-room" },
+  ],
+  ...extra,
+});
+
+/** Plays the real game and writes down what it sounded like. `every`: simulation steps per drawn frame. */
+function listenTo(data: LevelData, seconds: number, input: (t: number) => Partial<Input>, { every = 1, dark = false } = {}) {
+  const sim = createSim(data, { dark });
+  const listen = createListener(data);
+  const heard: (GameSound & { t: number })[] = [];
+  listen(snapshot(sim));
+  for (let i = 1; i <= seconds * 60; i++) {
+    step(sim, { ...NO_INPUT, ...input(i / 60) });
+    if (i % every === 0) for (const e of listen(snapshot(sim))) heard.push({ ...e, t: i / 60 });
+  }
+  return heard;
+}
+const of = <K extends GameSound["kind"]>(heard: GameSound[], kind: K) => heard.filter((e) => e.kind === kind) as Extract<GameSound, { kind: K }>[];
+
+describe("what the game sounds like", () => {
+  it("is silent while nothing happens", () => {
+    expect(listenTo(level(), 2, () => ({}))).toEqual([]);
+  });
+
+  it("steps with the ground he covers, on the floor he is on", () => {
+    const steps = of(listenTo(level(), 7, () => ({ right: true })), "step");
+    expect(steps.length).toBeGreaterThan(28);
+    expect(steps.length).toBeLessThan(38);
+    expect(steps[0].floor).toBe("under-page");
+    expect(steps.at(-1)!.floor).toBe("fuse-room");
+  });
+
+  it.each([1, 2, 4])("one jump is one jump and one landing, drawing every %i steps", (every) => {
+    const heard = listenTo(level(), 2, (t) => ({ jump: t > 0.5 && t < 0.9 }), { every });
+    expect(of(heard, "jump")).toHaveLength(1);
+    expect(of(heard, "land")).toHaveLength(1);
+    expect(of(heard, "land")[0].speed).toBeGreaterThan(5);
+  });
+
+  it("hears the shortest tap", () => {
+    expect(of(listenTo(level(), 2, (t) => ({ jump: t > 0.5 && t < 0.52 })), "jump")).toHaveLength(1);
+  });
+
+  it("counts the tokens, so each one plays the next note", () => {
+    const tokens = [3, 6, 9].map((x) => ({ id: `t${x}`, x, y: 0.5 }));
+    const heard = of(listenTo(level({ tokens }), 4, () => ({ right: true })), "token");
+    expect(heard.map((e) => e.count)).toEqual([1, 2, 3]);
+  });
+
+  it("a crate that falls lands once; pushing it makes small steps", () => {
+    const heard = listenTo(level({ boxes: [{ id: "b", x: 4, y: 3, w: 1.2, h: 1.2 }] }), 5, (t) => ({ right: t > 1 }));
+    expect(of(heard, "boxLand")).toHaveLength(1);
+    expect(of(heard, "step").some((e) => e.push)).toBe(true);
+  });
+
+  it("warns before the sparks come on", () => {
+    const hazards = [{ id: "s", kind: "sparks" as const, x: 8, y: 3, w: 0.9, h: 0.5, period: 2.4, onFor: 1.2 }];
+    const heard = listenTo(level({ hazards }), 5, () => ({}));
+    const zap = heard.find((e) => e.kind === "zap")!;
+    const charge = heard.find((e) => e.kind === "charge")!;
+    expect(zap.t - charge.t).toBeCloseTo(0.5, 1);
+  });
+
+  it("caught once, back once, and coming back makes no steps or landings", () => {
+    const hazards = [{ id: "s", kind: "sparks" as const, x: 5, y: 0, w: 0.9, h: 0.5 }];
+    const heard = listenTo(level({ hazards }), 4, (t) => ({ right: t < 1.5 }));
+    expect(of(heard, "caught")).toHaveLength(1);
+    expect(of(heard, "back")).toHaveLength(1);
+    const back = heard.findIndex((e) => e.kind === "back");
+    expect(heard.slice(back + 1)).toEqual([]);
+  });
+
+  it("the light coming up is heard once", () => {
+    expect(of(listenTo(level(), 3, (t) => ({ jump: t > 0.5 && t < 0.6 }), { dark: true }), "light")).toHaveLength(1);
+  });
+
+  it("Bobby eats, then is happy", () => {
+    const heard = listenTo(level({ start: { x: 34, y: 0 }, tokens: [{ id: "t", x: 35, y: 0.5 }] }), 7, () => ({ right: true }));
+    expect(heard.map((e) => e.kind).filter((k) => k === "eating" || k === "happy")).toEqual(["eating", "happy"]);
+  });
+
+  it("knows the theme anywhere, even past the ends", () => {
+    expect(themeAt(level(), -5)).toBe("under-page");
+    expect(themeAt(level(), 999)).toBe("fuse-room");
+  });
+});

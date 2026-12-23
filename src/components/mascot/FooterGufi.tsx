@@ -8,7 +8,7 @@ import { GufiCoat } from "./GufiCoat";
 import { useOverlay } from "./overlays";
 import { EYE_TILT, EYE_TILT_FRONT, GAZE_YAW, gazeAt, newGaze, type Look } from "./gufi-gaze";
 import { changingFace, faceAt, hopAt, watchHappy } from "./gufi-happy";
-import { FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, turnAt, whenShown } from "./gufi-frame";
+import { FUR_STRANDS, FUR_WIDTH, MIN_STRANDS, SETTLE_FRAMES, blinkOpen, frameUpperHalf, newPace, paceFrame, riseAt, turnAt, whenShown } from "./gufi-frame";
 
 // the logo's Gufi (header): the red face with the darker rim, same seed as the logo render
 const RED = "#C41E1A";
@@ -178,8 +178,10 @@ export function FooterGufi({ still }: { still: boolean }) {
       const f = frameUpperHalf(r.width, r.height, DIST);
       camera.fov = f.fov;
       camera.aspect = r.width / r.height;
-      camera.position.set(0, f.y, DIST);
-      camera.lookAt(0, f.y, 0);
+      // he rises into place with the scroll, like the rest of the closing scene
+      const y = f.y + (still ? 0 : riseAt(r.top, r.height, innerHeight) * f.unitsPerPx);
+      camera.position.set(0, y, DIST);
+      camera.lookAt(0, y, 0);
       camera.updateProjectionMatrix();
 
       // quality follows the frame rate (gufi-frame.ts): thinner at once when really slow, fuller

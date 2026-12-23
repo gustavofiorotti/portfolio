@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { resumeFor } from "@/lib/resume";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import { ResumeActions } from "./ResumeActions";
 import "./resume.css";
 
@@ -102,6 +103,7 @@ export function ResumeDialog({ open, onClose, onClosed }: { open: boolean; onClo
         <span className="resume-title font-display">{t("title")}</span>
         <ResumeActions url={url} download={download} />
         <button type="button" onClick={onClose} aria-label={t("close")} title={t("close")} className="btn btn-ghost resume-close">
+          <ButtonLight border />
           <Icon d={CLOSE} />
         </button>
       </div>

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { filterProjects, projects, techs, toggleTech } from "@/lib/projects";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import { ClearFiltersButton } from "./ClearFiltersButton";
 import { ProjectCard } from "./ProjectCard";
 import { ProjectCounter } from "./ProjectCounter";
@@ -58,6 +59,7 @@ export function Projects() {
               onClick={() => update(toggleTech(selected, tech))}
               className={`soft-btn h-11 cursor-pointer rounded-full border-0 px-[15px] sm:h-9 text-sm font-medium ${on ? "bg-fg text-bg" : "bg-chip text-fg"}`}
             >
+              <ButtonLight />
               {tech}
             </button>
           );
@@ -67,9 +69,10 @@ export function Projects() {
       </div>
 
       {/* the grid is a named container: the cards clamp their description by its width, i.e. by
-          how many columns it has (2 from 2 × 480 + 24 = 984px; see ProjectCard) */}
+          how many columns it has (2 from 2 × 480 + 24 = 984px; see ProjectCard).
+          It rises as one block, not card by card */}
       {shown.length > 0 ? (
-        <div className="@container/projects grid grid-cols-[repeat(auto-fill,minmax(min(100%,480px),1fr))] gap-6">
+        <div className="reveal @container/projects grid grid-cols-[repeat(auto-fill,minmax(min(100%,480px),1fr))] gap-6">
           {shown.map((project, i) => (
             // the entry animation lives on this wrapper, never on the card that tilts
             <motion.div
@@ -97,6 +100,7 @@ export function Projects() {
             onClick={clear}
             className="soft-btn h-11 cursor-pointer rounded-full border-0 bg-fg px-4 text-sm font-medium text-bg"
           >
+            <ButtonLight />
             {t("clearFilters")}
           </button>
         </motion.div>

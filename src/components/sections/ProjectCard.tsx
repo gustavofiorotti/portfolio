@@ -5,6 +5,7 @@ import { motion, useReducedMotion, useSpring, useTransform } from "motion/react"
 import { useLocale, useTranslations } from "next-intl";
 import { projectName, type Project } from "@/lib/projects";
 import { MorphLink } from "@/components/ui/MorphLink";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 import { ProjectMedia } from "./ProjectMedia";
 import { useTouchTilt } from "./useTouchTilt";
 
@@ -104,11 +105,13 @@ export function ProjectCard({ project }: { project: Project }) {
           <div className="relative z-[4] mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
             {project.online && (
               <MorphLink href={project.online} morph="arrow" className="soft-btn flex h-11 items-center gap-1.5 rounded-full bg-fg px-3.5 text-bg sm:h-9">
+                <ButtonLight />
                 {t("seeOnline")}
               </MorphLink>
             )}
             {project.code && (
               <MorphLink href={project.code} morph="code" iconFirst className="soft-btn flex h-11 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 sm:h-9">
+                <ButtonLight border />
                 {t("code")}
               </MorphLink>
             )}

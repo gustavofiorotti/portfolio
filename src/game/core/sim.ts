@@ -1,3 +1,4 @@
+import { createMachines, machineSolids, publishMachines, rollerHits, stepChase, stepMachines, type Machines } from "./machines";
 import { overlaps, sweep } from "./physics";
 import * as T from "./tuning";
 import type { GameView, Hazard, LevelData, Rect } from "./types";
@@ -11,12 +12,14 @@ export type Sim = {
   level: LevelData;
   view: GameView;
   boxes: Box[];
+  machines: Machines;
   checkpoint: number;
   coyote: number;
   buffer: number;
   jumpHeld: boolean;
   /** Rising because of a jump whose button is still down. */
   rising: boolean;
+  risingFor: number;
   deadFor: number;
   happyFor: number;
   lighting: boolean;
@@ -27,17 +30,19 @@ export type Sim = {
 const spawnBoxes = (level: LevelData): Box[] => level.boxes.map((b) => ({ ...b, vy: 0 }));
 
 export const hazardActive = (h: Hazard, time: number) =>
-  h.period === undefined || time % h.period < (h.onFor ?? h.period / 2);
+  h.period === undefined || (time + (h.phase ?? 0)) % h.period < (h.onFor ?? h.period / 2);
 
 export function createSim(level: LevelData, { dark = false } = {}): Sim {
   const sim: Sim = {
     level,
     boxes: spawnBoxes(level),
+    machines: createMachines(level),
     checkpoint: 0,
     coyote: 0,
     buffer: 0,
     jumpHeld: false,
     rising: false,
+    risingFor: 0,
     deadFor: 0,
     happyFor: 0,
     lighting: !dark,
@@ -56,6 +61,11 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
       plates: [],
       rollers: [],
       dark: null,
+      fans: [],
+      lifts: [],
+      switches: [],
+      phantoms: [],
+      veils: [],
       bobby: { mood: "sad", joy: 0 },
       light: dark ? 0 : 1,
       respawns: 0,
@@ -70,10 +80,14 @@ export const snapshot = (sim: Sim): GameView => structuredClone(sim.view);
 
 export const tokensTaken = (sim: Sim) => sim.view.tokens.filter((t) => t.taken).length;
 
-/** Back to the last checkpoint, with every box where it started, so no box can block the way for good. */
+/** Back to the last checkpoint, with every box and machine as it started, so nothing can block the way for good. */
 export function respawn(sim: Sim) {
   const at = sim.level.checkpoints[sim.checkpoint] ?? sim.level.start;
   sim.boxes = spawnBoxes(sim.level);
+  const { outrun } = sim.machines;
+  sim.machines = createMachines(sim.level);
+  // a chase he outran stays outrun, unless he is back inside it
+  sim.level.chases.forEach((c, i) => { if (outrun.has(i) && at.x >= c.endX) sim.machines.outrun.add(i); });
   sim.deadFor = sim.coyote = sim.buffer = 0;
   sim.rising = false;
   Object.assign(sim.view.gufi, {
@@ -115,11 +129,15 @@ export function step(sim: Sim, input: Input) {
   }
 
   const ending = sim.endingFor !== null;
+  stepMachines(level, sim.machines, [bodyOf(sim), ...sim.boxes]);
   moveBoxes(sim);
   moveGufi(sim, ending ? NO_INPUT : input, pressed && !ending);
 
   const body = bodyOf(sim);
-  const hit = level.hazards.some((h) => hazardActive(h, view.time) && overlaps(body, h));
+  // only his fur brushes the edge of the sparks: that is forgiven
+  const skin = { ...body, x: body.x + T.FUR, w: body.w - T.FUR * 2 };
+  const caught = !ending && stepChase(level, sim.machines, g.x);
+  const hit = caught || level.hazards.some((h) => hazardActive(h, view.time) && overlaps(skin, h)) || level.rollers.some((r) => rollerHits(r, view.time, body));
   if (hit || g.y < T.FALL_LIMIT) {
     Object.assign(g, { dead: true, vx: 0, vy: 0, pushing: false, mood: "scared" });
     sim.deadFor = 0;
@@ -138,17 +156,22 @@ export function step(sim: Sim, input: Input) {
 
   finish(sim);
   sim.happyFor = Math.max(0, sim.happyFor - T.STEP);
+  const { chase } = sim.machines;
+  const hunted = chase !== null && g.x - chase.x < T.DARK_NEAR;
   g.mood =
-    ending || sim.happyFor > 0 ? "happy" : g.pushing ? "strain" : g.vy < -T.MAX_FALL * 0.7 ? "scared" : "calm";
+    ending || sim.happyFor > 0 ? "happy" : g.pushing ? "strain" : hunted || g.vy < -T.MAX_FALL * 0.7 ? "scared" : "calm";
   publish(sim);
 }
 
+const solidsOf = (sim: Sim): Rect[] => [...sim.level.solids, ...machineSolids(sim.level, sim.machines)];
+
 function moveBoxes(sim: Sim) {
+  const solids = solidsOf(sim);
   sim.boxes.forEach((box, i) => {
     const others = sim.boxes.filter((b) => b !== box);
     box.vy = Math.max(-T.MAX_FALL, box.vy - T.GRAVITY * T.STEP);
     const wanted = box.vy * T.STEP;
-    const moved = sweep(box, "y", wanted, [...sim.level.solids, ...others]);
+    const moved = sweep(box, "y", wanted, [...solids, ...others]);
     box.y += moved;
     if (moved !== wanted) box.vy = 0;
     if (box.y < T.FALL_LIMIT) Object.assign(box, sim.level.boxes[i], { vy: 0 });
@@ -156,12 +179,12 @@ function moveBoxes(sim: Sim) {
 }
 
 function moveGufi(sim: Sim, input: Input, pressed: boolean) {
-  const { solids } = sim.level;
+  const solids = solidsOf(sim);
   const g = sim.view.gufi;
   const dir = Number(input.right) - Number(input.left);
   if (dir) g.facing = dir as 1 | -1;
 
-  const accel = !g.grounded ? T.AIR_ACCEL : dir && Math.sign(g.vx) !== -dir ? T.GROUND_ACCEL : T.GROUND_BRAKE;
+  const accel = !g.grounded ? T.AIR_ACCEL : !dir ? T.GROUND_BRAKE : Math.sign(g.vx) === -dir ? T.GROUND_TURN : T.GROUND_ACCEL;
   g.vx = approach(g.vx, dir * T.RUN_SPEED, accel * T.STEP);
 
   sim.coyote = g.grounded ? T.COYOTE : Math.max(0, sim.coyote - T.STEP);
@@ -170,9 +193,15 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
     g.vy = T.JUMP_SPEED;
     sim.buffer = sim.coyote = 0;
     sim.rising = true;
+    sim.risingFor = 0;
   }
-  if (sim.rising && !input.jump && g.vy > 0) g.vy *= T.JUMP_CUT;
-  if (!input.jump || g.vy <= 0) sim.rising = false;
+  // even the quickest tap gives a real little jump
+  if (sim.rising) {
+    sim.risingFor += T.STEP;
+    const cut = !input.jump && sim.risingFor >= T.MIN_RISE;
+    if (cut && g.vy > 0) g.vy *= T.JUMP_CUT;
+    if (cut || g.vy <= 0) sim.rising = false;
+  }
 
   // sideways: a box in the way gives in slowly, unless something holds it
   const wantedX = g.vx * T.STEP;
@@ -195,7 +224,7 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
   }
   if (movedX !== wantedX) g.vx = movedX / T.STEP;
 
-  g.vy = Math.max(-T.MAX_FALL, g.vy - T.GRAVITY * T.STEP);
+  g.vy = Math.max(-T.MAX_FALL, g.vy - (g.vy > 0 ? T.GRAVITY : T.FALL_GRAVITY) * T.STEP);
   const wantedY = g.vy * T.STEP;
   const movedY = sweep(bodyOf(sim), "y", wantedY, [...solids, ...sim.boxes]);
   g.y += movedY;
@@ -204,6 +233,7 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
   if (g.grounded && !wasGrounded) {
     g.landSpeed = -g.vy;
     g.sinceLand = 0;
+    if (g.landSpeed > T.HARD_LANDING) g.vx *= T.HARD_LANDING_KEEP;
   }
   if (blocked) g.vy = 0;
 }
@@ -211,7 +241,10 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
 function finish(sim: Sim) {
   const { gufi, bobby } = sim.view;
   if (sim.endingFor === null) {
-    if (gufi.grounded && Math.abs(gufi.x - sim.level.bobby.x) < T.BOBBY_REACH) sim.endingFor = 0;
+    if (gufi.grounded && Math.abs(gufi.x - sim.level.bobby.x) < T.BOBBY_REACH) {
+      sim.endingFor = 0;
+      bobby.joy = tokensTaken(sim) / Math.max(1, sim.level.tokens.length);
+    }
     return;
   }
   sim.endingFor += T.STEP;
@@ -220,5 +253,6 @@ function finish(sim: Sim) {
 
 function publish(sim: Sim) {
   sim.view.boxes = sim.boxes.map(({ id, x, y }) => ({ id, x, y }));
+  publishMachines(sim.level, sim.machines, sim.view);
   sim.view.hazards = sim.level.hazards.map((h) => ({ id: h.id, active: hazardActive(h, sim.view.time) }));
 }

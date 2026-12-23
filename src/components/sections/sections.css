@@ -1,5 +1,6 @@
 /* Styles for the Projects, Experience and About sections (direction A mockup). Tokens live in globals.css. */
-/* Sections rise softly as they enter the viewport (scroll-driven, no JS). The end is a share of the
+/* Sections rise softly as they enter the viewport (scroll-driven, no JS). Only the big blocks do:
+   what is inside one (Sobre's tiles, the project cards) comes with it. The end is a share of the
    screen, not of the block: with "cover 22%" a block taller than the screen (Sobre on phones) was
    still see-through with its top near the middle of the screen.
    Glass (backdrop-filter) takes the class itself, never a wrapper: an animated opacity around it
@@ -13,13 +14,6 @@
   /* the credits sit close to the page's end: capped, so they are done before the scroll runs out */
   .site-credits-text.reveal {
     animation-range-end: cover min(22vh, 180px);
-  }
-}
-/* Sobre's tiles rise on their own only where they stack under the text; beside it (from 996 px)
-   they come with the card. */
-@media (min-width: 996px) {
-  .reveal.reveal-stacked {
-    animation: none;
   }
 }
 @keyframes section-rise {

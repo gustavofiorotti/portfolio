@@ -1,39 +1,104 @@
-/* The light dies: it flickers twice and goes out. The logo stays on top, alone in the dark. */
+/* The light spits and dies: the page stays readable between the flickers, so one sees Bobby with the
+   light in his hand and Gufi staring at him. The logo stays on top, alone in the dark. */
 .game-blackout {
   position: fixed;
   inset: 0;
   z-index: 100;
   background: #131211;
-  animation: game-blackout 0.55s linear both;
+  animation: game-blackout 1.9s linear both;
 }
 @keyframes game-blackout {
-  0%, 12% { opacity: 0; }
-  13%, 24% { opacity: 0.85; }
-  25%, 46% { opacity: 0.1; }
-  47%, 58% { opacity: 0.92; }
-  59%, 72% { opacity: 0.35; }
-  100% { opacity: 1; }
+  0% { opacity: 0; }
+  3%, 7% { opacity: 0.8; }
+  9%, 26% { opacity: 0.18; }
+  28%, 33% { opacity: 0.66; }
+  35%, 58% { opacity: 0.34; }
+  60%, 64% { opacity: 0.88; }
+  66%, 76% { opacity: 0.5; }
+  90%, 100% { opacity: 1; }
 }
+html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one in .game-logo now */
 .game-logo {
   position: fixed;
-  z-index: 101;
+  z-index: 102;
   pointer-events: none;
   will-change: transform;
 }
-/* pulled off the wall: it tips over and drops out of the page */
+.game-logo svg { display: block; overflow: visible; transform-origin: 50% 50%; }
+.game-logo-eyes { transform-box: fill-box; transform-origin: center; }
+/* he jumps back from the crash, comes up big and trembling, and shrinks back when all is dark */
+.game-logo[data-scared="true"] svg { animation: game-startle 2.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.game-logo[data-scared="true"] .game-logo-eyes { animation: game-stare 2.1s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes game-startle {
+  0%, 3% { transform: none; }
+  /* down and in from the corner, or the bigger him would leave the screen */
+  10% { transform: translate(calc(var(--size) * 0.75), calc(var(--size) * 0.55)) scale(calc(var(--pop) * 1.14), calc(var(--pop) * 0.94)) rotate(-7deg); }
+  15%, 74% { transform: translate(calc(var(--size) * 0.75), calc(var(--size) * 0.7)) scale(var(--pop)); }
+  20%, 28%, 36%, 44%, 52%, 60%, 68% { transform: translate(calc(var(--size) * 0.75 - 1.4px), calc(var(--size) * 0.7)) scale(var(--pop)) rotate(-1.4deg); }
+  24%, 32%, 40%, 48%, 56%, 64%, 72% { transform: translate(calc(var(--size) * 0.75 + 1.4px), calc(var(--size) * 0.7)) scale(var(--pop)) rotate(1.4deg); }
+  100% { transform: none; }
+}
+@keyframes game-stare {
+  0%, 3% { transform: none; }
+  10%, 76% { transform: translate(calc(var(--to-x) * 3.4px), calc(var(--to-y) * 3px)) scale(1.16, 1.3); }
+  88% { transform: translate(calc(var(--to-x) * 1px), 0) scale(1.05, 0.1); }
+  100% { transform: none; }
+}
+/* pulled off the wall: it gives, comes off in his hand and drops out of the page. The separate
+   properties add to the transform that places the switch */
 html[data-light="broken"] .mascot-switch {
-  transform-origin: 80% 10%;
-  animation: game-switch-fall 0.75s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+  animation: game-switch-fall 1.15s linear forwards;
+  z-index: 1;
 }
 @keyframes game-switch-fall {
-  0% { transform: none; }
-  22% { transform: rotate(-16deg); }
-  34% { transform: rotate(-11deg); }
-  100% { transform: translate(-26px, 260px) rotate(-74deg); }
+  0% { translate: 0 0; rotate: 0deg; animation-timing-function: ease-out; }
+  12% { translate: -9px 2px; rotate: -7deg; animation-timing-function: ease-in-out; }
+  20% { translate: -5px 0; rotate: -4deg; animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+  36% { translate: -46px -26px; rotate: -34deg; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  100% { translate: -92px 100vh; rotate: -215deg; }
+}
+.game-broken { position: fixed; z-index: 99; width: 0; height: 0; pointer-events: none; }
+.game-wires { position: absolute; left: -30px; top: -46px; animation: game-dim 0.12s linear 0.24s both; }
+.game-wires rect { fill: rgb(19 18 17 / 0.82); }
+.game-wires path { fill: none; stroke: #c98a3c; stroke-width: 2.6; stroke-linecap: round; }
+.game-broken i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  opacity: 0;
+  background: #ffd98a;
+  border-radius: 1px;
+  animation: game-spark 0.5s cubic-bezier(0.1, 0.7, 0.4, 1) calc(0.26s + var(--late)) 2 both;
+}
+.game-broken[data-glass="true"] i {
+  background: linear-gradient(135deg, rgb(255 236 190 / 0.95), rgb(185 188 194 / 0.6));
+  clip-path: polygon(50% 0, 100% 72%, 34% 100%, 0 38%);
+  animation: game-shard 0.95s linear var(--late) both;
+}
+/* the flash of it breaking */
+.game-broken b {
+  position: absolute;
+  inset: -70px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 226 150 / 0.95), rgb(255 200 61 / 0));
+  animation: game-flash 0.4s ease-out 0.2s both;
+}
+.game-broken[data-glass="true"] b { animation-delay: 0s; }
+@keyframes game-flash { 0% { opacity: 0; scale: 0.3; } 18% { opacity: 1; } 100% { opacity: 0; scale: 1.15; } }
+@keyframes game-spark {
+  0% { opacity: 1; translate: 0 0; rotate: 0deg; }
+  100% { opacity: 0; translate: var(--dx) calc(var(--dy) + 46px); rotate: var(--spin); }
+}
+@keyframes game-shard {
+  0% { opacity: 1; translate: 0 0; rotate: 0deg; animation-timing-function: cubic-bezier(0.1, 0.7, 0.5, 1); }
+  38% { opacity: 1; translate: var(--dx) var(--dy); rotate: var(--spin); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  100% { opacity: 0.9; translate: calc(var(--dx) * 1.25) 240px; rotate: calc(var(--spin) * 2.4); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .game-blackout { animation: game-dim 0.6s ease both; }
+  .game-blackout { animation: game-dim 1.6s ease both; }
+  .game-logo[data-scared="true"] svg { animation: none; }
   html[data-light="broken"] .mascot-switch { animation: game-dim 0.3s ease reverse both; }
+  .game-broken i, .game-broken b { display: none; }
 }
 @keyframes game-dim {
   from { opacity: 0; }

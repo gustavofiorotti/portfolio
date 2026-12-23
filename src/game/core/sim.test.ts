@@ -134,17 +134,24 @@ describe("boxes", () => {
 });
 
 describe("opening", () => {
-  it("lights up on the first press, without jumping or walking in the dark", () => {
+  it("starts in the dark, and the light comes back by itself, little by little", () => {
     const sim = createSim(flat(), { dark: true });
-    run(sim, RIGHT, 1);
-    expect(sim.view.gufi.x).toBe(0);
-    expect(sim.view.light).toBe(0);
-    run(sim, JUMP, 2);
+    expect(sim.view).toMatchObject({ light: 0, gufi: { mood: "scared" } });
+    run(sim, NO_INPUT, 3);
+    expect(sim.view.light).toBeGreaterThan(0.2);
+    expect(sim.view.light).toBeLessThan(0.35);
+    expect(sim.view.gufi.mood).toBe("calm");
+    run(sim, NO_INPUT, 9);
     expect(sim.view.light).toBe(1);
-    expect(sim.view.gufi.y).toBe(0);
-    run(sim, NO_INPUT, 0.1);
-    run(sim, JUMP, 0.2);
-    expect(sim.view.gufi.y).toBeGreaterThan(0.5);
+  });
+
+  it("he can already walk and jump in the dark, and walking wakes the light sooner", () => {
+    const walks = createSim(flat(), { dark: true }), waits = createSim(flat(), { dark: true });
+    run(walks, { ...RIGHT, jump: true }, 0.2);
+    expect(walks.view.gufi.y).toBeGreaterThan(0.5);
+    run(walks, RIGHT, 2.8);
+    run(waits, NO_INPUT, 3);
+    expect(walks.view.light).toBeGreaterThan(waits.view.light + 0.1);
   });
 });
 

@@ -124,7 +124,8 @@ export function Switch3D({ dark, still }: { dark: boolean; still: boolean }) {
     camera,
     rect: () => {
       const el = button.current;
-      if (!el || el.classList.contains("is-plain")) return null;
+      // torn off the wall (the game's opening), it is the HTML one that falls: this one steps aside
+      if (!el || el.classList.contains("is-plain") || document.documentElement.dataset.light === "broken") return null;
       const r = el.getBoundingClientRect();
       return new DOMRect(r.x - PAD, r.y - PAD, r.width + 2 * PAD, r.height + 2 * PAD);
     },

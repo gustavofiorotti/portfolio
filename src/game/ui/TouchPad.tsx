@@ -2,14 +2,15 @@
 import type { RefObject } from "react";
 import { useTranslations } from "next-intl";
 import type { Input } from "../core/sim";
+import type { Presses } from "../input/presses";
 
 const ARROW = "M15 5l-7 7 7 7";
 
 /** On-screen buttons, only for touch: directions under the left thumb, jump under the right one. */
-export function TouchPad({ input }: { input: RefObject<Input> }) {
+export function TouchPad({ presses }: { presses: RefObject<Presses> }) {
   const t = useTranslations("game");
   const button = (key: keyof Input, label: string, turn: string) => {
-    const set = (on: boolean) => () => { input.current[key] = on; };
+    const set = (on: boolean) => () => presses.current.set(key, on);
     return (
       <button
         type="button"
@@ -17,7 +18,7 @@ export function TouchPad({ input }: { input: RefObject<Input> }) {
         className="game-key"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture?.(e.pointerId);
-          input.current[key] = true;
+          presses.current.set(key, true);
         }}
         onPointerUp={set(false)}
         onPointerCancel={set(false)}

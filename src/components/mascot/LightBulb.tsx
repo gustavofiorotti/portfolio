@@ -33,6 +33,7 @@ export function LightBulb({ lit, still }: { lit: boolean; still: boolean }) {
   const glass = useRef<THREE.MeshStandardMaterial>(null);
   const wire = useRef<THREE.MeshBasicMaterial>(null);
   const halo = useRef<THREE.MeshBasicMaterial>(null);
+  const whole = useRef<THREE.Group>(null);
   const change = useRef({ lit, at: -Infinity });
   const halotex = useHalo();
   const profile = useMemo(() => GLASS.map(([x, y]) => new THREE.Vector2(x, y)), []);
@@ -40,6 +41,8 @@ export function LightBulb({ lit, still }: { lit: boolean; still: boolean }) {
 
   useFrame(() => {
     const now = performance.now();
+    // furious, he smashed it (the game's opening): only the base and the wire are left in his hand
+    if (whole.current) whole.current.visible = document.documentElement.dataset.light !== "broken";
     if (change.current.lit !== lit) change.current = { lit, at: now };
     const k = bulbLight(lit, still ? Infinity : now - change.current.at);
     if (!glass.current || !wire.current || !halo.current) return;
@@ -52,10 +55,6 @@ export function LightBulb({ lit, still }: { lit: boolean; still: boolean }) {
 
   return (
     <group position={[0, 0.34, 0]} rotation-z={-0.06}>
-      <mesh position={[0, 0.58, -0.3]}>
-        <planeGeometry args={[1.9, 1.9]} />
-        <meshBasicMaterial ref={halo} map={halotex} transparent depthWrite={false} />
-      </mesh>
       <mesh position={[0, -0.1, 0]}>
         <cylinderGeometry args={[0.145, 0.12, 0.24, 20]} />
         <meshStandardMaterial color="#8b8c93" roughness={0.35} metalness={0.3} />
@@ -63,6 +62,11 @@ export function LightBulb({ lit, still }: { lit: boolean; still: boolean }) {
       <mesh>
         <tubeGeometry args={[filament, 32, 0.018, 6]} />
         <meshBasicMaterial ref={wire} />
+      </mesh>
+      <group ref={whole}>
+      <mesh position={[0, 0.58, -0.3]}>
+        <planeGeometry args={[1.9, 1.9]} />
+        <meshBasicMaterial ref={halo} map={halotex} transparent depthWrite={false} />
       </mesh>
       <mesh>
         <latheGeometry args={[profile, 28]} />
@@ -73,6 +77,7 @@ export function LightBulb({ lit, still }: { lit: boolean; still: boolean }) {
         <sphereGeometry args={[1, 12, 8]} />
         <meshBasicMaterial color="#fafaf9" transparent opacity={0.8} depthWrite={false} />
       </mesh>
+      </group>
     </group>
   );
 }

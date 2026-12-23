@@ -309,9 +309,17 @@
     "left": "Andar para a esquerda",
     "right": "Andar para a direita",
     "jump": "Pular",
-    "lightKeys": "espaço",
-    "lightTouch": "toque no botão de pular",
     "turn": "Vire o celular para jogar melhor",
-    "end": "O Bobby comeu {tokens} de {total} tokens"
+    "end": "O Bobby não está mais sozinho.",
+    "resume": "Continuar de onde parei",
+    "back": "Voltar ao último ponto",
+    "again": "Jogar de novo",
+    "leave": "Voltar ao site",
+    "mute": "Desligar o som",
+    "unmute": "Ligar o som",
+    "walkHint": "Setas para andar",
+    "jumpHint": "Espaço para pular",
+    "dinner": "{tokens, plural, =0 {} one {E jantou o token que você achou.} other {E jantou os {tokens} tokens que você achou.}}",
+    "dinnerAll": "E jantou todos os tokens que existiam."
   }
 }

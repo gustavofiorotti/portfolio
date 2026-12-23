@@ -139,7 +139,7 @@ export type GameView = {
   veils: { id: string; open: boolean }[];
   /** `joy`: 0..1, the share of the tokens Gufi brought; every single one shows. */
   bobby: { mood: BobbyMood; joy: number };
-  /** 0 = dark (opening), 1 = lit. */
+  /** 0 = dark (he has just landed), 1 = lit: it comes up by itself, over many seconds, never all at once. */
   light: number;
   /** Goes up by one on every respawn: the camera cuts instead of travelling back. */
   respawns: number;
@@ -161,9 +161,11 @@ export type GameRenderer = {
    * The opening, called right before `draw` on every frame of it: the header's Gufi is already the
    * 3D one. At `seconds` = 0 he must match the logo at `from` (place, size, facing us, same eyes), so
    * nobody sees the drawing change; then he looks around in the dark, drifts down, turns and grows
-   * into the first frame of the game. True once he has landed; from then on it is not called.
+   * into the first frame of the game. Around him there is only black: the glow that goes with him is
+   * drawn by the page, over the canvas, at the place returned here (his center and diameter now).
+   * Once `landed`, it is not called again.
    */
-  arrive?(from: Spot, seconds: number): boolean;
+  arrive(from: Spot, seconds: number): Spot & { landed: boolean };
 };
 
 export type CreateRenderer = (canvas: HTMLCanvasElement, level: LevelData, options: RenderOptions) => GameRenderer;

@@ -22,6 +22,11 @@ const fragment = /* glsl */ `
   uniform vec4 uBall;
   varying vec3 vP, vN, vC, vS;
   void main() {
+    // the front of the ground is nearly black: a quarter of the screen that needs no light worked out
+    if (vP.z > 1.5 && vP.y < uFloor - 1.2) {
+      gl_FragColor = finish(vC * mix(uLow, uHigh, 0.2) * 0.16, 1.0);
+      return;
+    }
     vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
     vec3 a = abs(n);
     vec2 uv = a.y > 0.6 ? vP.xz : (a.x > 0.6 ? vP.zy : vP.xy);

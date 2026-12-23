@@ -7,6 +7,7 @@ import { buildCookie, buildNoise } from "./cookie";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
 import { movePose, newPose } from "./gufi-motion";
+import { newPace, pace } from "./pace";
 import { Puffs, motes } from "./particles";
 import { Boxes, Meal, Tokens } from "./props";
 import { buildScenery } from "./scenery";
@@ -18,8 +19,8 @@ import { moodAt, newMood } from "./themes";
 import { backdrop, worldMaterial } from "./world-material";
 
 const QUALITY = {
-  low: { steps: 7, shadow: 1024, gufi: 2200, bobby: 2200, hand: 260, motes: 70 },
-  high: { steps: 14, shadow: 2048, gufi: 3600, bobby: 4200, hand: 500, motes: 160 },
+  low: { steps: 6, shadow: 1024, gufi: 2200, bobby: 2200, hand: 260, motes: 70 },
+  high: { steps: 9, shadow: 2048, gufi: 3600, bobby: 4200, hand: 500, motes: 160 },
 };
 
 const EMBER = new THREE.Color("#ff8a3a");
@@ -69,6 +70,18 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let gone = 0;
   /** A phone held sideways: everything a bit closer. */
   let small = false;
+  const speed = newPace();
+  const size = { width: 1, height: 1, dpr: 1 };
+
+  const fit = () => {
+    renderer.setPixelRatio(size.dpr * speed.scale);
+    renderer.setSize(size.width, size.height, false);
+    renderer.getDrawingBufferSize(air.uView.value);
+    // point sizes are given in meters: this turns them into pixels at distance 1
+    const pixel = air.uView.value.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    dust.material.uniforms.uPixel.value = pixel;
+    puffs.points.material.uniforms.uPixel.value = pixel;
+  };
 
   const placeBobby = (state: "sad" | "eating" | "happy", dt: number) => {
     const { x, y } = level.bobby;
@@ -112,6 +125,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
   return {
     draw(prev, next, alpha, dt) {
+      if (pace(speed, dt)) fit();
       const cut = next.respawns !== respawns;
       respawns = next.respawns;
       const from = cut ? next : prev;
@@ -161,16 +175,11 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       renderer.render(scene, camera);
     },
     resize(width, height, dpr) {
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(width, height, false);
-      renderer.getDrawingBufferSize(air.uView.value);
+      Object.assign(size, { width, height, dpr });
       camera.aspect = width / height;
       small = height < 500;
       camera.updateProjectionMatrix();
-      // point sizes are given in meters: this turns them into pixels at distance 1
-      const pixel = air.uView.value.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-      dust.material.uniforms.uPixel.value = pixel;
-      puffs.points.material.uniforms.uPixel.value = pixel;
+      fit();
       rig.ready = false;
     },
     dispose() {

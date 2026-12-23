@@ -80,6 +80,10 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
     return () => game?.pause(false);
   }, [turning, controls]);
 
+  // the end has no pause menu: whoever left the tab there finds the scene going on
+  const stuck = status.paused && status.ended;
+  useEffect(() => { if (stuck) controls.current?.pause(false); }, [stuck, controls]);
+
   // a button that goes away with the focus on it would leave the keys with nobody
   const then = (act?: () => void) => () => {
     act?.();
@@ -111,7 +115,6 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
       )}
       {/* a click leaves the focus with the game, or the next Space would press the button again */}
       <div className="game-corner" onKeyDown={keepKeys} onClick={(e) => e.detail > 0 && root.current?.focus()}>
-        {ready && <SoundButton />}
         {playing && (
           <button type="button" className="game-button is-icon" aria-label={t("pause")} title={t("pause")} onClick={() => pause(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -121,6 +124,7 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
         )}
         {/* while he is still flying in, or the phone is upright, there is no pause to leave from */}
         {(!ready || turning) && <button type="button" className="game-button" onClick={onExit}>{t("exit")}</button>}
+        {ready && <SoundButton />}
       </div>
     </div>
   );

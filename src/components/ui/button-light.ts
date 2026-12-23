@@ -26,6 +26,8 @@ export function lightButton(button: HTMLElement, wave: HTMLElement): () => void 
   let pressed = false; // the coming click belongs to a mouse press that already lit the wave
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  const off = () => wave.parentElement?.dataset.off !== undefined;
+
   const point = (e: MouseEvent): Point => {
     const r = button.getBoundingClientRect();
     // a click from the keyboard has no position: it starts at the middle
@@ -86,7 +88,7 @@ export function lightButton(button: HTMLElement, wave: HTMLElement): () => void 
   };
   // the mouse lights on the press; a finger only on the tap, since its press may start a scroll
   const down = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if (e.pointerType !== "mouse" || e.button !== 0 || off()) return;
     held = true;
     pressed = true;
     light(point(e));
@@ -103,6 +105,7 @@ export function lightButton(button: HTMLElement, wave: HTMLElement): () => void 
     up();
   };
   const click = (e: MouseEvent) => {
+    if (off()) return;
     if (!pressed || e.detail === 0) light(point(e));
     pressed = false;
     beat();

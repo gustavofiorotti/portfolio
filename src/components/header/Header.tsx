@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
-import { JUMP_END, jumpTarget, lerpPath, smoothScrollTo } from "@/lib/motion-utils";
+import { isSmoothScrolling, JUMP_END, jumpTarget, lerpPath, smoothScrollTo } from "@/lib/motion-utils";
 import { useTween } from "@/lib/use-tween";
 import { ButtonLight } from "@/components/ui/ButtonLight";
 import { BrandLogo } from "./BrandLogo";
@@ -16,14 +16,22 @@ import { activeSection, isSection, SECTION_IDS, type SectionId } from "./section
 const ARROW_HIDDEN = "M12 12 L12 12 M12 12 L12 12 L12 12";
 const ARROW_UP = "M12 19 L12 5 M6 11 L12 5 L18 11";
 
-type Pill = { left: number; width: number } | null;
+type Pill = { left: number; width: number; shown: boolean; snap: boolean };
+
+/** After the page moves by itself or by hand, the mouse resting on the menu waits this long (ms) to count. */
+const SETTLE_MS = 150;
 
 export function Header() {
   const t = useTranslations("nav");
   const locale = useLocale() as Locale;
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState<SectionId>("topo");
-  const [pill, setPill] = useState<Pill>(null);
+  const [hover, setHover] = useState<SectionId | null>(null);
+  const [clicks, setClicks] = useState(0);
+  const [pill, setPill] = useState<Pill>({ left: 0, width: 0, shown: false, snap: true });
+  const snap = useRef(false); // the last thing that moved the pill was a click: it does not travel
+  const movedAt = useRef(-Infinity); // when the page last scrolled
+  const mouse = useRef(""); // where the mouse was last seen
   const navRef = useRef<HTMLElement>(null);
   const arrowK = useTween(active === "topo" ? 0 : 1);
 
@@ -38,6 +46,7 @@ export function Header() {
       // the page back ends the jump, and it follows the page again
       const target = jumpTarget();
       if (isSection(target)) return setActive(target);
+      snap.current = false;
       const tops: Record<string, number> = {};
       for (const id of SECTION_IDS) {
         const el = document.getElementById(id);
@@ -47,6 +56,9 @@ export function Header() {
       setActive(activeSection(tops, atBottom && y > 0));
     };
     const onScroll = () => {
+      // the page moves: the pill goes with it, even with the mouse resting on a topic
+      movedAt.current = performance.now();
+      setHover(null);
       if (!frame) frame = requestAnimationFrame(measure);
     };
     measure();
@@ -61,23 +73,40 @@ export function Header() {
     };
   }, []);
 
-  // the glass pill shows the current section and nothing else: the mouse only darkens a topic's text
-  useEffect(() => {
+  // the glass pill: on the topic under the mouse, otherwise on the current section. Placed before the
+  // paint, or for one frame the bold was already on the clicked topic and the pill was not
+  const at = hover ?? active;
+  useLayoutEffect(() => {
     const place = () => {
-      const el = navRef.current?.querySelector<HTMLElement>(`[data-nav="${active}"]`);
-      setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
+      const el = navRef.current?.querySelector<HTMLElement>(`[data-nav="${at}"]`);
+      // hidden (at the top) it fades where it was, and shows up right on the next topic
+      setPill((was) => (el ? { left: el.offsetLeft, width: el.offsetWidth, shown: true, snap: snap.current || !was.shown } : { ...was, shown: false }));
     };
     place();
     // fonts and resizes change the menu widths, so the pill is placed again
     document.fonts?.ready.then(place);
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
-  }, [active, scrolled]);
+  }, [at, active, scrolled, clicks]);
+
+  const onTopicMove = (id: SectionId) => (e: React.MouseEvent) => {
+    // the header changes size on the way and slides topics under a mouse that did not move
+    const spot = `${e.screenX},${e.screenY}`;
+    if (spot === mouse.current) return;
+    mouse.current = spot;
+    // after a click the pill stays there until the page arrives, whatever the mouse passes over
+    if (isSmoothScrolling() || performance.now() - movedAt.current < SETTLE_MS || hover === id) return;
+    if (id !== at) snap.current = false;
+    setHover(id);
+  };
 
   const go = (id: SectionId) => (e: React.MouseEvent) => {
     e.preventDefault();
     smoothScrollTo(id, 72);
+    snap.current = true;
     setActive(id);
+    setHover(null);
+    setClicks((n) => n + 1); // the pill may still be on its way here, with nothing else to change
     history.replaceState(null, "", id === "topo" ? location.pathname : `#${id}`);
   };
 
@@ -94,9 +123,8 @@ export function Header() {
               active === "topo" ? "border-transparent bg-transparent" : "border-[var(--pill-border)] bg-[var(--pill)]"
             }`}
           >
-            {/* lit only while it is a pill: at the top it has no background, not even on hover. It stays
-                mounted there so the wave of the click that scrolls up is not cut halfway */}
-            <ButtonLight border click={active === "topo"} />
+            {/* only while it is a pill, with the arrow: at the top it is just the logo */}
+            <ButtonLight border off={active === "topo"} />
             <BrandLogo className="brand-logo" />
             {/* the name follows what is visible: "gus.poke.site, voltar ao início" from sm up (it
                 contains the visible text), just "Voltar ao início" on phones, where only the logo shows */}
@@ -126,11 +154,12 @@ export function Header() {
 
         <MobileNav label={t("sections")} active={active} names={{ projetos: t("projetos"), experiencia: t("experiencia"), sobre: t("sobre"), contato: t("contato") }} onGo={go} />
 
-        <nav ref={navRef} aria-label={t("sections")} className="relative hidden gap-0.5 text-sm lg:flex">
+        <nav ref={navRef} aria-label={t("sections")} onMouseLeave={() => setHover(null)} className="relative hidden gap-0.5 text-sm lg:flex">
           <span
             aria-hidden="true"
             className="nav-pill absolute inset-y-0 rounded-full"
-            style={{ left: pill?.left ?? 0, width: pill?.width ?? 0, opacity: pill ? 1 : 0 }}
+            data-snap={pill.snap || undefined}
+            style={{ left: pill.left, width: pill.width, opacity: pill.shown ? 1 : 0 }}
           />
           {SECTION_IDS.map((id) => (
             <a
@@ -138,6 +167,7 @@ export function Header() {
               href={`#${id}`}
               data-nav={id}
               onClick={go(id)}
+              onMouseMove={onTopicMove(id)}
               aria-current={active === id ? "location" : undefined}
               className={`relative z-[1] rounded-full px-4 py-2 transition-colors duration-200 ${active === id ? "font-semibold text-fg" : "font-medium text-muted hover:text-fg"}`}
             >

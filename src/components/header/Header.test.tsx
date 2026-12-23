@@ -23,14 +23,17 @@ describe("the header's gus.poke.site button", () => {
     delete (Element.prototype as Partial<Element>).scrollTo;
   });
 
-  it("follows the mouse with its light only once it is a pill, past the top", () => {
+  it("has light and wave only once it is a pill, past the top", () => {
     render(
       <NextIntlClientProvider locale="pt" messages={pt} timeZone="America/Sao_Paulo">
         <Header />
       </NextIntlClientProvider>,
     );
     const light = brandLight();
-    expect(light.dataset.click).toBe("true"); // at the top: no light on hover
+    const brand = light.parentElement!;
+    fireEvent.click(brand, { detail: 1 });
+    expect(light.dataset.off).toBe("true"); // at the top it is just the logo
+    expect(brand.dataset.pulse).toBeUndefined();
     const section = document.createElement("section"); // jsdom puts it at 0: already reached
     section.id = "projetos";
     document.body.append(section);
@@ -39,7 +42,9 @@ describe("the header's gus.poke.site button", () => {
       vi.advanceTimersByTime(20);
     });
     expect(brandLight()).toBe(light); // the same element: a wave under way goes on
-    expect(light.dataset.click).toBeUndefined();
+    expect(light.dataset.off).toBeUndefined();
+    fireEvent.click(brand, { detail: 1 });
+    expect(brand.dataset.pulse).toBe("");
   });
 });
 
@@ -91,11 +96,62 @@ describe("the header's topics", () => {
     delete (Element.prototype as Partial<Element>).scrollTo;
   });
 
-  it("the mouse over a topic does not move the pill", () => {
-    expect([current(), pillLeft()]).toEqual(["projetos", "0px"]);
-    fireEvent.mouseEnter(topic("contato"));
-    fireEvent.mouseOver(topic("contato"));
-    expect([current(), pillLeft()]).toEqual(["projetos", "0px"]);
+  // the mouse somewhere on a topic; each spot is a new one, or it would not be a move
+  let spot = 0;
+  const hover = (id: string, screenX = ++spot) => fireEvent.mouseMove(topic(id), { screenX, screenY: 1 });
+  const pill = () => document.querySelector<HTMLElement>(".nav-pill")!;
+  const snaps = () => pill().dataset.snap !== undefined;
+
+  it("the pill goes to the topic under the mouse and back, and the bold stays on the current one", () => {
+    frames(200);
+    hover("sobre");
+    expect([current(), pillLeft(), snaps()]).toEqual(["projetos", "200px", false]);
+    fireEvent.mouseLeave(pill().parentElement!);
+    expect([current(), pillLeft(), snaps()]).toEqual(["projetos", "0px", false]);
+  });
+
+  it("a click pins it at once, whatever the mouse passes over until the page arrives", () => {
+    frames(200);
+    hover("contato");
+    fireEvent.click(topic("contato"));
+    expect([current(), pillLeft(), snaps()]).toEqual(["contato", "300px", true]);
+    frames(300);
+    hover("sobre");
+    hover("experiencia");
+    expect([current(), pillLeft(), snaps()]).toEqual(["contato", "300px", true]);
+    fireEvent.mouseLeave(pill().parentElement!);
+    frames(3000);
+    expect([current(), pillLeft()]).toEqual(["contato", "300px"]);
+    hover("sobre"); // there: the mouse counts again
+    expect([current(), pillLeft(), snaps()]).toEqual(["contato", "200px", false]);
+  });
+
+  it("a click on the current topic also pins it, with the pill still on its way back", () => {
+    frames(200);
+    hover("sobre");
+    hover("projetos");
+    expect(snaps()).toBe(false);
+    fireEvent.click(topic("projetos"));
+    expect([current(), pillLeft(), snaps()]).toEqual(["projetos", "0px", true]);
+  });
+
+  it("scrolling by hand takes pill and bold together, even with the mouse resting on a topic", () => {
+    frames(200);
+    hover("contato", 900);
+    act(() => window.scrollTo({ top: 1500 }));
+    frames(20);
+    expect([current(), pillLeft(), snaps()]).toEqual(["experiencia", "100px", false]);
+    frames(200);
+    hover("contato", 900); // the header slid under a mouse that did not move
+    expect(pillLeft()).toBe("100px");
+  });
+
+  it("at the top the pill shows up right on the topic under the mouse, without sliding there", () => {
+    act(() => window.scrollTo({ top: -500 }));
+    frames(200);
+    expect(pill().style.opacity).toBe("0");
+    hover("sobre");
+    expect([pill().style.opacity, pillLeft(), snaps()]).toEqual(["1", "200px", true]);
   });
 
   it("a click takes pill and bold straight to the topic, past the sections on the way", () => {

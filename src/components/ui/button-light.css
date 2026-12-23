@@ -62,13 +62,16 @@
   background: radial-gradient(circle closest-side, color-mix(in srgb, var(--pulse) 80%, transparent), color-mix(in srgb, var(--pulse) 60%, transparent) 35%, color-mix(in srgb, var(--pulse) 15%, transparent) 70%, transparent);
   opacity: 0;
 }
+/* switched off (ButtonLight's `off`): a wave already there leaves together with the button's background */
+.btn-light { transition: opacity 0.2s ease; }
+.btn-light[data-off] { opacity: 0; transition: opacity 0.6s ease-in; }
 /* data-lit comes from the pointer itself (button-light.ts), not from :hover and its media queries:
    those answer for the main pointer of the device, and say "no hover" to a mouse on a touch one */
-[data-lit] > .btn-light:not([data-click])::before { opacity: 0.06; }
-[data-lit] > .btn-light:not([data-click]) > .btn-light-spot { opacity: var(--spot); }
-[data-lit] > .btn-light:not([data-click])::after { opacity: var(--rim); }
+[data-lit] > .btn-light:not([data-off])::before { opacity: 0.06; }
+[data-lit] > .btn-light:not([data-off]) > .btn-light-spot { opacity: var(--spot); }
+[data-lit] > .btn-light:not([data-off])::after { opacity: var(--rim); }
 /* the spot steps back while the red is there: on a light button both together would swallow the text */
-[data-pulse] > .btn-light:not([data-click]) > .btn-light-spot { opacity: 0; }
+[data-pulse] > .btn-light:not([data-off]) > .btn-light-spot { opacity: 0; }
 /* gray text and icons would sink into the red of the click, on the button itself or inside it;
    data-pulse is there while the wave is (a finger has no hover) */
 :is([data-lit], [data-pulse]):has(> .btn-light) { --lit-text: var(--fg); }

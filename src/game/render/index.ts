@@ -1,0 +1,185 @@
+import * as THREE from "three";
+import type { CreateRenderer, GufiView } from "../core/types";
+import { LAMPS, airUniforms } from "./air";
+import { aim, follow, newCamera, newRig } from "./camera";
+import { Character } from "./character";
+import { buildCookie, buildNoise } from "./cookie";
+import { blink, moveFace, newFace } from "./face";
+import { foreground } from "./foreground";
+import { movePose, newPose } from "./gufi-motion";
+import { Puffs, motes } from "./particles";
+import { Boxes, Meal, Tokens } from "./props";
+import { buildScenery } from "./scenery";
+import { BOWL, CUSHION_TOP, LAMP } from "./scenery/bobby-corner";
+import { ShadowMap } from "./shadow";
+import { Sparks } from "./sparks";
+import { ease } from "./spring";
+import { moodAt, newMood } from "./themes";
+import { backdrop, worldMaterial } from "./world-material";
+
+const QUALITY = {
+  low: { steps: 7, shadow: 1024, gufi: 2200, bobby: 2200, hand: 260, motes: 70 },
+  high: { steps: 14, shadow: 2048, gufi: 3600, bobby: 4200, hand: 500, motes: 160 },
+};
+
+const EMBER = new THREE.Color("#ff8a3a");
+const ARC = new THREE.Color("#8fc0ff");
+const WARM = new THREE.Color("#ffb066");
+
+type Lamp = { x: number; y: number; z: number; reach: number; color: THREE.Color; power: number };
+
+/** Draws the game's state (core/types.ts) and decides nothing about it. */
+export const createRenderer: CreateRenderer = (canvas, level, { quality, reducedMotion: still }) => {
+  const q = QUALITY[quality];
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: "high-performance" });
+  renderer.setClearColor(0x000000);
+  const scene = new THREE.Scene();
+  scene.matrixWorldAutoUpdate = true;
+  const camera = newCamera();
+  const shadow = new ShadowMap(q.shadow);
+  const cookie = buildCookie(level);
+  const noise = buildNoise();
+  const air = airUniforms(cookie, noise, shadow.texture);
+  const world = worldMaterial(air, q.steps);
+  const wall = backdrop(air, q.steps);
+  const scenery = buildScenery(level, world);
+  const boxes = new Boxes(level, world);
+  const tokens = new Tokens(level, world, air);
+  const meal = new Meal(new THREE.Vector3(level.bobby.x + BOWL.dx, level.bobby.y, BOWL.z), level.tokens.length, world);
+  const puffs = new Puffs(air);
+  const sparks = new Sparks(level, world, air);
+  const dust = motes(air, q.motes);
+  const front = foreground(level, air);
+  // the same two characters as on the site, colours and eyes included
+  const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: 1, seed: 21, fill: 0.55 });
+  const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
+  const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
+  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+
+  const mood = newMood();
+  const rig = newRig();
+  const pose = newPose();
+  const face = newFace();
+  const bobbyFace = newFace();
+  const g: GufiView = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, landSpeed: 0, sinceLand: 9, pushing: false, mood: "calm", dead: false };
+  const lamps: Lamp[] = [];
+  let respawns = -1;
+  let time = 0;
+  let sinceLand = 0;
+  let gone = 0;
+  /** A phone held sideways: everything a bit closer. */
+  let small = false;
+
+  const placeBobby = (state: "sad" | "eating" | "happy", dt: number) => {
+    const { x, y } = level.bobby;
+    const beat = still ? 0 : 1;
+    const slow = Math.sin(time * 1.3) * 0.014 * beat;
+    const hop = state === "happy" ? Math.abs(Math.sin(time * 5.2)) * 0.16 * beat : 0;
+    const chew = state === "eating" ? Math.sin(time * 15) * 0.03 * beat : 0;
+    const droop = state === "sad" ? 0.94 : 1;
+    // sad: turned to the empty bowl, head down; the others: towards who came
+    const yaw = state === "sad" ? -0.45 : -0.3;
+    const lean = state === "eating" ? -0.14 + chew : state === "sad" ? -0.07 : 0;
+    bobby.pose(x, y + CUSHION_TOP - 0.1, hop, droop + slow + (state === "happy" ? hop * 0.5 : chew), yaw, lean, 0, state === "happy" ? -hop * 2 : 0);
+    bobby.gaze.rotation.x = ease(bobby.gaze.rotation.x, state === "sad" ? 0.2 : state === "eating" ? 0.24 : 0, 5, dt);
+    moveFace(bobbyFace, state, dt);
+    bobby.face(bobbyFace, blink(time, 4));
+    hands.forEach((h, i) => {
+      const side = i ? 1 : -1;
+      const [hx, hy, hz] = state === "happy" ? [side * 1.0, 0.15 + Math.sin(time * 10.4 + i) * 0.16 * beat, 0.3] : state === "eating" ? [side * 0.36, -0.34 + Math.sin(time * 15 + i * Math.PI) * 0.09 * beat, 0.98] : [side * 0.72, -0.72, 0.62];
+      h.position.set(ease(h.position.x, hx, 9, dt), ease(h.position.y, hy, 9, dt), ease(h.position.z, hz, 9, dt));
+    });
+  };
+
+  const lightLamps = (state: "sad" | "eating" | "happy") => {
+    lamps.length = 0;
+    for (const f of scenery.glows) {
+      const pulse = still ? 0.8 : 0.62 + 0.38 * Math.sin(time * 1.9 + f.x) + (Math.sin(time * 23 + f.x) > 0.93 ? -0.3 : 0);
+      lamps.push({ x: f.x, y: f.y, z: f.z, reach: 6.5, color: EMBER, power: 1.9 * pulse });
+    }
+    for (const s of sparks.lamps) if (s.power > 0.02) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 6, color: ARC, power: s.power * 3.4 });
+    const near = tokens.nearest(gufi.center.x);
+    if (near) lamps.push({ x: near.x, y: near.y, z: 0.5, reach: 1.9, color: EMBER, power: 0.5 });
+    lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: state === "sad" ? 1.5 : 2.6 });
+    lamps.sort((a, b) => Math.abs(a.x - rig.x) - Math.abs(b.x - rig.x));
+    for (let i = 0; i < LAMPS; i++) {
+      const l = lamps[i];
+      if (l) air.uLampPos.value[i].set(l.x, l.y, l.z, l.reach);
+      if (l) air.uLampColor.value[i].copy(l.color).multiplyScalar(l.power);
+      else air.uLampColor.value[i].setRGB(0, 0, 0);
+    }
+  };
+
+  return {
+    draw(prev, next, alpha, dt) {
+      const cut = next.respawns !== respawns;
+      respawns = next.respawns;
+      const from = cut ? next : prev;
+      const mix = (a: number, b: number) => a + (b - a) * alpha;
+      time = mix(from.time, next.time);
+      Object.assign(g, next.gufi);
+      g.x = mix(from.gufi.x, next.gufi.x);
+      g.y = mix(from.gufi.y, next.gufi.y);
+      g.vx = mix(from.gufi.vx, next.gufi.vx);
+      g.vy = mix(from.gufi.vy, next.gufi.vy);
+
+      if (cut) Object.assign(pose, newPose(g.facing));
+      const landed = !cut && next.gufi.sinceLand < sinceLand && next.gufi.grounded;
+      sinceLand = next.gufi.sinceLand;
+      movePose(pose, g, landed, dt, still);
+      gone = g.dead ? Math.min(1, gone + dt * 4) : 0;
+      const breath = still ? 0 : Math.sin(time * 2.1) * 0.012;
+      gufi.pose(g.x + pose.back, g.y, pose.lift, (pose.tall.value + breath) * (1 - gone * 0.5), pose.yaw, pose.lean.value, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
+      moveFace(face, g.mood, dt);
+      gufi.face(face, blink(time, 1));
+      gufi.gaze.rotation.x = ease(gufi.gaze.rotation.x, g.grounded ? 0 : Math.max(-0.22, Math.min(0.22, -g.vy * 0.035)), 9, dt);
+      if (pose.puff && !still) puffs.dust(time, g.x - g.facing * 0.1, g.y, pose.puff);
+
+      boxes.draw(from, next, alpha, cut);
+      tokens.draw(next, time, dt, gufi.center, still);
+      if (tokens.taken && !still) puffs.sparks(time, tokens.taken.x, tokens.taken.y, 12, 1.7);
+      sparks.draw(next, time, dt, puffs, still);
+      meal.show(next.bobby.mood === "sad" ? 0 : next.tokens.filter((t) => t.taken).length);
+      placeBobby(next.bobby.mood, dt);
+
+      follow(rig, g, level, camera.aspect, small ? 0.86 : 1, dt, cut);
+      aim(camera, rig, time, still);
+      moodAt(level.sections, rig.x, mood);
+      air.uLow.value.copy(mood.low);
+      air.uHigh.value.copy(mood.high);
+      air.uKey.value.copy(mood.key);
+      air.uDir.value.copy(mood.dir);
+      air.uShaft.value = mood.shaft;
+      air.uDensity.value = mood.density;
+      air.uLight.value = mix(from.light, next.light);
+      air.uTime.value = time;
+      air.uFloor.value = rig.y;
+      air.uBall.value.set(gufi.center.x, gufi.center.y, 0, 0.5);
+      lightLamps(next.bobby.mood);
+
+      shadow.draw(renderer, scene, rig.x, rig.y + 1, mood.dir, air.uShadowMat.value);
+      renderer.render(scene, camera);
+    },
+    resize(width, height, dpr) {
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(width, height, false);
+      renderer.getDrawingBufferSize(air.uView.value);
+      camera.aspect = width / height;
+      small = height < 500;
+      camera.updateProjectionMatrix();
+      // point sizes are given in meters: this turns them into pixels at distance 1
+      const pixel = air.uView.value.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      dust.material.uniforms.uPixel.value = pixel;
+      puffs.points.material.uniforms.uPixel.value = pixel;
+      rig.ready = false;
+    },
+    dispose() {
+      for (const thing of [scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie.texture, noise, world]) thing.dispose();
+      for (const mesh of [wall, dust, front]) {
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      }
+      renderer.dispose();
+    },
+  };
+};

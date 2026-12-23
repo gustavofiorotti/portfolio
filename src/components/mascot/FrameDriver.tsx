@@ -21,20 +21,24 @@ export function isBusy({ pointer, press, th, layout, greet }: Signals, now: numb
 /** A frame drawn this recently (ms) means the busy chain is alive: frames are asking for the next. */
 const ALIVE = 100;
 
-const SLIDE_MS = 700; // his way out by the side, over the footer (phone.css), and a little more
 const NAP_FRAMES = 8000; // ms he is seen asleep before the frames stop
 const PHONE_IDLE = 1000 / 30;
+const PHONE_SCROLL = 1000 / 20; // the page needs the time more; a slow float looks the same
+const SCROLLING = 250; // ms since the page last moved
+
+/** The page is on the move: its slow frames are its own, not his. */
+export const scrolling = (L: Layout, now: number) => now - (L.scrolledAt ?? -Infinity) < SCROLLING;
+/** ms between his frames on a phone while nothing happens to him. */
+export const phoneGap = (L: Layout, now: number) => scrolling(L, now) ? PHONE_SCROLL : PHONE_IDLE;
 const EARLY = 4; // ms: a screen frame that comes a hair early still counts, or 30 fps turns into 20
 
 /**
- * On a phone the frames stop once he is out of the footer's way, or has been asleep for a while. Any touch,
- * scroll or press of the bulb wakes him. He never stops because the page scrolls: he used to, and
+ * On a phone the frames stop once he has been asleep for a while. Any touch, scroll or press of the bulb wakes him. He never stops because the page scrolls: he used to, and
  * looked frozen.
  */
 export function rests({ pointer, press, th, layout, greet }: Signals, now: number): boolean {
   const L = layout.current;
   if (!L.phone || th.current.mode !== "home" || press.current.pending > 0 || now - press.current.at < 4000) return false;
-  if (L.tuckedAt) return now - L.tuckedAt > SLIDE_MS;
   if (now < greet.current) return false;
   return now - pointer.current.lastMove > ZZZ_AFTER * 1000 + NAP_FRAMES;
 }
@@ -60,8 +64,9 @@ export function FrameDriver({ pointer, press, still, th, layout, greet, onChoke 
 
   useFrame(() => {
     const now = performance.now();
-    // phones: how late the screen's next frame comes after each one of his, busy or idle
-    if (onChoke && !probe.current) {
+    // phones: how late the screen's next frame comes after each one of his, busy or idle. Not while
+    // the page scrolls: a heavy page made him blurry, and then sent him away for the visit
+    if (onChoke && !probe.current && !scrolling(layout.current, now)) {
       probe.current = requestAnimationFrame(() => {
         probe.current = 0;
         if (!chokes(choke.current, performance.now() - now)) return;
@@ -83,7 +88,7 @@ export function FrameDriver({ pointer, press, still, th, layout, greet, onChoke 
       if (now - lastBusyFrame.current < ALIVE) return; // the frames drive themselves
       const signals = { pointer, press, th, layout, greet };
       if (rests(signals, now)) return;
-      if (isBusy(signals, now) || now - last >= (layout.current.phone && !still ? PHONE_IDLE - EARLY : idleGap(still))) {
+      if (isBusy(signals, now) || now - last >= (layout.current.phone && !still ? phoneGap(layout.current, now) - EARLY : idleGap(still))) {
         last = now;
         invalidate();
       }

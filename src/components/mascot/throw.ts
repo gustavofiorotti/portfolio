@@ -20,7 +20,7 @@ export type Throw = {
 };
 
 /** Limits around home, in the same offset coords. Bobby's center may not go past them. */
-export type Bounds = { left: number; right: number; floor: number };
+export type Bounds = { left: number; right: number; floor: number; /** phones: he never leaves the screen by the top */ top?: number };
 
 const GRAVITY = 34;
 const RUN_SPEED = 11;
@@ -108,6 +108,11 @@ export function step(s: Throw, dt: number, t: number, b: Bounds) {
         s.x = s.x < b.left ? b.left : b.right;
         s.impact = Math.max(s.impact, Math.abs(s.vx));
         s.vx = -s.vx * 0.45;
+      }
+      if (b.top !== undefined && s.y > b.top && s.vy > 0) {
+        s.y = b.top;
+        s.impact = Math.max(s.impact, s.vy);
+        s.vy *= -0.3;
       }
       if (s.y < b.floor) {
         s.y = b.floor;

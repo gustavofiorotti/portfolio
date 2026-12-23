@@ -19,7 +19,6 @@ type Props = {
   /** there will be no 3D: the drawn bulb stands in for them. Never while the 3D is on its way */
   plain: boolean;
   still: boolean;
-  tuck: boolean;
   dark: boolean;
   label: string;
   title: string;
@@ -33,13 +32,13 @@ type Props = {
  * the touches on his body and the button over the light bulb. The box moves as one piece, so none of
  * them can part from the others.
  */
-export function PhoneStage({ layout, anchor, th, shown, plain, still, tuck, dark, label, title, onPress, children }: Props) {
+export function PhoneStage({ layout, anchor, th, shown, plain, still, dark, label, title, onPress, children }: Props) {
   const room = useRef<HTMLDivElement>(null);
   const home = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
 
   // where home is, for the scene. Only a turn of the phone changes it, never the scroll or the
-  // browser's bar; offsets ignore the slide under the footer, which a client rect would include
+  // browser's bar
   useLayoutEffect(() => {
     const r = room.current!, L = layout.current;
     const measure = () => {
@@ -57,7 +56,7 @@ export function PhoneStage({ layout, anchor, th, shown, plain, still, tuck, dark
 
   return (
     <div ref={room} className="bobby-room">
-      <div ref={home} className="bobby-home" data-tuck={tuck} style={{ right: `calc(${HOME.right} + env(safe-area-inset-right))`, bottom: HOME.bottom }}>
+      <div ref={home} className="bobby-home" style={{ right: `calc(${HOME.right} + env(safe-area-inset-right))`, bottom: HOME.bottom }}>
         <div ref={box} className="bobby-box" data-shown={shown} style={{ width: BOX.w, height: BOX.h, left: -BOX.x, top: -BOX.y }}>
           <i className="bobby-ring" style={{ left: BOX.x, top: BOX.y }} />
           <div className="bobby-canvas" style={{ transformOrigin: `${BOX.x}px ${BOX.y}px` }} aria-hidden="true">{children}</div>

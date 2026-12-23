@@ -9,19 +9,7 @@
   overflow-x: clip;
   pointer-events: none;
 }
-.bobby-home {
-  position: absolute;
-  width: 0;
-  height: 0;
-  transition: translate 0.55s cubic-bezier(0.3, 0.7, 0.2, 1), visibility 0s;
-}
-/* over the footer he goes out by the side, and comes back in the same way: its dock and its Gufi
-   stay clear. Sideways, because the bottom edge moves with the browser's bar */
-.bobby-home[data-tuck="true"] {
-  translate: calc(150px + env(safe-area-inset-right)) 0;
-  visibility: hidden;
-  transition: translate 0.45s cubic-bezier(0.5, 0, 0.8, 0.4), visibility 0s 0.45s;
-}
+.bobby-home { position: absolute; width: 0; height: 0; }
 /* moved by a throw (PhoneRig.tsx); everything of his goes along */
 .bobby-box { position: absolute; will-change: transform; }
 .bobby-canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s ease, scale 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -92,5 +80,5 @@ html[data-intro="play"] .bobby-room { animation: intro-focus 1.1s cubic-bezier(0
   .bobby-bubble { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bobby-home, .bobby-canvas, .bulb-glass, .bulb-wire { transition: none; }
+  .bobby-canvas, .bulb-glass, .bulb-wire { transition: none; }
 }

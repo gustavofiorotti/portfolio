@@ -30,7 +30,7 @@ export type Layout = {
   phone?: { box: HTMLElement; w: number; h: number };
   /** phones only: when he went out of the footer's way (ms), 0 when he is not; the last touch on him;
    * a finger is petting him */
-  tuckedAt?: number; touchedAt?: number; stroking?: boolean;
+  touchedAt?: number; scrolledAt?: number; stroking?: boolean;
 };
 
 export function toOffset(layout: Layout, clientX: number, clientY: number): [number, number] {

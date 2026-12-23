@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/immutability -- three.js frame loop: camera, groups and shared refs are mutated per frame by design */
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, type MutableRefObject, type RefObject } from "react";
+import { useEffect, useRef, type MutableRefObject, type RefObject } from "react";
 import * as THREE from "three";
 import { BOX, forgive } from "./phone";
 import { PPU } from "./ppu";
@@ -18,6 +18,8 @@ type Props = { anchor: MutableRefObject<Anchor>; root: RefObject<THREE.Group | n
  */
 export function PhoneRig({ anchor, root, th, layout }: Props) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+
+  const floor = useRef(0); // px, where a throw lands: the edge on show when he left home
 
   // the lens is the desktop's: in front of him, shifted to his spot in the box
   useEffect(() => {
@@ -40,7 +42,10 @@ export function PhoneRig({ anchor, root, th, layout }: Props) {
     L.rootY = rootY;
     L.bounds.left = RADIUS - bx;
     L.bounds.right = L.phone.w / PPU - RADIUS - bx;
-    L.bounds.floor = -L.phone.h / PPU + RADIUS - by;
+    // with the browser's bar away the screen ends lower than the room: he bounced on thin air
+    floor.current = f.mode === "home" ? 0 : floor.current || Math.max(L.phone.h, window.innerHeight);
+    L.bounds.top = -RADIUS - by;
+    L.bounds.floor = -(floor.current || L.phone.h) / PPU + RADIUS - by;
     camera.position.set(bx + f.x + 0.45, by + f.y + 0.3, CAM_Z);
     L.phone.box.style.transform = `translate3d(${f.x * PPU}px, ${-f.y * PPU}px, 0)`;
   });

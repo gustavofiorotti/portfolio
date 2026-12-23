@@ -18,7 +18,6 @@ import { PhoneStage } from "./PhoneStage";
 import { DESKTOP_PPU, setPPU } from "./ppu";
 import { afterIntro, savesData, SceneBoundary } from "./stage-support";
 import { useComeback } from "./use-comeback";
-import { useOverFooter } from "./use-over-footer";
 
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
@@ -174,17 +173,21 @@ export function MascotStage() {
     // the stage box is Bobby's home: the full-viewport scene is framed on its center
     const onResize = () => {
       const { phone: room } = layout.current; // on phones PhoneStage keeps the anchor (PhoneRig)
-      if (room) rect = new DOMRect(anchor.current.x - 0.45 * PHONE_PPU, anchor.current.y + 0.3 * PHONE_PPU, 0, 0);
-      else rect = stage.current?.getBoundingClientRect();
-      if (rect && !room) anchor.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      if (room) return;
+      rect = stage.current?.getBoundingClientRect();
+      if (rect) anchor.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       onScroll();
     };
     onResize();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    // phones: he does not walk with the scroll, so nothing to measure while the page moves
+    const onPageMove = phone ? () => void (layout.current.scrolledAt = performance.now()) : onScroll;
+    window.addEventListener("scroll", onPageMove, { passive: true });
     // the page grows without scrolling (fonts, images, the GitHub chart): keep the progress right
     const grow = new ResizeObserver(onScroll);
-    grow.observe(document.documentElement);
+    if (!phone) grow.observe(document.documentElement);
     const onMove = (e: PointerEvent) => {
+      // read on the spot: when the phone turns, its new home is measured after the resize event
+      if (layout.current.phone) rect = new DOMRect(anchor.current.x - 0.45 * PHONE_PPU, anchor.current.y + 0.3 * PHONE_PPU, 0, 0);
       if (!rect) return;
       const x = Math.max(-1, Math.min(1, ((e.clientX - (rect.left + rect.width * 0.35)) / window.innerWidth) * 2.4));
       const y = Math.max(-1, Math.min(1, (-(e.clientY - (rect.top + rect.height / 2)) / window.innerHeight) * 2.4));
@@ -208,7 +211,7 @@ export function MascotStage() {
       activity.forEach((type) => window.removeEventListener(type, onActivity));
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onPageMove);
       grow.disconnect();
       const html = document.documentElement;
       delete html.dataset.bobby;
@@ -217,12 +220,6 @@ export function MascotStage() {
       th.current = createThrow(); // the scene went away mid-throw: next time he starts at home
     };
   }, [ready, phone]);
-
-  // phones: over the footer he goes out by the side, so its dock and its Gufi stay clear
-  const tuck = useOverFooter(phone);
-  useEffect(() => {
-    layout.current.tuckedAt = tuck ? performance.now() : 0;
-  }, [tuck]);
 
   // while he runs home he passes behind the page's blocks, seen faintly through them (DepthShade)
   const onBehind = useCallback((behind: boolean) => {
@@ -283,11 +280,11 @@ export function MascotStage() {
   return (
     <>
       {scene && !phone && <div className={`mascot-canvas ${shown ? "is-shown" : ""}`} aria-hidden="true">{scene}</div>}
-      {ready && shown && !tuck && <SpeechBubble line={line} layout={layout} />}
-      {ready && shown && !tuck && <Hearts bursts={bursts} layout={layout} />}
+      {ready && shown && <SpeechBubble line={line} layout={layout} />}
+      {ready && shown && <Hearts bursts={bursts} layout={layout} />}
       {BobbyMeter && debug && <BobbyMeter />}
       {phone && (
-        <PhoneStage layout={layout} anchor={anchor} th={th} shown={shown} plain={plain} still={still} tuck={tuck} dark={dark} label={t("switch")} title={label} onPress={clickSwitchNow}>
+        <PhoneStage layout={layout} anchor={anchor} th={th} shown={shown} plain={plain} still={still} dark={dark} label={t("switch")} title={label} onPress={clickSwitchNow}>
           {scene}
         </PhoneStage>
       )}

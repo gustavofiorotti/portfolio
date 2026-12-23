@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { bobbyOff, chokes, createChoke, forgive } from "./phone";
-import { isBusy, rests } from "./FrameDriver";
+import { isBusy, phoneGap, rests, scrolling } from "./FrameDriver";
 import { bulbHand } from "./hands";
 import { bulbLight } from "./bulb-light";
 import { createThrow, lift, move } from "./throw";
@@ -70,17 +70,22 @@ describe("the frames on a phone", () => {
     expect(isBusy(make({}, now), now)).toBe(false);
     expect(isBusy(make({ touchedAt: now - 100 }, now), now)).toBe(true);
   });
-  it("stop once he slid under the footer, and after a long nap", () => {
-    expect(rests(make({ tuckedAt: now - 100 }, now), now)).toBe(false);
-    expect(rests(make({ tuckedAt: now - 2000 }, now), now)).toBe(true);
+  it("are fewer while the page scrolls, and its slowness is not held against him", () => {
+    const at = (scrolledAt?: number) => make({ scrolledAt }).layout.current;
+    expect(scrolling(at(), now)).toBe(false);
+    expect(scrolling(at(now - 50), now)).toBe(true);
+    expect(scrolling(at(now - 1000), now)).toBe(false);
+    expect(phoneGap(at(now - 50), now)).toBeGreaterThan(phoneGap(at(), now));
+  });
+  it("stop after a long nap", () => {
     expect(rests(make({}, now - 60_000), now)).toBe(true);
     expect(rests(make({}, now - 25_000), now)).toBe(false);
   });
   it("go on in the air, and for a press", () => {
-    const s = make({ tuckedAt: now - 2000 }, now);
+    const s = make({}, now - 60_000);
     s.press.current.pending = 1;
     expect(rests(s, now)).toBe(false);
-    const f = make({ tuckedAt: now - 2000 }, now);
+    const f = make({}, now - 60_000);
     f.th.current.mode = "flying";
     expect(rests(f, now)).toBe(false);
   });

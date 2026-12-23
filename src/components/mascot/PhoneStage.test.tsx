@@ -11,7 +11,7 @@ describe("PhoneStage", () => {
   const setup = (shown: boolean, plain = false, onPress = vi.fn()) => {
     const layout = { current: {} as Layout };
     const { container } = render(
-      <PhoneStage layout={layout} anchor={{ current: { x: 0, y: 0 } }} th={{ current: createThrow() }} shown={shown} plain={plain} still={false} tuck={false} dark label="luz" title="luz" onPress={onPress}>
+      <PhoneStage layout={layout} anchor={{ current: { x: 0, y: 0 } }} th={{ current: createThrow() }} shown={shown} plain={plain} still={false} dark label="luz" title="luz" onPress={onPress}>
         {null}
       </PhoneStage>,
     );

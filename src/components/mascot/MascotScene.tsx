@@ -431,8 +431,9 @@ export default function MascotScene(scene: SceneProps) {
       camera={{ manual: true, position: [0, 0.35, 4.6], fov: 36, near: 0.1, far: 60 }}
       eventSource={document.body}
       eventPrefix="client"
-      // phones: a box that never changes size, so nothing to measure again while the page scrolls
-      resize={phone ? { scroll: false } : undefined}
+      // phones: a box that never changes size. R3F measures it again on every resize, and Safari's bar
+      // fires dozens per scroll: by its layout size, or a gesture's scale (phone.css) resized the canvas
+      resize={phone ? { scroll: false, offsetSize: true } : undefined}
       flat
       onCreated={(state) => {
         if (phone) state.setEvents({ compute: phonePointer(scene.layout, scene.th) });

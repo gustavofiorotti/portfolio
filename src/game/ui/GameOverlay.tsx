@@ -14,6 +14,8 @@ type Props = {
   dark: boolean;
   checkpoint: number;
   from: Spot | null;
+  /** False: getting ready behind the page, unseen. */
+  running: boolean;
   /** The opening is over: the keys work. */
   ready: boolean;
   onPlace: () => void;
@@ -34,15 +36,16 @@ function KeyHint({ kind, label }: { kind: "walk" | "jump"; label: string }) {
 }
 
 /** The game, over the whole home page. Esc or the button goes back to it. */
-export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, onMove, onLand, onExit }: Props) {
+export default function GameOverlay({ dark, checkpoint, from, running, ready, onPlace, onMove, onLand, onExit }: Props) {
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
-  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, ready, onPlace, onMove, onLand, onStatus: setStatus });
+  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, running, ready, onPlace, onMove, onLand, onStatus: setStatus, onFail: onExit });
 
   useEffect(() => {
+    if (!running) return;
     const before = document.activeElement;
     const release = holdPage(root.current!);
     root.current!.focus();
@@ -53,7 +56,7 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
       release();
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };
-  }, [onExit]);
+  }, [running, onExit]);
 
   // a button that goes away with the focus on it would leave the keys with nobody
   const then = (act?: () => void) => () => {
@@ -62,7 +65,7 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
   };
   const total = JOURNEY.tokens.length;
   return (
-    <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-lenis-prevent>
+    <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-waiting={!running || undefined} data-lenis-prevent>
       <canvas ref={canvas} className="game-canvas" aria-hidden="true" />
       <div className="game-words">
         <div role="status">

@@ -35,6 +35,8 @@ export const HAPPY_TIME = 0.8;
 export const CRUMBLE_SHAKE = 0.45;
 export const CRUMBLE_BACK = 3;
 export const DOOR_TIME = 0.6;
+/** How long he waits by an `opensNear` door before someone opens it. */
+export const HELP_TIME = 1.5;
 /** How far onto a plate something has to be to hold it down. */
 export const PLATE_BITE = 0.25;
 export const FUR = 0.1;

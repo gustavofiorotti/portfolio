@@ -44,6 +44,22 @@ describe("crumbling floor", () => {
   });
 });
 
+describe("a door someone opens for him", () => {
+  it("opens once he has waited close to it, and stays open", () => {
+    const sim = createSim(flat({ doors: [{ id: "d", x: 8, y: 0, w: 0.5, h: 3, opensNear: 3 }] }));
+    run(sim, NO_INPUT, 3);
+    expect(sim.view.doors[0].open).toBe(0);
+    Object.assign(sim.view.gufi, { x: 6.5 });
+    run(sim, NO_INPUT, 1.4);
+    expect(sim.view.doors[0].open).toBe(0);
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.doors[0].open).toBe(1);
+    Object.assign(sim.view.gufi, { x: 0 });
+    run(sim, NO_INPUT, 2);
+    expect(sim.view.doors[0].open).toBe(1);
+  });
+});
+
 describe("door and plate", () => {
   const level = flat({
     boxes: [{ id: "b", x: 1, y: 0, w: 1.2, h: 1.2 }],

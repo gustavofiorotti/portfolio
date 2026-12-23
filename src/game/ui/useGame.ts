@@ -18,6 +18,8 @@ type Options = {
   checkpoint: number;
   /** Where the header's Gufi is: the opening starts from there. Null: straight into the game. */
   from: Spot | null;
+  /** False while Bobby is still at it: the game gets ready behind the page, unseen and still. */
+  running: boolean;
   /** False while the opening still plays over the canvas: nothing pressed reaches the game. */
   ready: boolean;
   /** The canvas has drawn its first frame. */
@@ -26,6 +28,8 @@ type Options = {
   onMove: (gufi: Spot) => void;
   onLand: () => void;
   onStatus: (s: GameStatus) => void;
+  /** It could not get ready. */
+  onFail: () => void;
 };
 
 /** `moved`: he has left the place where he started. */
@@ -111,8 +115,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         paused = on;
         keys.release();
         fingers.release();
-        if (on) gameAudio.stop();
-        else gameAudio.start(JOURNEY);
+        gameAudio.setPaused(on);
       },
       back: () => { if (sim.endingFor === null) respawn(sim); },
       again: () => { writeProgress(null); replace(createSim(JOURNEY)); gameAudio.start(JOURNEY); },
@@ -137,9 +140,15 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     const onHide = () => { if (document.hidden && live.current.ready) controls.current?.pause(true); };
     document.addEventListener("visibilitychange", onHide);
 
-    gameAudio.start(JOURNEY);
-    const { from } = live.current;
-    let arriving = from !== null;
+    let prepared = false;
+    let gone = false;
+    Promise.resolve(renderer.prepare?.()).then(
+      () => { prepared = true; },
+      () => { if (!gone) live.current.onFail(); },
+    );
+    let begun = false;
+    let from: Spot | null = null;
+    let arriving = false;
     let flying = false;
     let since = 0;
     let placed = false;
@@ -148,6 +157,16 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     const loop = (now: number) => {
       const dt = Math.max(0, (now - last) / 1000);
       last = now;
+      if (!prepared || !live.current.running) {
+        frame = requestAnimationFrame(loop);
+        return;
+      }
+      if (!begun) {
+        begun = true;
+        from = live.current.from;
+        arriving = from !== null;
+        gameAudio.start(JOURNEY);
+      }
       // the game's own time starts when he lands
       const alpha = arriving || paused ? 1 : advance(dt);
       if (arriving && !paused) {
@@ -190,6 +209,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     };
     frame = requestAnimationFrame(loop);
     return () => {
+      gone = true;
       cancelAnimationFrame(frame);
       size.disconnect();
       unbind();

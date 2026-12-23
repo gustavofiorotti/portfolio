@@ -6,7 +6,7 @@ import { Character } from "./character";
 import { buildCookie, buildNoise } from "./cookie";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
-import { movePose, newPose } from "./gufi-motion";
+import { frightened, movePose, newPose } from "./gufi-motion";
 import { newPace, pace } from "./pace";
 import { Puffs, motes } from "./particles";
 import { Boxes, Meal, Tokens } from "./props";
@@ -74,6 +74,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   /** A phone held sideways: everything a bit closer. */
   let small = false;
   let warm = false;
+  let party = 0;
   const speed = newPace();
   const size = { width: 1, height: 1, dpr: 1 };
 
@@ -104,28 +105,30 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     for (const o of culled) o.frustumCulled = true;
   };
 
-  const placeBobby = (state: "sad" | "eating" | "happy", dt: number) => {
+  /** `joy` 0..1, by the kibble he got: from a grateful nod to jumping with his arms up. */
+  const placeBobby = (state: "sad" | "eating" | "happy", joy: number, dt: number) => {
     const { x, y } = level.bobby;
     const beat = still ? 0 : 1;
     const slow = Math.sin(time * 1.3) * 0.014 * beat;
-    const hop = state === "happy" ? Math.abs(Math.sin(time * 5.2)) * 0.16 * beat : 0;
+    const pace = 3.6 + joy * 2.4;
+    const hop = state === "happy" ? Math.abs(Math.sin(time * pace)) * (0.02 + joy * 0.36) * beat : 0;
     const chew = state === "eating" ? Math.sin(time * 15) * 0.03 * beat : 0;
     const droop = state === "sad" ? 0.94 : 1;
     // sad: turned to the empty bowl, head down; the others: towards who came
-    const yaw = state === "sad" ? -0.45 : -0.3;
+    const yaw = state === "sad" ? -0.45 : -0.3 + (state === "happy" ? Math.sin(time * pace) * 0.3 * joy * beat : 0);
     const lean = state === "eating" ? -0.14 + chew : state === "sad" ? -0.07 : 0;
     bobby.pose(x, y + CUSHION_TOP - 0.1, hop, droop + slow + (state === "happy" ? hop * 0.5 : chew), yaw, lean, 0, state === "happy" ? -hop * 2 : 0);
     bobby.gaze.rotation.x = ease(bobby.gaze.rotation.x, state === "sad" ? 0.2 : state === "eating" ? 0.24 : 0, 5, dt);
-    moveFace(bobbyFace, state, dt);
+    moveFace(bobbyFace, state === "happy" && joy === 0 ? "calm" : state, dt);
     bobby.face(bobbyFace, blink(time, 4));
     hands.forEach((h, i) => {
       const side = i ? 1 : -1;
-      const [hx, hy, hz] = state === "happy" ? [side * 1.0, 0.15 + Math.sin(time * 10.4 + i) * 0.16 * beat, 0.3] : state === "eating" ? [side * 0.36, -0.34 + Math.sin(time * 15 + i * Math.PI) * 0.09 * beat, 0.98] : [side * 0.72, -0.72, 0.62];
+      const [hx, hy, hz] = state === "happy" ? [side * (0.74 + joy * 0.3), -0.62 + joy * 1.15 + Math.sin(time * pace * 2 + i) * 0.17 * joy * beat, 0.5 - joy * 0.2] : state === "eating" ? [side * 0.36, -0.34 + Math.sin(time * 15 + i * Math.PI) * 0.09 * beat, 0.98] : [side * 0.72, -0.72, 0.62];
       h.position.set(ease(h.position.x, hx, 9, dt), ease(h.position.y, hy, 9, dt), ease(h.position.z, hz, 9, dt));
     });
   };
 
-  const lightLamps = (state: "sad" | "eating" | "happy") => {
+  const lightLamps = (state: "sad" | "eating" | "happy", joy: number) => {
     lamps.length = 0;
     for (const f of scenery.glows) {
       const pulse = still ? 0.8 : 0.62 + 0.38 * Math.sin(time * 1.9 + f.x) + (Math.sin(time * 23 + f.x) > 0.93 ? -0.3 : 0);
@@ -134,7 +137,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     for (const s of sparks.lamps) if (s.power > 0.02) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 6, color: ARC, power: s.power * 3.4 });
     const near = tokens.nearest(gufi.center.x);
     if (near) lamps.push({ x: near.x, y: near.y, z: 0.5, reach: 1.9, color: EMBER, power: 0.5 });
-    lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: state === "sad" ? 1.5 : 2.6 });
+    lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: state === "sad" ? 1.5 : 1.9 + joy * 1.5 });
     lamps.sort((a, b) => Math.abs(a.x - rig.x) - Math.abs(b.x - rig.x));
     for (let i = 0; i < LAMPS; i++) {
       const l = lamps[i];
@@ -172,7 +175,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       movePose(pose, g, landed, dt, still);
       gone = g.dead ? Math.min(1, gone + dt * 4) : 0;
       const breath = still ? 0 : Math.sin(time * 2.1) * 0.012;
-      gufi.pose(g.x + pose.back, g.y, pose.lift, (pose.tall.value + breath) * (1 - gone * 0.5), pose.yaw, pose.lean.value, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
+      const scare = frightened(pose, g.facing, still);
+      gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift, (pose.tall.value + breath) * scare.tall * (1 - gone * 0.5), pose.yaw, pose.lean.value + scare.lean, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
       moveFace(face, g.mood, dt);
       gufi.face(face, blink(time, 1));
       gufi.gaze.rotation.x = ease(gufi.gaze.rotation.x, g.grounded ? 0 : Math.max(-0.22, Math.min(0.22, -g.vy * 0.035)), 9, dt);
@@ -182,8 +186,15 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       tokens.draw(next, time, dt, gufi.center, still);
       if (tokens.taken && !still) puffs.sparks(time, tokens.taken.x, tokens.taken.y, 12, 1.7);
       sparks.draw(next, time, dt, puffs, still);
-      meal.show(next.bobby.mood === "sad" ? 0 : next.tokens.filter((t) => t.taken).length);
-      placeBobby(next.bobby.mood, dt);
+      const got = next.tokens.filter((t) => t.taken).length;
+      const joy = next.tokens.length ? got / next.tokens.length : 1;
+      meal.show(next.bobby.mood === "sad" ? 0 : got);
+      placeBobby(next.bobby.mood, joy, dt);
+      // a full bowl deserves a shower of crumbs
+      if (next.bobby.mood === "happy" && joy >= 0.99 && !still && time > party) {
+        party = time + 0.45;
+        puffs.sparks(time, level.bobby.x + Math.sin(time * 7) * 0.7, level.bobby.y + 1.7, 7, 2.1);
+      }
 
       follow(rig, g, level, camera.aspect, small ? 0.86 : 1, dt, cut);
       aim(camera, rig, time, still);
@@ -198,7 +209,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       air.uTime.value = time;
       air.uFloor.value = rig.y;
       air.uBall.value.set(gufi.center.x, gufi.center.y, 0, 0.5);
-      lightLamps(next.bobby.mood);
+      lightLamps(next.bobby.mood, joy);
 
       shadow.draw(renderer, scene, rig.x, rig.y + 1, mood.dir, air.uShadowMat.value);
       if (!warm) warmUp();

@@ -6,20 +6,26 @@ import type { Puffs } from "./particles";
 import { halo } from "./props";
 import { ease } from "./spring";
 
+/** Drawn height of the discharge, above any jump. */
+const TALL = 2.55;
+const BOLTS = 5;
+
 const arcVertex = /* glsl */ `
+  #define BOLTS ${BOLTS}
   attribute vec3 aArc; // position along, side of the ribbon, which arc
   uniform float uTime, uSpan, uRise, uOn;
   varying float vSide;
   float h(float n) { return fract(sin(n * 91.345) * 47453.5); }
-  float path(float i, float frame) {
-    float k = i / 12.0;
-    return (h(i + aArc.z * 31.0 + frame * 7.0) - 0.5) * 0.42 * sin(k * 3.1416) + sin(k * 3.1416) * uRise * (0.45 + 0.55 * h(aArc.z + frame));
-  }
   void main() {
     float frame = floor(uTime * 22.0 + aArc.z * 0.37);
     float k = aArc.x / 12.0;
-    vec3 p = vec3((k - 0.5) * uSpan * (0.6 + 0.4 * h(aArc.z * 3.0 + frame)), path(aArc.x, frame), (aArc.z - 1.0) * 0.18);
-    p.y += aArc.y * 0.035 * uOn;
+    // from the torn cable overhead down to the floor, each bolt wandering along the stretch: a
+    // curtain as tall as it is deadly, so nobody tries to jump it
+    float foot = (h(aArc.z * 3.0 + floor(uTime * 5.0 + aArc.z)) - 0.5) * uSpan;
+    float top = (aArc.z / float(BOLTS - 1) - 0.5) * uSpan * 0.55;
+    float sway = (h(aArc.x + aArc.z * 31.0 + frame * 7.0) - 0.5) * 0.46 * sin(k * 3.1416);
+    vec3 p = vec3(mix(top, foot, k * k) + sway, uRise * (1.0 - k), (aArc.z / float(BOLTS - 1) - 0.5) * 0.4);
+    p.x += aArc.y * mix(0.05, 0.028, k) * uOn;
     vSide = aArc.y;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }`;
@@ -41,7 +47,7 @@ export class Sparks {
   constructor(private readonly level: LevelData, world: THREE.Material, private readonly air: AirUniforms) {
     const data: number[] = [];
     const index: number[] = [];
-    for (let a = 0; a < 3; a++) {
+    for (let a = 0; a < BOLTS; a++) {
       const base = data.length / 3;
       for (let i = 0; i <= 12; i++) data.push(i, -1, a, i, 1, a);
       for (let i = 0; i < 12; i++) index.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2);
@@ -57,7 +63,7 @@ export class Sparks {
       const material = new THREE.ShaderMaterial({
         vertexShader: arcVertex,
         fragmentShader: arcFragment,
-        uniforms: { uTime: air.uTime, uLight: air.uLight, uSpan: { value: h.w }, uRise: { value: Math.min(h.h, 0.9) }, uOn: { value: 0 } },
+        uniforms: { uTime: air.uTime, uLight: air.uLight, uSpan: { value: h.w }, uRise: { value: TALL }, uOn: { value: 0 } },
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
@@ -67,8 +73,8 @@ export class Sparks {
       arcs.position.set(x, h.y + 0.05, 0.1);
       arcs.frustumCulled = false;
       arcs.renderOrder = 4;
-      const glow = halo(air, "#7fb4ff", 1.9);
-      glow.position.set(x, h.y + 0.3, 0);
+      const glow = halo(air, "#7fb4ff", 2.9);
+      glow.position.set(x, h.y + TALL * 0.5, 0);
 
       // two bare terminals sticking out of the floor, and the cable that fed them
       const b = new Builder();
@@ -79,9 +85,14 @@ export class Sparks {
         b.cylinder(0.035, 0.2, metal, { x: e, y: h.y + 0.1, z: 0 }, 0.05, 10);
       }
       b.cable([h.x, h.y + 0.03, -0.5], [h.x + h.w, h.y + 0.03, -0.7], -0.05, 0.045, black, 10);
+      // overhead, where it comes from: a broken lamp rail on two torn cables, with bare contacts
+      const y = h.y + TALL;
+      b.slab(h.w * 0.75, 0.12, 0.34, 0.04, black, { x, y: y + 0.1 });
+      for (let k = 0; k < BOLTS; k++) b.cylinder(0.03, 0.12, metal, { x: x + (k / (BOLTS - 1) - 0.5) * h.w * 0.55, y: y - 0.02, z: (k / (BOLTS - 1) - 0.5) * 0.3 }, 0.045, 8);
+      for (const e of [-1, 1]) b.cable([x + e * h.w * 0.3, y + 0.14, 0], [x + e * h.w * 0.75, y + 7, -0.8], 0.5, 0.04, black, 12);
       const base = new THREE.Mesh(b.build(), world);
       this.group.add(base, arcs, glow);
-      const lamp = { position: new THREE.Vector3(x, h.y + 0.55, 0.3), power: 0 };
+      const lamp = { position: new THREE.Vector3(x, h.y + TALL * 0.45, 0.4), power: 0 };
       this.lamps.push(lamp);
       return { i, x, y: h.y, w: h.w, arcs, glow, base, lamp, on: 0, next: 0 };
     });
@@ -101,7 +112,7 @@ export class Sparks {
       it.glow.material.uniforms.uGain.value = it.on * flicker * 0.9 + 0.1;
       if (active && !still && time > it.next) {
         it.next = time + 0.09;
-        puffs.sparks(time, it.x + (Math.random() - 0.5) * it.w, it.y + 0.15, 2, 2.4);
+        puffs.sparks(time, it.x + (Math.random() - 0.5) * it.w, it.y + (Math.random() < 0.6 ? 0.12 : TALL), 2, 2.4);
       }
     }
   }

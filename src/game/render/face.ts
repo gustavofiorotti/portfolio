@@ -6,7 +6,7 @@ export type Face = { open: number; width: number; lidA: number; lidO: number; ha
 
 const FACES: Record<GufiMood | "sad" | "eating", Face> = {
   calm: { open: 1, width: 1, lidA: 0, lidO: 0.3, happy: 0 },
-  scared: { open: 1.26, width: 1.16, lidA: 0, lidO: 0.4, happy: 0 },
+  scared: { open: 1.38, width: 1.24, lidA: 0, lidO: 0.4, happy: 0 },
   happy: { open: 1, width: 1.05, lidA: 0, lidO: 0.3, happy: 1 },
   strain: { open: 0.8, width: 1.05, lidA: 0.3, lidO: 0.1, happy: 0 },
   sad: { open: 0.88, width: 1, lidA: -0.45, lidO: 0.05, happy: 0 },

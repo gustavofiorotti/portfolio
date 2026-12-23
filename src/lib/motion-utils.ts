@@ -109,6 +109,9 @@ function glideTo(section: string | null, destination: () => number, onArrive: ()
   const interrupt = (e: Event) => {
     if (e.timeStamp <= start) return;
     if (e instanceof KeyboardEvent && !SCROLL_KEYS.has(e.key)) return;
+    // pressing another topic: its click starts the next jump from here. Ending this one on the press
+    // left the header a moment pointing at the section halfway. A finger that drags still ends it
+    if ((e.type === "mousedown" || e.type === "touchstart") && e.target instanceof Element && e.target.closest("a[href^='#']")) return;
     stop(false);
   };
   const place = (now: number) => {
@@ -127,7 +130,7 @@ function glideTo(section: string | null, destination: () => number, onArrive: ()
   raf = requestAnimationFrame(place);
 }
 
-const INTERRUPTS = ["wheel", "touchstart", "keydown", "mousedown"] as const;
+const INTERRUPTS = ["wheel", "touchstart", "touchmove", "keydown", "mousedown"] as const;
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 /** The furthest the page can scroll. */

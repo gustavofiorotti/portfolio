@@ -134,6 +134,34 @@ describe("the header's topics", () => {
     expect(current()).not.toBe("contato");
   });
 
+  it.each(["mouseDown", "touchStart"] as const)("another topic clicked halfway (%s): straight to it, not to the section passing by", (press) => {
+    fireEvent.click(topic("contato"));
+    frames(600);
+    const late = (e: Event) => (Object.defineProperty(e, "timeStamp", { value: Infinity }), e);
+    fireEvent(topic("projetos"), late(new Event(press.toLowerCase(), { bubbles: true })));
+    const seen: (string | undefined)[] = [];
+    for (let i = 0; i < 6; i++) {
+      frames(16); // the button is held for a moment
+      seen.push(current());
+    }
+    fireEvent.click(topic("projetos"));
+    for (let i = 0; i < 150; i++) {
+      seen.push(current());
+      frames(16);
+    }
+    expect(y).toBe(28);
+    expect(seen.filter((id, i) => id !== seen[i - 1])).toEqual(["contato", "projetos"]);
+  });
+
+  it("a finger that drags from a topic takes the page back", () => {
+    fireEvent.click(topic("contato"));
+    frames(600);
+    fireEvent(topic("sobre"), Object.defineProperty(new Event("touchmove", { bubbles: true }), "timeStamp", { value: Infinity }));
+    frames(40);
+    expect(y).toBeLessThan(2900);
+    expect(current()).not.toBe("contato");
+  });
+
   it("have neither light nor wave", () => {
     expect(document.querySelectorAll("[data-nav] .btn-light")).toHaveLength(0);
   });

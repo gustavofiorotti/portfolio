@@ -21,6 +21,7 @@ const vertex = /* glsl */ `
 const fragment = /* glsl */ `
   #define STEPS 1
   ${AIR}
+  uniform float uFront;
   varying vec3 vP, vN;
   void main() {
     vec3 n = normalize(vN);
@@ -32,6 +33,10 @@ const fragment = /* glsl */ `
     float head = uDawn.w - 5.0 + mod(uTime, 8.0) * 6.5;
     float run = exp(-pow((vP.x - head) * 0.55, 2.0)) * smoothstep(8.0, 6.0, mod(uTime, 8.0)) * smoothstep(0.0, 0.8, mod(uTime, 8.0));
     col += vec3(1.0, 0.62, 0.28) * run * 0.5;
+    // the end: the light is back in everything it has already gone through
+    float back = smoothstep(uFront - 0.4, uFront + 0.6, vP.x);
+    float hot = back * exp(-max(0.0, vP.x - uFront) * 0.22);
+    col += vec3(1.0, 0.66, 0.32) * (back * 0.45 + hot * 1.8);
     gl_FragColor = finish(through(col, vP), 1.0);
   }`;
 
@@ -102,11 +107,14 @@ export class Cable {
   readonly group = new THREE.Group();
   readonly lamps: { position: THREE.Vector3; power: number }[] = [];
   private readonly material: THREE.ShaderMaterial;
+  private readonly points: THREE.Vector3[];
+  private readonly front = { value: 1e6 };
   private readonly breaks: { at: THREE.Vector3; seed: number; next: number; lamp: { position: THREE.Vector3; power: number } }[] = [];
 
   constructor(level: LevelData, air: AirUniforms) {
-    this.material = new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: air });
-    const all = route(level);
+    this.material = new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...air, uFront: this.front } });
+    this.points = route(level);
+    const all = this.points;
     for (let i = 0; i < all.length - 1; ) {
       let j = i + 1;
       while (j < all.length - 1 && all[j].x - all[i].x < PIECE) j++;
@@ -132,6 +140,22 @@ export class Cable {
       b.lamp.power = 1;
       puffs.sparks(time, b.at.x, b.at.y, 6, 1.9);
     }
+  }
+
+  /** World x the light has come back to, or null before the end. */
+  lit(front: number | null) {
+    this.front.value = front ?? 1e6;
+  }
+
+  /** The cable's point at `x`. */
+  at(x: number): THREE.Vector3 {
+    let lo = 0, hi = this.points.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (this.points[mid].x < x) lo = mid;
+      else hi = mid;
+    }
+    return this.points[hi];
   }
 
   dispose() {

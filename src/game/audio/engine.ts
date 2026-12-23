@@ -17,6 +17,8 @@ const MIX_EVERY = 1 / 30;
 const CALL_REACH = 7;
 /** The place stays under the footsteps: they are what the ear should follow. */
 const BED = 0.42;
+/** Seconds of true silence after the dark has gone. */
+const EMPTY = 11;
 /** Meters. */
 const SIGH_REACH = 22;
 const OPEN_AIR = 14000;
@@ -121,6 +123,7 @@ function createRun(desk: Stage, level: LevelData) {
 
   let mixed: { view: GameView; at: number } | null = null;
   let quietUntil = 0;
+  let emptyUntil = 0;
   let ended = false;
   let strainIn = 0;
   let nextCall = 0;
@@ -174,9 +177,10 @@ function createRun(desk: Stage, level: LevelData) {
         break;
       case "lamp": far(e.x, (o) => electric.bulb(s, o, at + vary(0, 0.05)), 0.75, 24); break;
       case "darkGone":
-        // light it cannot put out: the noise stops as if a door had closed
-        if (!g.dead) music.chime(s, his(1, 0.9), at + 0.5, 74, 0.07, 3);
-        quietUntil = at + 2.2;
+        // light it cannot put out: it stops as if a door had closed, and nothing is left but his steps
+        if (g.dead) break;
+        emptyUntil = quietUntil = at + EMPTY;
+        music.alone(s, his(1, 0.9), at + EMPTY - 1);
         break;
       case "eating":
         ended = true;
@@ -236,7 +240,7 @@ function createRun(desk: Stage, level: LevelData) {
       const dread = cut ? 0 : loops.move(was, view, now);
       if (cut) loops.hush(now);
       const quiet = now < quietUntil || view.gufi.dead;
-      const target = BED * (quiet ? 0.08 : 1) * (quiet ? 1 : (0.22 + 0.78 * view.light) * (1 - dread * 0.75) * (ended ? 0.35 : 1));
+      const target = BED * (now < emptyUntil ? 0 : quiet ? 0.08 : 1) * (quiet ? 1 : (0.22 + 0.78 * view.light) * (1 - dread * 0.75) * (ended ? 0.35 : 1));
       bedLevel.to(target, now, quiet ? 0.07 : 0.9);
       hoodLid.to(view.veils?.some((v) => v.open) ? BEHIND_VEIL : OPEN_AIR, now);
       if (!quiet && !ended && view.light === 1 && dread === 0) {

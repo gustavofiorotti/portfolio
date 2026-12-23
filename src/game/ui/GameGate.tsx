@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { writeClicks } from "@/components/mascot/egg-clicks";
+import { SceneBoundary } from "@/components/mascot/stage-support";
 import "./opening.css";
 import { setGamePhase, useGamePhase } from "./game-open";
 import { LogoFlight, type Spot } from "./LogoFlight";
@@ -72,7 +73,12 @@ export function GameGate() {
   return (
     <>
       {waiting && <div className="game-blackout" aria-hidden="true" />}
-      {phase === "open" && <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} ready={landed} onPlace={setTo} onExit={exit} />}
+      {/* the file did not download, or there is no WebGL: back to the page, which must survive it */}
+      {phase === "open" && (
+        <SceneBoundary onError={exit}>
+          <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} ready={landed} onPlace={setTo} onExit={exit} />
+        </SceneBoundary>
+      )}
       {from && (phase === "breaking" || phase === "open") && <LogoFlight from={from} to={phase === "open" ? to : null} onLand={land} />}
     </>
   );

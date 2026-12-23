@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { FIRST_LEVEL } from "../levels/first";
 import "./game.css";
+import { holdPage } from "./hold-page";
 import { TouchPad } from "./TouchPad";
 import { useGame, type GameStatus } from "./useGame";
 
@@ -25,15 +26,13 @@ export default function GameOverlay({ dark, checkpoint, ready, onPlace, onExit }
 
   useEffect(() => {
     const before = document.activeElement;
-    const html = document.documentElement;
-    const overflow = html.style.overflow;
-    html.style.overflow = "hidden";
-    root.current?.focus();
+    const release = holdPage(root.current!);
+    root.current!.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onExit();
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      html.style.overflow = overflow;
+      release();
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };
   }, [onExit]);

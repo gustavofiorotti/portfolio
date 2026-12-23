@@ -3,13 +3,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setGamePhase } from "./game-open";
 import { GameGate } from "./GameGate";
 
-// the game's own file never arrives
-vi.mock("next/dynamic", () => ({ default: () => () => null }));
+// stands in for the game's own file: null while it has not arrived
+let game: () => null = () => null;
+vi.mock("next/dynamic", () => ({ default: () => () => game() }));
 
 const dark = () => document.querySelector(".game-blackout");
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
+  game = () => null;
   act(() => setGamePhase("idle"));
   vi.useRealTimers();
 });
@@ -23,4 +25,19 @@ it("keeps the page dark while the game loads, and gives the light back if it nev
   expect(dark()).not.toBeNull();
   act(() => void vi.advanceTimersByTime(10_000));
   expect(dark()).toBeNull();
+});
+
+it("a game that cannot start leaves the page standing", () => {
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+  game = () => { throw new Error("no WebGL"); };
+  const { getByText } = render(<><p>home</p><GameGate /></>);
+  act(() => setGamePhase("open"));
+  expect(getByText("home")).not.toBeNull();
+  expect(dark()).toBeNull();
+  // and it can be tried again
+  game = () => null;
+  act(() => setGamePhase("breaking"));
+  act(() => void vi.advanceTimersByTime(1200));
+  expect(dark()).not.toBeNull();
+  quiet.mockRestore();
 });

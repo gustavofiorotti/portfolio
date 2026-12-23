@@ -23,6 +23,9 @@ import { breakLight, preloadGame, setGamePhase } from "@/game/ui/game-open";
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
 
+// ?jogo=abertura plays once per page load: Bobby is mounted again after the game
+let reviewed = false;
+
 // the switch and the bulb: furious, Bobby breaks the light instead (the game opens)
 const flip = () => void (breakLight() || toggleTheme());
 
@@ -266,10 +269,9 @@ export function MascotStage() {
     if (extra?.done) blowUp();
   }, [say, blowUp]);
   // ?jogo=abertura: straight to the opening, to review it
-  const reviewed = useRef(false);
   useEffect(() => {
-    if (!shown || reviewed.current || new URLSearchParams(location.search).get("jogo") !== "abertura") return;
-    reviewed.current = true;
+    if (!shown || reviewed || new URLSearchParams(location.search).get("jogo") !== "abertura") return;
+    reviewed = true;
     blowUp();
   }, [shown, blowUp]);
 

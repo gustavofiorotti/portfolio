@@ -18,6 +18,7 @@ type Options = {
   onStatus: (s: GameStatus) => void;
 };
 
+/** `lit`: the light is on, or already coming up. */
 export type GameStatus = { lit: boolean; tokens: number; ended: boolean };
 
 /** Runs the game on `canvas`: one simulation, one frame loop, React only hears about `GameStatus`. */
@@ -64,7 +65,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       last = now;
       const alpha = advance(dt);
       renderer.draw(prev, next, alpha, dt);
-      const status = { lit: next.light === 1, tokens: tokensTaken(sim), ended: next.bobby.mood === "happy" };
+      const status = { lit: next.light > 0, tokens: tokensTaken(sim), ended: next.bobby.mood === "happy" };
       const key = JSON.stringify(status);
       if (key !== told) {
         told = key;

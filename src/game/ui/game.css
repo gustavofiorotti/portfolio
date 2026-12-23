@@ -32,11 +32,11 @@
   min-height: 44px;
   padding: 0 18px;
   border-radius: 999px;
-  background: rgb(236 236 238 / 0.1);
+  background: rgb(19 18 17 / 0.62); /* reads over the bright shafts too */
   font-size: 14px;
   transition: background 0.3s ease;
 }
-.game-exit:hover { background: rgb(236 236 238 / 0.18); }
+.game-exit:hover { background: rgb(19 18 17 / 0.82); }
 .game-pad, .game-with-touch { display: none; }
 .game-pad {
   position: absolute;
@@ -51,12 +51,12 @@
   width: 68px;
   height: 68px;
   border-radius: 999px;
-  background: rgb(236 236 238 / 0.12);
+  background: rgb(19 18 17 / 0.5);
   pointer-events: auto;
   touch-action: none;
   transition: background 0.15s ease, scale 0.15s ease;
 }
-.game-key:active { background: rgb(236 236 238 / 0.28); scale: 0.96; }
+.game-key:active { background: rgb(19 18 17 / 0.78); scale: 0.96; }
 @media (pointer: coarse) {
   .game-pad { display: flex; }
   .game-with-touch { display: inline; }

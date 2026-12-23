@@ -7,6 +7,7 @@ import { buildCookie, buildNoise } from "./cookie";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
 import { frightened, movePose, newPose } from "./gufi-motion";
+import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
 import { Puffs, motes } from "./particles";
 import { Boxes, Meal, Tokens } from "./props";
@@ -52,13 +53,16 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const meal = new Meal(new THREE.Vector3(level.bobby.x + BOWL.dx, level.bobby.y, BOWL.z), level.tokens.length, world);
   const puffs = new Puffs(air);
   const sparks = new Sparks(level, world, air);
+  const crumbles = new Crumbles(level, world);
+  const doors = new Doors(level, world, air);
+  const rollers = new Rollers(level, world);
   const dust = motes(air, q.motes);
   const front = foreground(level, air);
   // the same two characters as on the site, colours and eyes included
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -75,6 +79,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let small = false;
   let warm = false;
   let party = 0;
+  const dark = { x: 0, power: 0 };
+  const front3 = new THREE.Vector3();
   const speed = newPace();
   const size = { width: 1, height: 1, dpr: 1 };
 
@@ -138,6 +144,12 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     const near = tokens.nearest(gufi.center.x);
     if (near) lamps.push({ x: near.x, y: near.y, z: 0.5, reach: 1.9, color: EMBER, power: 0.5 });
     lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: state === "sad" ? 1.5 : 1.9 + joy * 1.5 });
+    for (const d of doors.lamps) if (d.power > 0.02) lamps.push({ x: d.position.x, y: d.position.y, z: d.position.z, reach: 6, color: WARM, power: d.power * 2 });
+    // the dark puts them out as it goes by; the ones it is about to reach sputter
+    if (dark.power > 0) for (const l of lamps) {
+      const d = l.x - dark.x;
+      l.power *= THREE.MathUtils.lerp(1, d < 0 ? 0 : d < 5 && !still && Math.sin(time * 47 + l.x) > 0.1 ? 0.35 : 1, dark.power);
+    }
     lamps.sort((a, b) => Math.abs(a.x - rig.x) - Math.abs(b.x - rig.x));
     for (let i = 0; i < LAMPS; i++) {
       const l = lamps[i];
@@ -187,7 +199,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (tokens.taken && !still) puffs.sparks(time, tokens.taken.x, tokens.taken.y, 12, 1.7);
       sparks.draw(next, time, dt, puffs, still);
       const got = next.tokens.filter((t) => t.taken).length;
-      const joy = next.tokens.length ? got / next.tokens.length : 1;
+      const joy = next.bobby.joy / 3;
+      crumbles.draw(from, next, alpha, cut, time, puffs, still);
+      doors.draw(from, next, alpha, cut, time, dt, puffs, still);
+      rollers.draw(from, next, alpha, cut, time, puffs, still);
       meal.show(next.bobby.mood === "sad" ? 0 : got);
       placeBobby(next.bobby.mood, joy, dt);
       // a full bowl deserves a shower of crumbs
@@ -198,6 +213,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
       follow(rig, g, level, camera.aspect, small ? 0.86 : 1, dt, cut);
       aim(camera, rig, time, still);
+      if (next.dark) {
+        dark.x = from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x;
+        dark.power = Math.min(1, dark.power + dt * 1.6);
+      } else dark.power = cut ? 0 : Math.max(0, dark.power - dt * 0.7);
+      const across = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+      front3.set(dark.x, rig.y + rig.offset, 0).project(camera);
+      air.uDark.value.set((front3.x + 1) / 2, across, dark.power, rig.x - across / 2);
       moodAt(level.sections, rig.x, mood);
       air.uLow.value.copy(mood.low);
       air.uHigh.value.copy(mood.high);
@@ -224,7 +246,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       rig.ready = false;
     },
     dispose() {
-      for (const thing of [scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie.texture, noise, world]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie.texture, noise, world]) thing.dispose();
       for (const mesh of [wall, dust, front]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

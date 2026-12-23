@@ -8,9 +8,16 @@ import { cardDepot } from "./card-depot";
 import { fuseRoom, type Glow } from "./fuse-room";
 import { ground } from "./ground";
 import { floorOf, type Stage } from "./shared";
+import { relics, type Watcher } from "./relics";
 import { underPage } from "./under-page";
 
-export type Scenery = { group: THREE.Group; glows: Glow[]; dispose(): void };
+export type Scenery = {
+  group: THREE.Group;
+  /** What is left to build, a small piece each: run them all, in order. */
+  pieces: (() => void)[];
+  glows: Glow[];
+  watchers: Watcher[]; dispose(): void;
+};
 
 /** Room the first and last sections get past the level's ends, so the view never runs out of world. */
 const MARGIN = 14;
@@ -19,17 +26,27 @@ const MARGIN = 14;
 export function buildScenery(level: LevelData, material: THREE.Material): Scenery {
   const group = new THREE.Group();
   const glows: Glow[] = [];
+  const watchers: Watcher[] = [];
+  const order = { next: 0 };
   const geometries: THREE.BufferGeometry[] = [];
   const wide = padded(level);
+  const pieces: (() => void)[] = [];
   wide.sections.forEach((section: Section, i) => {
     const stage: Stage = { level: wide, section, near: new Builder(), far: new Builder(), rnd: random(100 + i * 13), floorAt: floorOf(wide) };
-    ground(stage);
-    if (section.theme === "under-page") underPage(stage);
-    else if (section.theme === "card-depot") cardDepot(stage);
-    else if (section.theme === "fuse-room") glows.push(...fuseRoom(stage));
-    else bobbyCorner(stage);
-    for (const [set, casts] of [[stage.near, true], [stage.far, false]] as const) {
-      if (set.empty) continue;
+    pieces.push(
+      () => ground(stage),
+      () => {
+        if (section.theme === "under-page") underPage(stage);
+        else if (section.theme === "card-depot") cardDepot(stage);
+        else if (section.theme === "fuse-room") glows.push(...fuseRoom(stage));
+        else bobbyCorner(stage);
+      },
+      () => {
+        if (section.theme !== "bobby-corner") relics(stage, order, watchers);
+      },
+    );
+    for (const [set, casts] of [[stage.near, true], [stage.far, false]] as const) pieces.push(() => {
+      if (set.empty) return;
       for (const geometry of set.buildAlong(casts ? 14 : 28)) {
         const mesh = new THREE.Mesh(geometry, material);
         if (casts) mesh.layers.enable(CASTS);
@@ -37,9 +54,9 @@ export function buildScenery(level: LevelData, material: THREE.Material): Scener
         geometries.push(geometry);
         group.add(mesh);
       }
-    }
+    });
   });
-  return { group, glows, dispose: () => geometries.forEach((g) => g.dispose()) };
+  return { group, pieces, glows, watchers, dispose: () => geometries.forEach((g) => g.dispose()) };
 }
 
 /** The first and last floors run on past the ends of the level: only the drawing, never the collision. */

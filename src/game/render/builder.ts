@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** How a surface reads: `glow` adds its own colour, `shine` is a worn reflection, `wear` its stains. */
 export type Paint = { color: string; glow?: number; shine?: number; wear?: number };
@@ -10,6 +9,7 @@ const quat = new THREE.Quaternion();
 const matrix = new THREE.Matrix4();
 const at = new THREE.Vector3();
 const size = new THREE.Vector3();
+const flat = new THREE.Matrix3();
 const tint = new THREE.Color();
 
 /** A rounded rectangle centered at the origin. */
@@ -25,48 +25,116 @@ export function roundRect(w: number, h: number, r: number): THREE.Shape {
   return s;
 }
 
-/** Gathers painted shapes and hands them back as one geometry: one draw call for a whole set. */
-export class Builder {
-  private parts: THREE.BufferGeometry[] = [];
+type Part = { position: Float32Array; normal: Float32Array; index: ArrayLike<number> | null; paint: number[]; middle: number };
 
-  add(source: THREE.BufferGeometry, paint: Paint, place: Place = {}): this {
-    const g = source.index ? source.toNonIndexed() : source.clone();
-    source.dispose();
-    for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "normal") g.deleteAttribute(name);
-    g.clearGroups();
+/** `glow` is stored in a byte: this is the brightest one. The shader undoes it (world-material.ts). */
+export const MAX_GLOW = 2;
+
+// a box without its back: the camera is always in front, and nothing here turns round
+const BOX = (() => {
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const faces = 5 * 4; // +x -x +y -y +z
+  return { position: g.attributes.position.array.slice(0, faces * 3), normal: g.attributes.normal.array.slice(0, faces * 3), index: Array.from(g.index!.array.slice(0, 5 * 6)) };
+})();
+
+/** The outline of a rounded rectangle and the way out at each of its points. */
+function corners(w: number, h: number, r: number, steps: number) {
+  const k = Math.min(r, w / 2, h / 2);
+  const out: number[][] = [];
+  for (const [cx, cy, from] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
+    for (let i = 0; i <= steps; i++) {
+      const a = (from + i / steps) * (Math.PI / 2);
+      const c = Math.cos(a), s = Math.sin(a);
+      out.push([cx * (w / 2 - k) + c * k, cy * (h / 2 - k) + s * k, c, s]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Gathers painted shapes and hands them back as one geometry: one draw call for a whole set. It
+ * writes compact buffers itself (24 bytes a vertex): the level is long, and it is all in memory.
+ */
+export class Builder {
+  private parts: Part[] = [];
+
+  /** Puts raw arrays in place. They are copied, never kept. */
+  private put(position: ArrayLike<number>, normal: ArrayLike<number>, index: ArrayLike<number> | null, paint: Paint, place: Place): this {
     const { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = place;
     matrix.compose(at.set(x, y, z), quat.setFromEuler(euler.set(rx, ry, rz)), size.setScalar(s));
-    g.applyMatrix4(matrix);
-    const n = g.attributes.position.count;
-    const color = new Float32Array(n * 3);
-    const surface = new Float32Array(n * 3);
-    tint.set(paint.color);
-    for (let i = 0; i < n; i++) {
-      color.set([tint.r, tint.g, tint.b], i * 3);
-      surface.set([paint.glow ?? 0, paint.shine ?? 0, paint.wear ?? 0.6], i * 3);
+    const m = matrix.elements;
+    const n = flat.setFromMatrix4(matrix).elements;
+    const count = position.length;
+    const p = new Float32Array(count), q = new Float32Array(count);
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < count; i += 3) {
+      const a = position[i], b = position[i + 1], c = position[i + 2];
+      const px = m[0] * a + m[4] * b + m[8] * c + m[12];
+      p[i] = px;
+      p[i + 1] = m[1] * a + m[5] * b + m[9] * c + m[13];
+      p[i + 2] = m[2] * a + m[6] * b + m[10] * c + m[14];
+      if (px < low) low = px;
+      if (px > high) high = px;
+      const e = normal[i] / s, f = normal[i + 1] / s, g = normal[i + 2] / s;
+      q[i] = n[0] * e + n[3] * f + n[6] * g;
+      q[i + 1] = n[1] * e + n[4] * f + n[7] * g;
+      q[i + 2] = n[2] * e + n[5] * f + n[8] * g;
     }
-    g.setAttribute("color", new THREE.BufferAttribute(color, 3));
-    g.setAttribute("aSurface", new THREE.BufferAttribute(surface, 3));
-    this.parts.push(g);
+    tint.set(paint.color);
+    // square roots: a byte is too coarse for the dark end otherwise
+    const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+    this.parts.push({
+      position: p, normal: q, index, middle: (low + high) / 2,
+      paint: [byte(Math.sqrt(tint.r)), byte(Math.sqrt(tint.g)), byte(Math.sqrt(tint.b)), byte((paint.glow ?? 0) / MAX_GLOW), byte(paint.shine ?? 0), byte(paint.wear ?? 0.6)],
+    });
+    return this;
+  }
+
+  add(source: THREE.BufferGeometry, paint: Paint, place: Place = {}): this {
+    this.put(source.attributes.position.array, source.attributes.normal.array, source.index?.array ?? null, paint, place);
+    source.dispose();
     return this;
   }
 
   /** A block from its bottom-left-near corner, like the level's rects; `z` is its middle. */
   block(x: number, y: number, z: number, w: number, h: number, d: number, paint: Paint): this {
-    return this.add(new THREE.BoxGeometry(w, h, d), paint, { x: x + w / 2, y: y + h / 2, z });
+    const p = new Float32Array(BOX.position.length);
+    for (let i = 0; i < p.length; i += 3) {
+      p[i] = BOX.position[i] * w;
+      p[i + 1] = BOX.position[i + 1] * h;
+      p[i + 2] = BOX.position[i + 2] * d;
+    }
+    return this.put(p, BOX.normal, BOX.index, paint, { x: x + w / 2, y: y + h / 2, z });
   }
 
   /** A slab with rounded corners and a soft edge, facing the camera, centered. */
   slab(w: number, h: number, d: number, r: number, paint: Paint, place: Place): this {
     const b = Math.min(0.035, d / 4);
-    const g = new THREE.ExtrudeGeometry(roundRect(w - b * 2, h - b * 2, r), { depth: d - b * 2, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 5 });
-    g.translate(0, 0, -(d - b * 2) / 2);
-    return this.add(g, paint, place);
+    const edge = corners(w - b * 2, h - b * 2, r, Math.min(w, h) * (place.s ?? 1) > 0.5 ? 4 : 2);
+    const n = edge.length;
+    const p: number[] = [], q: number[] = [], index: number[] = [];
+    const ring = (out: number, z: number, side: number, front: number) => {
+      for (const [x, y, c, s] of edge) {
+        p.push(x + c * out, y + s * out, z);
+        q.push(c * side, s * side, front);
+      }
+    };
+    ring(0, d / 2, 0, 1); // face
+    ring(0, d / 2, 0.6, 0.8); // soft edge
+    ring(b, d / 2 - b, 0.8, 0.6);
+    ring(b, d / 2 - b, 1, 0); // side
+    ring(b, -d / 2, 1, 0);
+    for (let i = 1; i < n - 1; i++) index.push(0, i, i + 1);
+    for (const at of [n, n * 3]) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      index.push(at + i, at + n + i, at + j, at + j, at + n + i, at + n + j);
+    }
+    return this.put(p, q, index, paint, place);
   }
 
   /** A solid drawn flat and given depth: letters, brackets. */
   extrude(shape: THREE.Shape | THREE.Shape[], depth: number, paint: Paint, place: Place): this {
-    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 26 });
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 16 });
     g.translate(0, 0, -depth / 2);
     return this.add(g, paint, place);
   }
@@ -83,7 +151,7 @@ export class Builder {
       const t = i / 5;
       return new THREE.Vector3().lerpVectors(from, to, t).setY(THREE.MathUtils.lerp(from.y, to.y, t) - sag * 4 * t * (1 - t));
     });
-    return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, r, 6), paint);
+    return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, r, 5), paint);
   }
 
   get empty() {
@@ -92,25 +160,55 @@ export class Builder {
 
   /** Like `build`, in one geometry per `width` meters of x: what is out of view is then not drawn. */
   buildAlong(width: number): THREE.BufferGeometry[] {
-    const all = this.parts;
-    const slots = new Map<number, THREE.BufferGeometry[]>();
-    for (const p of all) {
-      p.computeBoundingBox();
-      const box = p.boundingBox as THREE.Box3;
-      const n = Math.floor((box.min.x + box.max.x) / 2 / width);
-      slots.set(n, [...(slots.get(n) ?? []), p]);
+    const slots = new Map<number, Part[]>();
+    for (const p of this.parts) {
+      const n = Math.floor(p.middle / width);
+      const slot = slots.get(n);
+      if (slot) slot.push(p);
+      else slots.set(n, [p]);
     }
-    return [...slots.values()].map((parts) => {
-      this.parts = parts;
-      return this.build();
-    });
+    this.parts = [];
+    return [...slots.values()].map(join);
   }
 
   build(): THREE.BufferGeometry {
-    const g = mergeGeometries(this.parts);
-    for (const p of this.parts) p.dispose();
+    const parts = this.parts;
     this.parts = [];
-    g.computeBoundingSphere();
-    return g;
+    return join(parts);
   }
+}
+
+function join(parts: Part[]): THREE.BufferGeometry {
+  let vertices = 0, corners = 0;
+  for (const p of parts) {
+    vertices += p.position.length / 3;
+    corners += p.index ? p.index.length : p.position.length / 3;
+  }
+  const position = new Float32Array(vertices * 3);
+  const normal = new Int8Array(vertices * 4), color = new Uint8Array(vertices * 4), surface = new Uint8Array(vertices * 4);
+  const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
+  let v = 0, c = 0;
+  for (const p of parts) {
+    const n = p.position.length / 3;
+    position.set(p.position, v * 3);
+    for (let i = 0; i < n; i++) {
+      const to = (v + i) * 4;
+      for (let k = 0; k < 3; k++) {
+        normal[to + k] = Math.round(p.normal[i * 3 + k] * 127);
+        color[to + k] = p.paint[k];
+        surface[to + k] = p.paint[3 + k];
+      }
+    }
+    if (p.index) for (let i = 0; i < p.index.length; i++) index[c++] = v + p.index[i];
+    else for (let i = 0; i < n; i++) index[c++] = v + i;
+    v += n;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(position, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(normal, 4, true));
+  g.setAttribute("color", new THREE.BufferAttribute(color, 4, true));
+  g.setAttribute("aSurface", new THREE.BufferAttribute(surface, 4, true));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  g.computeBoundingSphere();
+  return g;
 }

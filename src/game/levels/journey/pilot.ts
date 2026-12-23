@@ -117,6 +117,14 @@ export class Pilot {
     return this.until(on).until(() => !on());
   }
 
+  /** Jumps straight up, to touch what is over his head. */
+  bump() {
+    if (this.sim.jumpHeld) this.tick({});
+    this.tick({ jump: true });
+    for (let t = 0; !this.sim.view.gufi.grounded || t < 0.1; t += STEP) this.tick({ jump: t < 0.4 });
+    return this;
+  }
+
   /** Waits until no roller is between two places. */
   clear(from: number, to: number) {
     return this.until(() => this.sim.view.rollers.every((r) => !r.active || r.x - this.origin < from || r.x - this.origin > to));

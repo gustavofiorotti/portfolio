@@ -22,6 +22,11 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
     p.jump(4.95, 7.8).jump(9.95, 12.8).jump(13.95, 16.8).stand(20).gate("curtain-1").run(23.5).jump(26.95, 29.6).stand(30).gate("curtain-2").run(33).stand(33.8).gate("curtain-3").run(37)
       .push("box-stone", 43.1).gate("curtain-box").push("box-stone", 49).run(47).jump(50.1, 53.2).run(56).jump(57.6, 61.2)
       .push("box-companion", 78.8).jump(p.x, 79.4).climb(81.5).run(91),
+  circuits: (p) =>
+    p.stand(6.2).bump().run(18).stand(21.2).bump().jump(23.6, 27).jump(27.7, 30.2).stand(31.4).bump().jump(32.7, 35.4).jump(36.3, 39.6).run(46)
+      .jump(47.7, 50.9).jump(51.5, 55.2).jump(56.1, 59.4).jump(63.7, 67.2)
+      .stand(69.7).bump().until(() => p.sim.boxes.find((b) => b.id === "box-circuit")!.y < 0.01).bump().push("box-circuit", 82.8).jump(p.x, 83.4).climb(85.5).run(90)
+      .stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(99.3, 102).climb(105).run(113).run(127),
   "bobby-corner": (p) => p.run(10.2),
 };
 
@@ -34,4 +39,6 @@ export const SECRETS: Record<string, { from: string; play: (p: Pilot) => unknown
   "t-under-card": { from: "cards-last", play: (p) => p.jump(75.7, 78.2).jump(78.9, 81).until(() => p.y < -2.5).run(78.2).jump(81.6, 84.2).jump(84.8, 87).run(90) },
   "t-back-over": { from: "rollers-two", play: (p) => p.clear(18.8, 24).dodge(24.2).jump(24.3, 26).stand(26.2).jump(25.8, 22.6).jump(21.8, 18.6).stand(18.4).jump(19.2, 22.4).jump(23, 26.3).stand(26.3).clear(23, 33).run(27.7).dodge(31) },
   "t-hollow": { from: "companion", play: (p) => p.push("box-companion", 68.4).jump(p.x, 69).run(81.2).run(78).run(72) },
+  "t-wrong-half": { from: "halves", play: (p) => p.stand(21.2).bump().jump(23.6, 27).jump(27.7, 30.2).stand(31.9).jump(32.6, 34.5).jump(34.8, 37.2).stand(37.2).run(40) },
+  "t-climb": { from: "climb", play: (p) => p.stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(97.7, 94.8).stand(94.4).jump(95.6, 98.4).jump(99.3, 102) },
 };

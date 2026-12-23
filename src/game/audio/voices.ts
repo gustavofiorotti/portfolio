@@ -46,6 +46,11 @@ export function startle(s: Stage, out: AudioNode, at: number) {
   }
 }
 
+/** Bobby pulls with everything he has. */
+export function growl(s: Stage, out: AudioNode, at: number) {
+  say(s, out, { at, from: 150 * vary(0.95, 1.1), top: 215, to: 185, len: 0.36, gain: 0.5, mouth: 520, open: 1.3 });
+}
+
 /** Caught: a squeak cut short, and everything falls away. */
 export function caught(s: Stage, out: AudioNode, at: number) {
   say(s, out, { at, from: 880, top: 1180, to: 430, len: 0.2, gain: 0.42, mouth: 1300, open: 0.8 });

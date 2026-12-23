@@ -38,35 +38,63 @@ export function bulb(s: Stage, out: AudioNode, at: number) {
   shards(s, out, at + 0.05, 7, 0.075);
 }
 
-/** The light starts again: a relay, the hum coming up, and the room opens. */
+/** Light finds its way back by itself: nothing clicks, the room only opens, note by note. */
 export function lightUp(s: Stage, out: AudioNode, at: number) {
-  hiss(s, out, { at, freq: 2100, q: 2, gain: 0.35, attack: 0.001, decay: 0.03 });
-  tone(s, out, { at, freq: 190, to: 95, glide: 0.04, gain: 0.3, decay: 0.09 });
-  for (const [d, len] of [[0.12, 0.05], [0.3, 0.08]]) hiss(s, out, { at: at + d, color: "crackle", filter: "highpass", freq: 1800, gain: 0.5, decay: len });
+  hiss(s, out, { at, color: "pink", freq: 300, to: 900, q: 0.6, gain: 0.07, attack: 2.2, decay: 3 });
   [146.8, 220, 329.6, 440, 554.4].forEach((freq, i) =>
-    tone(s, out, { at: at + 0.35 + i * 0.09, type: "triangle", freq, gain: 0.055, attack: 0.9, decay: 2.4, detune: vary(-5, 5) }));
+    tone(s, out, { at: at + 0.2 + i * 0.75, type: "triangle", freq, gain: 0.05, attack: 1.6, decay: 3.4, detune: vary(-5, 5) }));
 }
 
-/**
- * Bobby tears the switch off the wall: the lever snaps, the light stutters (in time with the
- * blackout on screen), dies, and what is left of it hits the floor.
- */
-export function breakLight(s: Stage, out: AudioNode, at: number) {
-  hiss(s, out, { at, freq: 1900, q: 1.2, gain: 0.8, attack: 0.001, decay: 0.05 });
-  tone(s, out, { at, freq: 240, to: 62, glide: 0.08, gain: 0.7, attack: 0.001, decay: 0.2 });
-  bell(s, out, at + 0.01, 610, 0.13, 0.3, METAL);
-  hiss(s, out, { at: at + 0.02, freq: 600, to: 1700, q: 5, gain: 0.35, attack: 0.05, decay: 0.12 }); // screws giving in
-  for (const d of [0.07, 0.26, 0.4]) {
-    hiss(s, out, { at: at + d, color: "crackle", filter: "highpass", freq: 1500, gain: 1.1, attack: 0.002, hold: 0.04, decay: 0.05 });
-    tone(s, out, { at: at + d, type: "sawtooth", freq: vary(105, 130), gain: 0.11, attack: 0.002, hold: 0.05, decay: 0.03 });
+/** Bobby hangs from the switch and pulls: plaster creaks, a screw turns in its hole. */
+export function yank(s: Stage, out: AudioNode, at: number) {
+  const f = vary(150, 185);
+  for (let i = 0; i < 11; i++) {
+    const t = at + i * 0.026 + vary(0, 0.008);
+    tone(s, out, { at: t, type: "sawtooth", freq: f * (1 + i * 0.055), gain: 0.05 + i * 0.006, attack: 0.002, decay: 0.03 });
+    hiss(s, out, { at: t, freq: 1150 + i * 90, q: 4, gain: 0.22, attack: 0.001, decay: 0.022 });
   }
-  bulb(s, out, at + 0.54);
-  // the whole house goes down with it
-  tone(s, out, { at: at + 0.55, type: "sawtooth", freq: 117, to: 27, glide: 1.3, gain: 0.085, attack: 0.02, decay: 1.4 });
-  tone(s, out, { at: at + 0.55, freq: 74, to: 36, glide: 0.9, gain: 0.5, attack: 0.01, decay: 1.5 });
-  for (const [d, g] of [[0.76, 1], [0.93, 0.45], [1.02, 0.2]]) {
-    hiss(s, out, { at: at + d, freq: 1250, q: 1.3, gain: 0.38 * g, attack: 0.001, decay: 0.04 });
-    bell(s, out, at + d, 480 + d * 90, 0.1 * g, 0.14, WOOD_CASE);
+  tone(s, out, { at, freq: 135, to: 74, glide: 0.1, gain: 0.4, decay: 0.16 });
+  hiss(s, out, { at: at + 0.3, color: "crackle", freq: 2400, q: 0.8, gain: 0.7, attack: 0.02, decay: 0.3 }); // crumbs of plaster
+}
+
+/** The switch comes off the wall: wood and plastic tear, bare wires spit, and it hits the floor. */
+export function breakSwitch(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at, freq: 1900, to: 700, q: 0.8, gain: 1, attack: 0.001, decay: 0.09 });
+  tone(s, out, { at, freq: 260, to: 55, glide: 0.09, gain: 0.8, attack: 0.001, decay: 0.24 });
+  for (const d of [0.02, 0.045, 0.085, 0.12]) hiss(s, out, { at: at + d, freq: vary(1300, 3200), q: 2.5, gain: 0.5, attack: 0.001, decay: 0.03 });
+  bell(s, out, at + 0.01, 610, 0.13, 0.35, METAL);
+  tone(s, out, { at: at + 0.015, freq: 1250, to: 1420, glide: 0.2, gain: 0.05, decay: 0.32 }); // a spring sings
+  for (const [d, len] of [[0.1, 0.12], [0.34, 0.05], [0.52, 0.16], [0.95, 0.04]]) {
+    hiss(s, out, { at: at + d, color: "crackle", filter: "highpass", freq: 1500, gain: 1.1, attack: 0.002, hold: len, decay: 0.05 });
+    tone(s, out, { at: at + d, type: "sawtooth", freq: vary(105, 130), gain: 0.1, attack: 0.002, hold: len, decay: 0.03 });
+  }
+  for (const [d, g] of [[0.62, 1], [0.81, 0.5], [0.92, 0.25], [0.98, 0.12]]) {
+    hiss(s, out, { at: at + d, freq: 1250, q: 1.3, gain: 0.5 * g, attack: 0.001, decay: 0.04 });
+    tone(s, out, { at: at + d, freq: 210, to: 120, glide: 0.04, gain: 0.35 * g, decay: 0.07 });
+    bell(s, out, at + d, 480 + d * 90, 0.12 * g, 0.14, PLASTIC);
   }
 }
-const WOOD_CASE = [[1, 1, 1], [2.3, 0.5, 0.5], [4.1, 0.3, 0.3]] as const;
+
+/** On the phone it is the lamp that goes: a big one, with all its glass. */
+export function breakLamp(s: Stage, out: AudioNode, at: number) {
+  bulb(s, out, at);
+  hiss(s, out, { at, freq: 4200, to: 1700, q: 0.5, gain: 0.7, attack: 0.001, decay: 0.16 });
+  shards(s, out, at + 0.04, 9, 0.09);
+  shards(s, out, at + 0.42, 14, 0.07); // the rest reaches the floor
+  bell(s, out, at + 0.02, 520, 0.09, 0.5, METAL);
+}
+
+/** The light stutters: call it each time it dips. */
+export function flicker(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 1700, gain: 0.7, attack: 0.002, hold: 0.05, decay: 0.05 });
+  tone(s, out, { at, type: "sawtooth", freq: vary(108, 124), gain: 0.08, attack: 0.002, hold: 0.06, decay: 0.03 });
+}
+
+/** The last light goes, and the whole house with it. What stays is almost nothing. */
+export function goDark(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at, freq: 1700, q: 1.5, gain: 0.45, attack: 0.001, decay: 0.03 });
+  tone(s, out, { at, type: "sawtooth", freq: 117, to: 27, glide: 1.5, gain: 0.085, attack: 0.01, decay: 1.7 });
+  tone(s, out, { at, type: "triangle", freq: 440, to: 62, glide: 1.1, gain: 0.07, attack: 0.01, decay: 1.2 });
+  tone(s, out, { at, freq: 74, to: 36, glide: 1, gain: 0.5, attack: 0.008, decay: 1.7 });
+}
+const PLASTIC = [[1, 1, 1], [2.3, 0.5, 0.5], [4.1, 0.3, 0.3]] as const;

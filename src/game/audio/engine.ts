@@ -20,6 +20,18 @@ const OPEN_AIR = 14000;
 /** Behind a veil the world outside goes dull. */
 const BEHIND_VEIL = 480;
 
+/** Where each moment of the opening is on the screen: Bobby to the right, Gufi up in the header. */
+const CUES: Record<GameCue, { pan?: number; gain: number; room: number }> = {
+  yank: { pan: 0.35, gain: 0.7, room: 0.2 },
+  break: { pan: 0.35, gain: 0.85, room: 0.35 },
+  lamp: { gain: 0.85, room: 0.4 },
+  flicker: { gain: 0.7, room: 0.3 },
+  dark: { gain: 0.85, room: 0.6 },
+  startle: { pan: -0.35, gain: 0.75, room: 0.3 },
+  flight: { gain: 0.8, room: 0.6 },
+  land: { gain: 0.9, room: 0.4 },
+};
+
 export type Engine = ReturnType<typeof createEngine>;
 
 /** The mixing desk. Works on any context, so tests can render it to a buffer. */
@@ -50,10 +62,20 @@ export function createEngine(ctx: BaseAudioContext, output: AudioNode = ctx.dest
     cue(name: GameCue, late = 0) {
       const at = ctx.currentTime + 0.01;
       if (late > 0.4) return; // better nothing than out of time
-      if (name === "break") electric.breakLight(stage, spot(stage, { pan: 0.25, gain: 0.8, room: 0.4 }), at);
-      if (name === "startle") voices.startle(stage, spot(stage, { pan: -0.2, gain: 0.7, room: 0.35 }), at);
-      if (name === "flight") music.flight(stage, spot(stage, { gain: 0.8, room: 0.6 }), at);
-      if (name === "land") foley.land(stage, spot(stage, { gain: 0.8, room: 0.4 }), at, "under-page", 8);
+      const out = spot(stage, CUES[name]);
+      switch (name) {
+        case "yank":
+          electric.yank(stage, out, at);
+          voices.growl(stage, out, at + 0.03);
+          break;
+        case "break": electric.breakSwitch(stage, out, at); break;
+        case "lamp": electric.breakLamp(stage, out, at); break;
+        case "flicker": electric.flicker(stage, out, at); break;
+        case "dark": electric.goDark(stage, out, at); break;
+        case "startle": voices.startle(stage, out, at); break;
+        case "flight": music.flight(stage, out, at); break;
+        case "land": foley.land(stage, out, at, "under-page", 8); break;
+      }
     },
     start(level: LevelData) {
       end();

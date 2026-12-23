@@ -2,8 +2,13 @@ import type { GameView, LevelData } from "../core/types";
 import type { Engine } from "./engine";
 import { isMuted, onMuted } from "./muted";
 
-/** Moments of the opening, before there is a game to listen to. */
-export type GameCue = "break" | "startle" | "flight" | "land";
+/**
+ * Moments of the opening, before there is a game to listen to. yank: each pull of Bobby on the
+ * switch. break: it comes off the wall (and falls, ~0.6 s later). lamp: the same moment on the
+ * phone, all glass. flicker: each dip of the light. dark: the last light goes. startle: Gufi sees
+ * it. flight and land: he leaves the header and arrives.
+ */
+export type GameCue = "yank" | "break" | "lamp" | "flicker" | "dark" | "startle" | "flight" | "land";
 
 const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
 /** With nothing to play for this long, the audio of the device is let go. */

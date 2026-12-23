@@ -26,7 +26,7 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
     p.stand(6.2).bump().run(18).stand(21.2).bump().jump(23.6, 27).jump(27.7, 30.2).stand(31.4).bump().jump(32.7, 35.4).jump(36.3, 39.6).run(46)
       .jump(47.7, 50.9).jump(51.5, 55.2).jump(56.1, 59.4).jump(63.7, 67.2)
       .stand(69.7).bump().until(() => p.sim.boxes.find((b) => b.id === "box-circuit")!.y < 0.01).bump().push("box-circuit", 82.8).jump(p.x, 83.4).climb(85.5).run(90)
-      .stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(99.3, 102).climb(105).run(113).run(127),
+      .stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(99.3, 102).climb(105).run(113).stand(119).wait(2.4).run(127),
   ducts: (p) =>
     p.run(9.6).until(() => p.y > 3.8).drift(12).run(17).run(21).run(25).wind("fan-hole-2").drift(36).stand(43)
       .lift("lift-past").run(45).stand(45.3).until(() => p.y > 3.6).jump(45.9, 48.8).run(58)

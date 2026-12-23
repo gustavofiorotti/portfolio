@@ -31,6 +31,8 @@ export const circuits: Stretch = {
     step(108, 110, 3.6),
     step(110, 112, 1.8),
   ],
+  // 6. nobody's plate, no box, no switch: someone opens it from the other side
+  doors: [{ id: "door-helped", x: 120, y: 0, w: 0.6, h: 3.4, opensNear: 3 }],
   switches: [
     above("switch-bridge", "bridge", 6),
     above("switch-halves", "halves", 21),

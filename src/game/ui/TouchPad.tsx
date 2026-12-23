@@ -1,43 +1,80 @@
 "use client";
-import type { RefObject } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import type { Input } from "../core/sim";
 import type { Presses } from "../input/presses";
+import { createSteer, type Way } from "./steer";
 
-const ARROW = "M15 5l-7 7 7 7";
+function Arrow({ turn }: { turn: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ rotate: `${turn}deg` }}>
+      <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
-/** On-screen buttons, only for touch: directions under the left thumb, jump under the right one. */
+/**
+ * On-screen buttons, only for touch: directions under the left thumb, jump under the right one. Each
+ * thumb has a whole corner of the screen, much bigger than the drawing: nobody looks at the buttons.
+ */
 export function TouchPad({ presses }: { presses: RefObject<Presses> }) {
   const t = useTranslations("game");
-  const button = (key: keyof Input, label: string, turn: string) => {
-    const set = (on: boolean) => () => presses.current.set(key, on);
-    return (
-      <button
-        type="button"
-        aria-label={label}
-        className="game-key"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-          presses.current.set(key, true);
-        }}
-        onPointerUp={set(false)}
-        onPointerCancel={set(false)}
-        onLostPointerCapture={set(false)}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style={{ transform: turn }}>
-          <path d={ARROW} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-    );
+  const arrows = useRef<HTMLDivElement>(null);
+  const [steer] = useState(createSteer);
+  const [way, setWay] = useState<Way | null>(null);
+  const [jumping, setJumping] = useState<number | null>(null);
+
+  // it leaves the screen with fingers still on it (pause, the end): nothing may stay pressed
+  useEffect(() => {
+    const now = presses.current;
+    return () => now.release();
+  }, [presses]);
+
+  const go = (next: Way | null) => {
+    presses.current.set("left", next === "left");
+    presses.current.set("right", next === "right");
+    setWay(next);
+  };
+  const offset = (e: PointerEvent) => {
+    const box = arrows.current!.getBoundingClientRect();
+    return e.clientX - (box.left + box.width / 2);
+  };
+  const lift = (e: PointerEvent) => go(steer.up(e.pointerId));
+  const drop = (e: PointerEvent) => {
+    if (e.pointerId !== jumping) return;
+    presses.current.set("jump", false);
+    setJumping(null);
   };
   return (
-    <div className="game-pad">
-      <div className="game-pad-side">
-        {button("left", t("left"), "none")}
-        {button("right", t("right"), "rotate(180deg)")}
+    <div className="game-pad" onContextMenu={(e) => e.preventDefault()}>
+      <div
+        className="game-thumb"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          go(steer.down(e.pointerId, offset(e)));
+        }}
+        onPointerMove={(e) => go(steer.move(e.pointerId, offset(e)))}
+        onPointerUp={lift}
+        onPointerCancel={lift}
+        onLostPointerCapture={lift}
+      >
+        <div ref={arrows} className="game-arrows">
+          <button type="button" tabIndex={-1} className="game-key" data-on={way === "left"} aria-label={t("left")}><Arrow turn={0} /></button>
+          <button type="button" tabIndex={-1} className="game-key" data-on={way === "right"} aria-label={t("right")}><Arrow turn={180} /></button>
+        </div>
       </div>
-      {button("jump", t("jump"), "rotate(90deg)")}
+      <div
+        className="game-thumb is-right"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          presses.current.set("jump", true);
+          setJumping(e.pointerId);
+        }}
+        onPointerUp={drop}
+        onPointerCancel={drop}
+        onLostPointerCapture={drop}
+      >
+        <button type="button" tabIndex={-1} className="game-key" data-on={jumping !== null} aria-label={t("jump")}><Arrow turn={90} /></button>
+      </div>
     </div>
   );
 }

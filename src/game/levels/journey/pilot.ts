@@ -38,10 +38,10 @@ export class Pilot {
   }
 
   /** Repeats an input until something is true. */
-  until(done: () => boolean, input: Partial<Input> = {}, what = "never happened", limit = 12) {
+  until(done: () => boolean, input: Partial<Input> | (() => Partial<Input>) = {}, what = "never happened", limit = 12) {
     for (let t = 0; !done(); t += STEP) {
       if (t > limit) this.fail(what);
-      this.tick(input);
+      this.tick(typeof input === "function" ? input() : input);
     }
     return this;
   }
@@ -108,6 +108,49 @@ export class Pilot {
   /** From a standstill against something: straight up, then onto it. */
   climb(to: number) {
     return this.jump(this.x, to);
+  }
+
+  /** Waits for sparks to go out, from the moment they do: the whole pause is his. */
+  gate(id: string) {
+    const i = this.level.hazards.findIndex((h) => h.id === id);
+    const on = () => this.sim.view.hazards[i].active;
+    return this.until(on).until(() => !on());
+  }
+
+  /** Waits until no roller is between two places. */
+  clear(from: number, to: number) {
+    return this.until(() => this.sim.view.rollers.every((r) => !r.active || r.x - this.origin < from || r.x - this.origin > to));
+  }
+
+  /** Runs to `x` jumping every roller he meets, and standing still for the ones that catch up with him. */
+  dodge(x: number) {
+    const right = x > this.x;
+    const dir = right ? { right: true } : { left: true };
+    let held = 0;
+    let late = -1;
+    return this.until(() => (right ? this.x >= x : this.x <= x) && this.sim.view.gufi.grounded, () => {
+      const g = this.sim.view.gufi;
+      let behind = false;
+      let due = false;
+      this.level.rollers.forEach((r, i) => {
+        const at = this.sim.view.rollers[i];
+        if (!at.active || Math.abs(g.y - r.y) > 1.8) return;
+        const way = at.x - g.x;
+        const speed = Math.sign(r.toX - r.fromX) * r.speed;
+        if (way * speed >= 0) return; // going away
+        if (Math.abs(way) < 5 && Math.sign(way) !== (right ? 1 : -1)) behind = true;
+        if (!g.grounded) return;
+        const meet = way / (g.vx - speed);
+        if (meet > 0 && meet < 0.3) due = true;
+      });
+      if (due && held <= 0 && late < 0 && g.grounded) late = this.slip?.at === this.jumps ? Math.round(this.slip.seconds / STEP) : 0;
+      if (late >= 0 && late-- === 0) {
+        held = 30;
+        this.jumps += 1;
+      }
+      held -= 1;
+      return { ...(behind ? {} : dir), jump: held > 0 };
+    }, `could not dodge to ${x}`, 40);
   }
 
   has(token: string) {

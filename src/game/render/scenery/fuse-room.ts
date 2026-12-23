@@ -66,7 +66,7 @@ export function fuseRoom(stage: Stage): Glow[] {
   }
   for (let x = fromX - 2; x < toX + 3; x += rnd.range(4.6, 6.4)) {
     const h = rnd.range(9, 13);
-    fuse(far, x, -3, -13, h, rnd() > 0.7);
+    fuse(far, x, -3, -13, h, false);
   }
   for (let x = fromX + 1; x < toX; x += rnd.range(6, 8.5)) deadSwitch(far, x, rnd.range(4.4, 7), -8.4, rnd.range(1.5, 2.3), rnd.range(-0.12, 0.12));
   // conduits along the back

@@ -129,17 +129,8 @@ const CRUST = { color: "#8a4a17", glow: 0.12, wear: 0.4 };
 
 /** A dog biscuit: a bone with two knobs at each end and three holes, glowing like something kept warm. */
 function kibble(): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  const x = 0.17, r = 0.1, neck = 0.062;
-  const a = Math.asin(neck / r) * 0.55;
-  shape.moveTo(-x + r * 0.8, -neck);
-  shape.lineTo(x - r * 0.8, -neck);
-  shape.absarc(x, -r * 0.8, r, Math.PI - a, Math.PI * 2 + 0.75, false);
-  shape.absarc(x, r * 0.8, r, -0.75, Math.PI + a, false);
-  shape.lineTo(-x + r * 0.8, neck);
-  shape.absarc(-x, r * 0.8, r, -a, Math.PI + 0.75, false);
-  shape.absarc(-x, -r * 0.8, r, Math.PI - 0.75, Math.PI * 2 + a, false);
-  const b = new Builder().extrude(shape, 0.1, BISCUIT, {});
+  const b = new Builder().slab(0.4, 0.15, 0.12, 0.03, BISCUIT, {});
+  for (const x of [-1, 1]) for (const y of [-1, 1]) b.add(new THREE.CylinderGeometry(0.098, 0.098, 0.13, 20), BISCUIT, { x: x * 0.2, y: y * 0.075, rx: Math.PI / 2 });
   for (const i of [-1, 0, 1]) b.add(new THREE.CylinderGeometry(0.017, 0.017, 0.15, 10), CRUST, { x: i * 0.085, rx: Math.PI / 2 });
   return b.build();
 }

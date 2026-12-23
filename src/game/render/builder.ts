@@ -90,6 +90,22 @@ export class Builder {
     return this.parts.length === 0;
   }
 
+  /** Like `build`, in one geometry per `width` meters of x: what is out of view is then not drawn. */
+  buildAlong(width: number): THREE.BufferGeometry[] {
+    const all = this.parts;
+    const slots = new Map<number, THREE.BufferGeometry[]>();
+    for (const p of all) {
+      p.computeBoundingBox();
+      const box = p.boundingBox as THREE.Box3;
+      const n = Math.floor((box.min.x + box.max.x) / 2 / width);
+      slots.set(n, [...(slots.get(n) ?? []), p]);
+    }
+    return [...slots.values()].map((parts) => {
+      this.parts = parts;
+      return this.build();
+    });
+  }
+
   build(): THREE.BufferGeometry {
     const g = mergeGeometries(this.parts);
     for (const p of this.parts) p.dispose();

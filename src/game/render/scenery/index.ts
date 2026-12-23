@@ -15,7 +15,7 @@ export type Scenery = { group: THREE.Group; glows: Glow[]; dispose(): void };
 /** Room the first and last sections get past the level's ends, so the view never runs out of world. */
 const MARGIN = 14;
 
-/** Two meshes per section: what is close and throws shadows, and what stands in the haze. */
+/** Two sets per section, cut in stretches so only the ones in view are drawn: what is close and throws shadows, and what stands in the haze. */
 export function buildScenery(level: LevelData, material: THREE.Material): Scenery {
   const group = new THREE.Group();
   const glows: Glow[] = [];
@@ -30,11 +30,13 @@ export function buildScenery(level: LevelData, material: THREE.Material): Scener
     else bobbyCorner(stage);
     for (const [set, casts] of [[stage.near, true], [stage.far, false]] as const) {
       if (set.empty) continue;
-      const mesh = new THREE.Mesh(set.build(), material);
-      if (casts) mesh.layers.enable(CASTS);
-      mesh.matrixAutoUpdate = false;
-      geometries.push(mesh.geometry);
-      group.add(mesh);
+      for (const geometry of set.buildAlong(casts ? 14 : 28)) {
+        const mesh = new THREE.Mesh(geometry, material);
+        if (casts) mesh.layers.enable(CASTS);
+        mesh.matrixAutoUpdate = false;
+        geometries.push(geometry);
+        group.add(mesh);
+      }
     }
   });
   return { group, glows, dispose: () => geometries.forEach((g) => g.dispose()) };

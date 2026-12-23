@@ -5,8 +5,7 @@ import { random, type Random } from "./random";
 /**
  * What the light passes through on its way down: one strip seen from above, as long as the level,
  * where white is a gap in the ceiling. Under the page the gaps are the spaces between its lines of
- * text; in the depot, the ones between hanging cards. One texture for the whole level, so the
- * shafts cost a single fetch per step.
+ * text; in the depot, the ones between hanging cards. A single fetch per step of the shafts.
  */
 export const CEILING = 13;
 const MARGIN = 14;
@@ -15,7 +14,7 @@ const NEAR = 7;
 const FAR = -17;
 const HEIGHT = 192;
 
-export type Cookie = { texture: THREE.DataTexture; /** x0, z0, 1/width, 1/depth */ box: THREE.Vector4 };
+export type Cookie = { texture: THREE.DataTexture; /** x0, z0, 1/width, 1/depth */ box: THREE.Vector4; /** Swaps in the stretch around `x`: the texture to read and its box. */ follow(x: number): THREE.DataTexture; all(): THREE.DataTexture[]; dispose(): void };
 
 type Paint = (x: number, z: number, w: number, d: number, gain: number, soft: number) => void;
 
@@ -53,40 +52,73 @@ function paintSection(theme: string, from: number, to: number, paint: Paint, rnd
   }
 }
 
+/** Texels per meter along x, and the stretch one texture covers: however long the level, always sharp. */
+const DENSITY = 16;
+const SPAN = 128;
+const STEP = SPAN / 2;
+
+/** Which stretch the camera reads at `x`: it sits in the middle half of it, so the edges never show. */
+export const stretchAt = (x: number, count: number) => Math.min(count - 1, Math.max(0, Math.round((x + MARGIN - SPAN / 2) / STEP)));
+
 export function buildCookie(level: LevelData): Cookie {
   const x0 = -MARGIN;
   const width = level.width + MARGIN * 2;
-  const W = 2048;
+  const count = Math.max(1, Math.ceil((width - SPAN) / STEP) + 1);
+  const gaps: { x: number; z: number; w: number; d: number; gain: number; soft: number }[] = [];
+  level.sections.forEach((s, i) => {
+    const from = i === 0 ? x0 : s.fromX;
+    const to = i === level.sections.length - 1 ? x0 + width : s.toX;
+    paintSection(s.theme, from, to, (x, z, w, d, gain, soft) => gaps.push({ x, z, w, d, gain, soft }), random(31 + i * 7));
+  });
+  const box = new THREE.Vector4(x0, FAR, 1 / SPAN, 1 / (NEAR - FAR));
+  const made: (THREE.DataTexture | undefined)[] = new Array(count);
+  const stretch = (n: number) => (made[n] ??= draw(gaps, x0 + n * STEP));
+  // all of them up front, while the screen is dark: painted halfway through a run, each would be a hitch
+  for (let n = 0; n < count; n++) stretch(n);
+  return {
+    texture: stretch(0),
+    box,
+    follow(x) {
+      const n = stretchAt(x, count);
+      box.x = x0 + n * STEP;
+      return stretch(n);
+    },
+    all: () => made.filter((t) => t !== undefined),
+    dispose: () => made.forEach((t) => t?.dispose()),
+  };
+}
+
+function draw(gaps: { x: number; z: number; w: number; d: number; gain: number; soft: number }[], left: number): THREE.DataTexture {
+  const W = SPAN * DENSITY;
   const data = new Uint8Array(W * HEIGHT);
-  const sx = W / width;
   const sz = HEIGHT / (NEAR - FAR);
-  const paint: Paint = (x, z, w, d, gain, soft) => {
-    const px0 = Math.max(0, Math.floor((x - soft - x0) * sx));
-    const px1 = Math.min(W - 1, Math.ceil((x + w + soft - x0) * sx));
+  for (const { x, z, w, d, gain, soft } of gaps) {
+    if (x + w + soft < left || x - soft > left + SPAN) continue;
+    const px0 = Math.max(0, Math.floor((x - soft - left) * DENSITY));
+    const px1 = Math.min(W - 1, Math.ceil((x + w + soft - left) * DENSITY));
     const pz0 = Math.max(0, Math.floor((z - soft - FAR) * sz));
     const pz1 = Math.min(HEIGHT - 1, Math.ceil((z + d + soft - FAR) * sz));
+    // the gap is the product of a row and a column: each worked out once
+    const row = new Float32Array(Math.max(0, px1 - px0 + 1));
+    for (let i = px0; i <= px1; i++) {
+      const wx = i / DENSITY + left;
+      row[i - px0] = smooth(x - soft, x + soft, wx) * (1 - smooth(x + w - soft, x + w + soft, wx)) * gain * 255;
+    }
     for (let j = pz0; j <= pz1; j++) {
       const wz = j / sz + FAR;
       const az = smooth(z - soft, z + soft, wz) * (1 - smooth(z + d - soft, z + d + soft, wz));
       for (let i = px0; i <= px1; i++) {
-        const wx = i / sx + x0;
-        const ax = smooth(x - soft, x + soft, wx) * (1 - smooth(x + w - soft, x + w + soft, wx));
-        const k = j * W + i;
-        data[k] = Math.max(data[k], ax * az * gain * 255);
+        const v = row[i - px0] * az;
+        if (v > data[j * W + i]) data[j * W + i] = v;
       }
     }
-  };
-  level.sections.forEach((s, i) => {
-    const from = i === 0 ? x0 : s.fromX;
-    const to = i === level.sections.length - 1 ? x0 + width : s.toX;
-    paintSection(s.theme, from, to, paint, random(31 + i * 7));
-  });
+  }
   const texture = new THREE.DataTexture(data, W, HEIGHT, THREE.RedFormat, THREE.UnsignedByteType);
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
-  return { texture, box: new THREE.Vector4(x0, FAR, 1 / width, 1 / (NEAR - FAR)) };
+  return texture;
 }
 
 /** Tileable value noise (two octaves in R, one coarse in G): stains, grain and drifting mist. */

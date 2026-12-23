@@ -25,7 +25,6 @@ export type Sim = {
   risingFor: number;
   deadFor: number;
   happyFor: number;
-  lighting: boolean;
   /** Seconds since Gufi reached Bobby; null while he is on his way. */
   endingFor: number | null;
 };
@@ -49,7 +48,6 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
     risingFor: 0,
     deadFor: 0,
     happyFor: 0,
-    lighting: !dark,
     endingFor: null,
     view: {
       time: 0,
@@ -116,13 +114,9 @@ export function step(sim: Sim, input: Input) {
   const pressed = input.jump && !sim.jumpHeld;
   sim.jumpHeld = input.jump;
 
-  // the opening: the first press only turns the light on, and nothing moves until it is up
   if (view.light < 1) {
-    if (pressed) sim.lighting = true;
-    if (sim.lighting) view.light = Math.min(1, view.light + T.STEP / T.LIGHT_TIME);
-    if (view.light === 1) g.mood = "calm";
-    publish(sim);
-    return;
+    const pace = Math.abs(g.vx) > 0.5 ? T.LIGHT_WALKING : 1;
+    view.light = Math.min(1, view.light + (pace * T.STEP) / T.LIGHT_TIME);
   }
 
   if (g.dead) {
@@ -167,7 +161,7 @@ export function step(sim: Sim, input: Input) {
   const { chase } = sim.machines;
   const hunted = chase !== null && g.x - chase.x < T.DARK_NEAR;
   g.mood =
-    ending || sim.happyFor > 0 ? "happy" : g.pushing ? "strain" : hunted || g.vy < -T.MAX_FALL * 0.7 ? "scared" : "calm";
+    ending || sim.happyFor > 0 ? "happy" : g.pushing ? "strain" : hunted || view.light < 0.12 || g.vy < -T.MAX_FALL * 0.7 ? "scared" : "calm";
   publish(sim);
 }
 

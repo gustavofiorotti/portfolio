@@ -23,8 +23,11 @@ export type Hazard = Rect & { id: string; kind: HazardKind; period?: number; onF
 export type BoxSpawn = Rect & { id: string };
 /** Shakes under Gufi's feet, then falls; it is back a few seconds later. */
 export type Crumble = Rect & { id: string };
-/** Slides up while its plate is down. The rect is the closed door. */
-export type Door = Rect & { id: string };
+/**
+ * Slides up while its plate is down. The rect is the closed door. `opensNear`: someone on the other
+ * side opens it for good once Gufi has waited a moment closer than this (meters, along x).
+ */
+export type Door = Rect & { id: string; opensNear?: number };
 /** Flat on the floor (it never blocks): down while a box or Gufi is on it. `door`: the id it opens. */
 export type Plate = { id: string; x: number; y: number; w: number; door: string };
 /**
@@ -66,6 +69,23 @@ export type Section = {
   camera?: { height: number; offsetY: number };
 };
 
+/**
+ * Who and what tells the story. Nothing here touches the game: the drawing and the sound read it.
+ * cursor: sleep (wakes and flees when he comes), hover (around a light), rise (up the warm air),
+ * flee (ahead of the dark), follow (goes with him from there on), gather (around Bobby).
+ * draft: peek, flee, cross (far away), help (opens `door`), run (all three), gather (only at the end).
+ * bobby: far (his shape, once). trace: punch (a mark on the wall), fur, niche (empty, his shape),
+ * lamp (a small light he left on for the drafts), bowl (what he fed them from).
+ */
+export type Extra = { id: string; x: number; y: number } & (
+  | { kind: "cursor"; act: "sleep" | "hover" | "rise" | "flee" | "follow" | "gather"; count?: number }
+  | { kind: "draft"; act: "peek" | "flee" | "cross" | "help" | "run" | "gather"; who?: "cream" | "grey" | "small"; door?: string }
+  | { kind: "bobby"; act: "far" }
+  | { kind: "trace"; act: "punch" | "fur" | "niche" | "lamp" | "bowl" }
+);
+/** The broken light's wire, from the page's switch to Bobby's hand. `sparks`: x where it spits. */
+export type Wire = { points: { x: number; y: number }[]; sparks: number[] };
+
 export type LevelData = {
   width: number;
   solids: Solid[];
@@ -81,6 +101,8 @@ export type LevelData = {
   switches: Switch[];
   phantoms: Phantom[];
   veils: Veil[];
+  extras?: Extra[];
+  wire?: Wire;
   tokens: TokenSpawn[];
   checkpoints: Checkpoint[];
   sections: Section[];
@@ -139,7 +161,7 @@ export type GameView = {
   veils: { id: string; open: boolean }[];
   /** `joy`: 0..1, the share of the tokens Gufi brought; every single one shows. */
   bobby: { mood: BobbyMood; joy: number };
-  /** 0 = dark (opening), 1 = lit. */
+  /** 0 = dark (he has just landed), 1 = lit: it comes up by itself, over many seconds, never all at once. */
   light: number;
   /** Goes up by one on every respawn: the camera cuts instead of travelling back. */
   respawns: number;
@@ -151,6 +173,8 @@ export type RenderOptions = { quality: "low" | "high"; reducedMotion: boolean };
 export type Spot = { x: number; y: number; size: number };
 
 export type GameRenderer = {
+  /** Builds and compiles everything in small slices, before the canvas is seen; `draw` then costs nothing extra. */
+  prepare?(): Promise<void>;
   /** `alpha` (0..1) interpolates between the last two simulation steps; `dt` is the real frame time in seconds. */
   draw(prev: GameView, next: GameView, alpha: number, dt: number): void;
   resize(width: number, height: number, dpr: number): void;
@@ -161,9 +185,11 @@ export type GameRenderer = {
    * The opening, called right before `draw` on every frame of it: the header's Gufi is already the
    * 3D one. At `seconds` = 0 he must match the logo at `from` (place, size, facing us, same eyes), so
    * nobody sees the drawing change; then he looks around in the dark, drifts down, turns and grows
-   * into the first frame of the game. True once he has landed; from then on it is not called.
+   * into the first frame of the game. Around him there is only black: the glow that goes with him is
+   * drawn by the page, over the canvas, at the place returned here (his center and diameter now).
+   * Once `landed`, it is not called again.
    */
-  arrive?(from: Spot, seconds: number): boolean;
+  arrive(from: Spot, seconds: number): Spot & { landed: boolean };
 };
 
 export type CreateRenderer = (canvas: HTMLCanvasElement, level: LevelData, options: RenderOptions) => GameRenderer;

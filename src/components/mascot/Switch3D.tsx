@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { BLOWS, ripSeconds } from "@/game/ui/rip";
 import { useOverlay } from "./overlays";
 import { COLORS, KEY, PAD, PLATE, WELL, tiltFor } from "./switch-model";
 
@@ -124,7 +125,8 @@ export function Switch3D({ dark, still }: { dark: boolean; still: boolean }) {
     camera,
     rect: () => {
       const el = button.current;
-      if (!el || el.classList.contains("is-plain")) return null;
+      // from the first blow of the game's opening on, SmashedSwitch draws it
+      if (!el || el.classList.contains("is-plain") || ripSeconds() >= BLOWS[0]) return null;
       const r = el.getBoundingClientRect();
       return new DOMRect(r.x - PAD, r.y - PAD, r.width + 2 * PAD, r.height + 2 * PAD);
     },

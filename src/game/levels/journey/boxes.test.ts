@@ -1,0 +1,90 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+import { NO_INPUT, step, type Sim } from "../../core/sim";
+import type { LevelData } from "../../core/types";
+import { ACTS } from "./acts";
+import { Pilot } from "./pilot";
+import { join } from "./stretch";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const alone = (id: string, over: Partial<LevelData> = {}): LevelData => {
+  const act = ACTS.find((a) => a.section.id === id)!;
+  const [first] = act.checkpoints!;
+  return { ...join([act], { start: { x: first.x, y: first.y }, bobby: { x: 1e6, y: 0 } }), ...over };
+};
+const at = (level: LevelData, checkpoint: string) => new Pilot(level, level.checkpoints.findIndex((c) => c.id === checkpoint));
+
+/** Someone who insists: keeps going right, jumping again and again at changing moments. */
+const insist = (sim: Sim, seconds: number) => {
+  let far = -Infinity;
+  for (let i = 0; i < seconds * 60; i++) {
+    const beat = 41 + (Math.floor(i / 300) % 7) * 3;
+    step(sim, { ...NO_INPUT, right: true, jump: i % beat < 26 });
+    far = Math.max(far, sim.view.gufi.x);
+  }
+  return far;
+};
+
+describe("what needs a box cannot be passed without it", () => {
+  it.each([
+    ["card-depot", "depot", 17],
+    ["card-depot", "shelf-box", 45],
+    ["card-depot", "pair", 71.5],
+    ["card-depot", "weight", 97],
+    ["fuse-room", "stone", 52.5],
+    ["fuse-room", "companion", 80],
+    ["circuits", "box-circuit", 84],
+    ["ducts", "lift-sent", 76],
+    ["quiet", "quiet", 53],
+  ])("%s, from %s: stops before %s", (act, checkpoint, wall) => {
+    const p = at(alone(act, { boxes: [] }), checkpoint);
+    // the hollow foot of the wall in the fuse room lets him in, not through
+    expect(insist(p.sim, 40)).toBeLessThan(checkpoint === "companion" ? 82 : wall);
+  });
+});
+
+describe("a box pushed the wrong way can always be brought back", () => {
+  it.each([
+    ["card-depot", "depot", "box-step"],
+    ["card-depot", "pair", "box-crosser"],
+    ["card-depot", "weight", "box-weight"],
+    ["fuse-room", "stone", "box-stone"],
+    ["fuse-room", "companion", "box-companion"],
+    ["ducts", "lift-sent", "box-lift"],
+    ["quiet", "quiet", "box-last"],
+  ])("%s, from %s: %s", (act, checkpoint, id) => {
+    const p = at(alone(act), checkpoint);
+    const box = () => p.sim.boxes.find((b) => b.id === id)!;
+    const home = box().x;
+    // over the box, and left for as long as it goes (or until it is gone and back, or he is)
+    p.jump(home - 0.45, home + 0.6).run(home + 1.7);
+    let last = box().x;
+    let still = 0;
+    for (let i = 0; i < 60 * 60 && still < 60; i++) {
+      step(p.sim, { ...NO_INPUT, left: true });
+      if (p.sim.view.respawns > 0) break;
+      still = Math.abs(box().x - last) < 1e-6 ? still + 1 : 0;
+      if (box().x > last + 0.5) break;
+      last = box().x;
+    }
+    if (p.sim.view.respawns > 0 || box().x > last + 0.5) {
+      expect(box().x).toBe(home);
+      return;
+    }
+    // held by something on its left: he climbs over it and pushes it out
+    const stuck = box().x;
+    p.jump(p.x, stuck - 0.3).until(() => p.x < stuck - 0.35 || p.sim.view.gufi.vx === 0, { left: true });
+    p.push(id, stuck + 2);
+    expect(box().x).toBeGreaterThan(stuck + 1.9);
+  });
+});
+
+it("the box dropped from the shelf leaves room behind it, even pushed back under the shelf", () => {
+  const p = at(alone("card-depot"), "shelf-box");
+  const box = () => p.sim.boxes.find((b) => b.id === "box-shelf")!;
+  p.jump(29.9, 31.2).jump(31.9, 33).jump(33.4, 35).push("box-shelf", 40).run(42.1).until(() => p.y === 0);
+  p.push("box-shelf", 36);
+  expect(box().y).toBe(0);
+  p.jump(p.x, 36.4).stand(35.4).push("box-shelf", 43.8);
+});

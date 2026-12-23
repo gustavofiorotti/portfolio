@@ -21,7 +21,7 @@ it("keeps the page dark while the game loads, and gives the light back if it nev
   act(() => setGamePhase("armed"));
   expect(dark()).toBeNull();
   act(() => setGamePhase("breaking"));
-  act(() => void vi.advanceTimersByTime(2000)); // already "open", still loading
+  act(() => void vi.advanceTimersByTime(5000)); // already "open", still loading
   expect(dark()).not.toBeNull();
   act(() => void vi.advanceTimersByTime(10_000));
   expect(dark()).toBeNull();
@@ -37,7 +37,7 @@ it("a game that cannot start leaves the page standing", () => {
   // and it can be tried again
   game = () => null;
   act(() => setGamePhase("breaking"));
-  act(() => void vi.advanceTimersByTime(1200));
+  act(() => void vi.advanceTimersByTime(4500));
   expect(dark()).not.toBeNull();
   quiet.mockRestore();
 });

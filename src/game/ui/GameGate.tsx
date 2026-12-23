@@ -1,22 +1,21 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { gameAudio } from "../audio";
 import { writeClicks } from "@/components/mascot/egg-clicks";
 import { SceneBoundary } from "@/components/mascot/stage-support";
 import "./opening.css";
+import type { Spot } from "../core/types";
+import { BrokenLight, lightSpot, type BrokenSpot } from "./BrokenLight";
 import { setGamePhase, useGamePhase } from "./game-open";
-import { LogoFlight, type Spot } from "./LogoFlight";
+import { HeaderGufi } from "./HeaderGufi";
+import { headerCorner, movePool, Pool, type Corner } from "./Pool";
+import { BLOWS, BREAK_S } from "./rip";
 
 // nothing of the game is downloaded until Bobby gets angry
 const GameOverlay = dynamic(() => import("./GameOverlay"), { ssr: false });
 
-const BLACKOUT_MS = 1100; // the light flickers, dies, and the switch falls
-const LOAD_MAX_MS = 10_000; // the game never came (no network): the light comes back
-
-function headerLogo(): Spot | null {
-  const r = document.querySelector(".brand-logo")?.getBoundingClientRect();
-  return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, size: r.width } : null;
-}
+const LOAD_MAX_MS = 14_000; // the game never came (no network): the light comes back
 
 /**
  * Opens the game over the home page: after Bobby breaks the light, or by address. ?jogo starts in the
@@ -25,8 +24,11 @@ function headerLogo(): Spot | null {
 export function GameGate() {
   const phase = useGamePhase();
   const [checkpoint, setCheckpoint] = useState(0);
-  const [from, setFrom] = useState<Spot | null>(null);
-  const [to, setTo] = useState<Spot | null>(null);
+  /** The header's corner when the light broke; null: no opening, straight into the game. */
+  const [corner, setCorner] = useState<Corner | null>(null);
+  const [drawn, setDrawn] = useState(false);
+  const pool = useRef<HTMLDivElement>(null);
+  const [broken, setBroken] = useState<BrokenSpot | null>(null);
   const [landed, setLanded] = useState(true);
 
   useEffect(() => {
@@ -39,47 +41,68 @@ export function GameGate() {
 
   useEffect(() => {
     if (phase !== "breaking") return;
-    const spot = headerLogo();
+    const here = headerCorner();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- measured at the moment the light breaks
-    setFrom(spot);
-    setLanded(!spot);
+    setCorner(here);
+    setBroken(lightSpot());
+    setLanded(!here);
     setCheckpoint(0);
     writeClicks(0); // the secret can be found again after the game
     const html = document.documentElement;
     html.dataset.light = "broken";
-    const timer = setTimeout(() => setGamePhase("open"), BLACKOUT_MS);
+    const bulb = lightSpot()?.glass ?? false;
+    const timers = [
+      ...BLOWS.map((at, i) => setTimeout(() => gameAudio.cue(i < 2 ? (bulb ? "clink" : "yank") : bulb ? "lamp" : "break"), at * 1000)),
+      setTimeout(() => gameAudio.cue("startle"), (BLOWS[2] + 0.05) * 1000),
+      setTimeout(() => gameAudio.cue("dark"), 3300),
+      setTimeout(() => setGamePhase("open"), BREAK_S * 1000),
+    ];
     return () => {
-      clearTimeout(timer);
+      timers.forEach(clearTimeout);
       delete html.dataset.light;
     };
   }, [phase]);
 
-  const land = useCallback(() => setLanded(true), []);
+  const start = corner?.gufi ?? null;
+  const land = useCallback(() => {
+    gameAudio.cue("land");
+    setLanded(true);
+  }, []);
+  const place = useCallback(() => setDrawn(true), []);
+  const move = useCallback((now: Spot) => { if (start) movePool(pool.current, start, now); }, [start]);
   const exit = useCallback(() => {
     setGamePhase("idle");
-    setFrom(null);
-    setTo(null);
+    setCheckpoint(0);
+    setCorner(null);
+    setDrawn(false);
+    setBroken(null);
     setLanded(true);
   }, []);
 
   // the dark stays until the game has drawn itself, or the page would flash lit while it loads
-  const waiting = phase === "breaking" || (phase === "open" && !to);
+  const waiting = phase === "breaking" || (phase === "open" && !drawn);
   useEffect(() => {
     if (!waiting) return;
     const timer = setTimeout(exit, LOAD_MAX_MS);
     return () => clearTimeout(timer);
   }, [waiting, exit]);
 
+  const away = start && broken ? { x: broken.x - start.x, y: broken.y - start.y } : { x: 1, y: 0.6 };
+  const far = Math.hypot(away.x, away.y) || 1;
   return (
     <>
+      {phase === "breaking" && broken?.plain && <BrokenLight x={broken.x} y={broken.y} glass={broken.glass} />}
       {waiting && <div className="game-blackout" aria-hidden="true" />}
-      {/* the file did not download, or there is no WebGL: back to the page, which must survive it */}
-      {phase === "open" && (
+      {/* it gets ready, unseen, as soon as Bobby blows up. The file did not download, or there is no
+          WebGL: back to the page, which must survive it */}
+      {phase !== "idle" && (
         <SceneBoundary onError={exit}>
-          <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} ready={landed} onPlace={setTo} onExit={exit} />
+          <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} from={start} running={phase === "open"} ready={landed && phase === "open"} onPlace={place} onMove={move} onLand={land} onExit={exit} />
         </SceneBoundary>
       )}
-      {from && (phase === "breaking" || phase === "open") && <LogoFlight from={from} to={phase === "open" ? to : null} onLand={land} />}
+      {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={corner} gone={landed} />}
+      {/* the 3D one takes over on the very spot, once the canvas has drawn him */}
+      {start && !drawn && phase !== "idle" && <HeaderGufi from={start} towards={{ x: away.x / far, y: away.y / far }} />}
     </>
   );
 }

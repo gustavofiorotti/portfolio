@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import { gameAudio } from "../audio";
+import { startRip } from "./rip";
 
 /**
  * idle: the page as always. armed: Bobby blew up and is on his way to the light. breaking: he broke
@@ -18,6 +20,7 @@ export function setGamePhase(next: GamePhase) {
   if (next === "armed") net = setTimeout(breakLight, ARMED_MAX_MS);
   if (phase === next) return;
   phase = next;
+  startRip(next === "breaking");
   listeners.forEach((l) => l());
 }
 
@@ -28,7 +31,10 @@ export function breakLight(): boolean {
 }
 
 /** Fetches the game while he gets angry, so it is ready when he blows up. */
-export const preloadGame = () => void import("./GameOverlay").catch(() => {});
+export const preloadGame = () => {
+  gameAudio.arm(); // sound can only start inside a click, and the next one on Bobby is one
+  void import("./GameOverlay").catch(() => {});
+};
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

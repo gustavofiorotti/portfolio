@@ -1,6 +1,7 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, type MutableRefObject } from "react";
+import { ripSeconds } from "@/game/ui/rip";
 import type { PressRequest } from "./press";
 import type { Throw } from "./throw";
 import type { Layout } from "./ViewRig";
@@ -12,6 +13,7 @@ type Signals = { pointer: MutableRefObject<Pointer>; press: MutableRefObject<Pre
 
 /** Something is happening: a throw, a layout move, the pointer moved lately, a press, a greeting. */
 export function isBusy({ pointer, press, th, layout, greet }: Signals, now: number): boolean {
+  if (ripSeconds() >= 0) return true;
   const L = layout.current;
   // on a phone the pointer moves with every scroll: only a touch on him (or the bulb) counts
   const moved = L.phone ? (L.touchedAt ?? -Infinity) : pointer.current.lastMove;
@@ -38,6 +40,7 @@ const EARLY = 4; // ms: a screen frame that comes a hair early still counts, or 
  */
 export function rests({ pointer, press, th, layout, greet }: Signals, now: number): boolean {
   const L = layout.current;
+  if (ripSeconds() >= 0) return false;
   if (!L.phone || th.current.mode !== "home" || press.current.pending > 0 || now - press.current.at < 4000) return false;
   if (now < greet.current) return false;
   return now - pointer.current.lastMove > ZZZ_AFTER * 1000 + NAP_FRAMES;

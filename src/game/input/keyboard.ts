@@ -1,4 +1,5 @@
 import type { Input } from "../core/sim";
+import type { Presses } from "./presses";
 
 const KEYS: Record<string, keyof Input> = {
   ArrowLeft: "left", KeyA: "left",
@@ -6,25 +7,23 @@ const KEYS: Record<string, keyof Input> = {
   Space: "jump", ArrowUp: "jump", KeyW: "jump",
 };
 
-/** Writes the keyboard into `input`; returns the cleanup. Losing focus releases every key. */
-export function bindKeyboard(target: Window, input: Input): () => void {
+/** Writes the keyboard into `presses`; returns the cleanup. Losing focus releases every key. */
+export function bindKeyboard(target: Window, presses: Presses): () => void {
   const down = new Set<string>();
-  const sync = () => {
-    input.left = input.right = input.jump = false;
-    down.forEach((code) => { input[KEYS[code]] = true; });
-  };
+  const sync = (key: keyof Input) => presses.set(key, [...down].some((code) => KEYS[code] === key));
   const onDown = (e: KeyboardEvent) => {
     if (!(e.code in KEYS) || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault(); // the page under the game must not scroll
+    if (e.repeat || down.has(e.code)) return;
     down.add(e.code);
-    sync();
+    presses.set(KEYS[e.code], true);
   };
   const onUp = (e: KeyboardEvent) => {
-    if (down.delete(e.code)) sync();
+    if (down.delete(e.code)) sync(KEYS[e.code]);
   };
   const release = () => {
     down.clear();
-    sync();
+    presses.release();
   };
   target.addEventListener("keydown", onDown);
   target.addEventListener("keyup", onUp);

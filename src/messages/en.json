@@ -309,9 +309,17 @@
     "left": "Walk left",
     "right": "Walk right",
     "jump": "Jump",
-    "lightKeys": "space",
-    "lightTouch": "tap the jump button",
     "turn": "Turn your phone for a better game",
-    "end": "Bobby ate {tokens} of {total} tokens"
+    "end": "Bobby is not alone anymore.",
+    "resume": "Continue where I left off",
+    "back": "Back to the last checkpoint",
+    "again": "Play again",
+    "leave": "Back to the site",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "walkHint": "Arrows to walk",
+    "jumpHint": "Space to jump",
+    "dinner": "{tokens, plural, =0 {} one {And he had the token you found for dinner.} other {And he had the {tokens} tokens you found for dinner.}}",
+    "dinnerAll": "And he had every single token for dinner."
   }
 }

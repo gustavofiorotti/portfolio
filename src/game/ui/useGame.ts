@@ -1,29 +1,72 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
 import { createClock } from "../core/loop";
-import { createSim, NO_INPUT, respawn, snapshot, step, tokensTaken, type Input } from "../core/sim";
+import { createSim, respawn, snapshot, step, tokensTaken, type Sim } from "../core/sim";
+import { STEP } from "../core/tuning";
+import type { Spot } from "../core/types";
+import { gameAudio } from "../audio";
 import { bindKeyboard } from "../input/keyboard";
+import { createPresses, type Presses } from "../input/presses";
 import { JOURNEY } from "../levels/journey";
 import { createRenderer } from "../render";
+import { readProgress, writeProgress, type Progress } from "./progress";
 
 const MAX_DPR = 1.5;
 
-type Spot = { x: number; y: number; size: number };
 type Options = {
   dark: boolean;
   checkpoint: number;
+  /** Where the header's Gufi is: the opening starts from there. Null: straight into the game. */
+  from: Spot | null;
+  /** False while Bobby is still at it: the game gets ready behind the page, unseen and still. */
+  running: boolean;
   /** False while the opening still plays over the canvas: nothing pressed reaches the game. */
   ready: boolean;
-  onPlace: (gufi: Spot) => void;
+  /** The canvas has drawn its first frame. */
+  onPlace: () => void;
+  /** The opening: where he is on the screen now. */
+  onMove: (gufi: Spot) => void;
+  onLand: () => void;
   onStatus: (s: GameStatus) => void;
+  /** It could not get ready. */
+  onFail: () => void;
 };
 
-/** `lit`: the light is on, or already coming up. */
-export type GameStatus = { lit: boolean; tokens: number; ended: boolean };
+/** `moved`: he has left the place where he started. */
+export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hint: Hint; paused: boolean };
+
+/** Nobody is told what to do. Only who seems lost sees the keys, as a drawing, for a moment. */
+export type Hint = "walk" | "jump" | null;
+const LOST_S = 6; // standing at the start
+const STUCK_S = 1.6; // walking against something without ever having jumped
+
+export type GameControls = {
+  /** Back to the last checkpoint, on purpose. */
+  back(): void;
+  again(): void;
+  /** Stops the game's time and its sound, and lets go of every key; the picture stays. */
+  pause(on: boolean): void;
+  /** From where the last visit stopped. */
+  resume(): void;
+};
+
+function startAt(sim: Sim, p: Progress) {
+  sim.checkpoint = Math.max(0, JOURNEY.checkpoints.findIndex((c) => c.id === p.checkpoint));
+  sim.circuits = p.circuits;
+  sim.view.tokens.forEach((t) => { t.taken = p.tokens.includes(t.id); });
+  respawn(sim);
+}
+
+const progressOf = (sim: Sim): Progress => ({
+  checkpoint: JOURNEY.checkpoints[sim.checkpoint].id,
+  circuits: sim.circuits,
+  tokens: sim.view.tokens.filter((t) => t.taken).map((t) => t.id),
+});
 
 /** Runs the game on `canvas`: one simulation, one frame loop, React only hears about `GameStatus`. */
 export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Options) {
-  const touch = useRef<Input>({ ...NO_INPUT });
+  const touch = useRef<Presses>(createPresses());
+  const controls = useRef<GameControls | null>(null);
   const live = useRef(options);
   useEffect(() => { live.current = options; });
   const { dark, checkpoint } = options;
@@ -31,9 +74,9 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    const keys: Input = { ...NO_INPUT };
+    const keys = createPresses();
     const fingers = touch.current;
-    const sim = createSim(JOURNEY, { dark });
+    let sim = createSim(JOURNEY, { dark });
     if (checkpoint > 0) {
       sim.checkpoint = Math.min(checkpoint, JOURNEY.checkpoints.length - 1);
       respawn(sim);
@@ -45,43 +88,139 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let prev = snapshot(sim);
     let next = prev;
     let told = "";
+    let jumped = false;
+    let lost = 0;
+    let stuck = 0;
+    let paused = false;
+    let saved = JSON.stringify(progressOf(sim));
     const advance = createClock(() => {
-      step(sim, !live.current.ready ? NO_INPUT : { left: keys.left || fingers.left, right: keys.right || fingers.right, jump: keys.jump || fingers.jump });
+      const a = keys.take(), b = fingers.take();
+      step(sim, { left: a.left || b.left, right: a.right || b.right, jump: a.jump || b.jump });
+      const g = sim.view.gufi;
+      jumped ||= g.vy > 4;
+      const against = (a.left || a.right || b.left || b.right) && g.grounded && Math.abs(g.vx) < 0.1 && !g.pushing;
+      stuck = against ? stuck + STEP : 0;
+      lost = g.vx === 0 ? lost + STEP : 0;
       prev = next;
       next = snapshot(sim);
     });
+    const replace = (fresh: Sim) => {
+      // one more than before: the camera cuts there instead of travelling
+      fresh.view.respawns = sim.view.respawns + 1;
+      sim = fresh;
+      prev = next = snapshot(sim);
+    };
+    controls.current = {
+      pause: (on) => {
+        paused = on;
+        keys.release();
+        fingers.release();
+        gameAudio.setPaused(on);
+      },
+      back: () => { if (sim.endingFor === null) respawn(sim); },
+      again: () => { writeProgress(null); replace(createSim(JOURNEY)); gameAudio.start(JOURNEY); },
+      resume: () => {
+        const p = readProgress();
+        const fresh = createSim(JOURNEY);
+        if (p) startAt(fresh, p);
+        replace(fresh);
+      },
+    };
 
     const fit = () => renderer.resize(el.clientWidth, el.clientHeight, Math.min(MAX_DPR, window.devicePixelRatio || 1));
     fit();
-    live.current.onPlace(renderer.locate(next));
     const size = new ResizeObserver(fit);
     size.observe(el);
     const unbind = bindKeyboard(window, keys);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "KeyR" && !e.metaKey && !e.ctrlKey && !e.repeat && live.current.ready) controls.current?.back();
+    };
+    window.addEventListener("keydown", onKey);
+    // someone who left the tab comes back to a game that waited
+    const onHide = () => { if (document.hidden && live.current.ready) controls.current?.pause(true); };
+    document.addEventListener("visibilitychange", onHide);
 
+    let prepared = false;
+    let gone = false;
+    Promise.resolve(renderer.prepare?.()).then(
+      () => { prepared = true; },
+      () => { if (!gone) live.current.onFail(); },
+    );
+    let begun = false;
+    let from: Spot | null = null;
+    let arriving = false;
+    let flying = false;
+    let since = 0;
+    let placed = false;
     let frame = 0;
     let last = performance.now();
     const loop = (now: number) => {
       const dt = Math.max(0, (now - last) / 1000);
       last = now;
-      const alpha = advance(dt);
+      if (!prepared || !live.current.running) {
+        frame = requestAnimationFrame(loop);
+        return;
+      }
+      if (!begun) {
+        begun = true;
+        from = live.current.from;
+        arriving = from !== null;
+        gameAudio.start(JOURNEY);
+      }
+      // the game's own time starts when he lands
+      const alpha = arriving || paused ? 1 : advance(dt);
+      if (arriving && !paused) {
+        const spot = renderer.arrive(from!, since);
+        since += Math.min(dt, 0.05); // a hiccup must not make him jump ahead
+        live.current.onMove(spot);
+        if (!flying && Math.hypot(spot.x - from!.x, spot.y - from!.y) > 6) {
+          flying = true;
+          gameAudio.cue("flight");
+        }
+        if (spot.landed) {
+          arriving = false;
+          live.current.onLand();
+        }
+      }
       renderer.draw(prev, next, alpha, dt);
-      const status = { lit: next.light > 0, tokens: tokensTaken(sim), ended: next.bobby.mood === "happy" };
+      gameAudio.frame(next);
+      if (!placed) {
+        placed = true;
+        live.current.onPlace();
+      }
+      const moved = sim.checkpoint > 0 || Math.abs(next.gufi.x - JOURNEY.start.x) > 1;
+      const status: GameStatus = {
+        moved, tokens: tokensTaken(sim), ended: next.bobby.mood === "happy",
+        hint: !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
+        paused,
+      };
       const key = JSON.stringify(status);
       if (key !== told) {
         told = key;
         live.current.onStatus(status);
       }
+      const progress = JSON.stringify(progressOf(sim));
+      if (progress !== saved) {
+        saved = progress;
+        writeProgress(progressOf(sim));
+      }
+      if (status.ended) writeProgress(null);
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => {
+      gone = true;
       cancelAnimationFrame(frame);
       size.disconnect();
       unbind();
-      Object.assign(fingers, NO_INPUT);
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", onHide);
+      fingers.release();
+      controls.current = null;
+      gameAudio.stop();
       renderer.dispose();
     };
   }, [canvas, dark, checkpoint]);
 
-  return touch;
+  return { touch, controls };
 }

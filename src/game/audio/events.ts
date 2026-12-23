@@ -1,0 +1,175 @@
+import { hazardActive } from "../core/sim";
+import type { GameView, LevelData, Rect, Theme } from "../core/types";
+
+/** Meters per hop, the same as the drawing: his sound falls where his body does. */
+const STRIDE = 0.82;
+const PUSH_STRIDE = 0.49;
+/** The dark puts out one lamp every so many meters. */
+const LAMP_EVERY = 3.4;
+/** Seconds of warning before sparks come on. */
+export const CHARGE = 0.5;
+
+export type Floor = Theme | "crate";
+
+export type GameSound =
+  | { kind: "step"; floor: Floor; push: boolean }
+  | { kind: "jump" }
+  | { kind: "land"; floor: Floor; speed: number }
+  | { kind: "boxLand"; x: number; speed: number }
+  | { kind: "token"; count: number; x: number }
+  | { kind: "caught" }
+  | { kind: "back" }
+  | { kind: "light" }
+  | { kind: "charge"; x: number; tall: boolean }
+  | { kind: "zap"; x: number; tall: boolean }
+  | { kind: "crack"; x: number }
+  | { kind: "crumbled"; x: number }
+  | { kind: "plate"; x: number; down: boolean }
+  | { kind: "doorStop"; x: number; open: boolean }
+  | { kind: "switch"; x: number; on: boolean }
+  | { kind: "veil"; open: boolean }
+  | { kind: "dock"; x: number }
+  | { kind: "arrive"; place: number }
+  | { kind: "darkWakes" }
+  | { kind: "lamp"; x: number }
+  | { kind: "darkGone" }
+  | { kind: "eating" }
+  | { kind: "happy" };
+
+const middle = (r: Rect) => r.x + r.w / 2;
+
+export const themeAt = (level: LevelData, x: number): Theme =>
+  (level.sections.find((s) => x < s.toX) ?? level.sections[level.sections.length - 1])?.theme ?? "under-page";
+
+function floorUnder(view: GameView, level: LevelData): Floor {
+  const { x, y } = view.gufi;
+  const onCrate = view.boxes.some((b, i) => {
+    const { w, h } = level.boxes[i];
+    return Math.abs(y - b.y - h) < 0.06 && x > b.x - 0.4 && x < b.x + w + 0.4;
+  });
+  return onCrate ? "crate" : themeAt(level, x);
+}
+
+/**
+ * Turns the state of the game into things that make noise, by comparing each frame with the one
+ * before. The simulation does not know there is sound.
+ */
+export function createListener(level: LevelData) {
+  let prev: GameView | null = null;
+  let walked = 0;
+  let fall: number[] = [];
+  let lamp = 0;
+  const going: boolean[] = [];
+  let farthest = -1;
+
+  return (view: GameView): GameSound[] => {
+    const was = prev;
+    prev = view;
+    if (!was || view.time < was.time) return [];
+    const out: GameSound[] = [];
+    const g = view.gufi;
+    const dt = view.time - was.time;
+
+    // each stretch greets him once, and never while something is after him
+    const place = level.sections.findIndex((s) => g.x < s.toX);
+    if (farthest < 0) farthest = place;
+    else if (place > farthest && g.grounded && !g.dead && !view.dark && g.x > level.sections[place].fromX + 1.5) {
+      farthest = place;
+      out.push({ kind: "arrive", place });
+    }
+
+    if (view.light > 0 && was.light === 0) out.push({ kind: "light" });
+    if (view.respawns !== was.respawns) {
+      // everything jumps back to its place: none of it is a sound
+      walked = 0;
+      fall = [];
+      out.push({ kind: "back" });
+      return out;
+    }
+    if (dt === 0) return out;
+
+    if (g.dead && !was.gufi.dead) out.push({ kind: "caught" });
+    if (!g.dead) {
+      if (g.sinceLand < was.gufi.sinceLand && g.landSpeed > 1.5) {
+        walked = 0;
+        out.push({ kind: "land", floor: floorUnder(view, level), speed: g.landSpeed });
+      }
+      if (g.vy > 3 && was.gufi.vy < g.vy - 2) out.push({ kind: "jump" });
+      if (g.grounded && Math.abs(g.vx) > 0.15) {
+        walked += Math.abs(g.x - was.gufi.x);
+        const stride = g.pushing ? PUSH_STRIDE : STRIDE;
+        if (walked >= stride) {
+          walked %= stride;
+          out.push({ kind: "step", floor: floorUnder(view, level), push: g.pushing });
+        }
+      }
+    }
+
+    view.boxes.forEach((b, i) => {
+      const before = was.boxes[i];
+      if (!before) return;
+      const speed = (before.y - b.y) / dt;
+      if (speed > 0.5) fall[i] = Math.max(fall[i] ?? 0, speed);
+      else {
+        if (fall[i] > 1.5 && speed > -0.5) out.push({ kind: "boxLand", x: b.x + level.boxes[i].w / 2, speed: fall[i] });
+        fall[i] = 0;
+      }
+    });
+
+    let count = was.tokens.filter((t) => t.taken).length;
+    view.tokens.forEach((t, i) => {
+      if (t.taken && !was.tokens[i]?.taken) out.push({ kind: "token", count: ++count, x: level.tokens[i].x });
+    });
+
+    level.hazards.forEach((h, i) => {
+      if (h.kind !== "sparks" || h.period === undefined) return;
+      const at = { x: middle(h), tall: h.h > 1 };
+      if (view.hazards[i]?.active && !was.hazards[i]?.active) out.push({ kind: "zap", ...at });
+      else if (hazardActive(h, view.time + CHARGE) && !hazardActive(h, was.time + CHARGE)) out.push({ kind: "charge", ...at });
+    });
+
+    level.crumbles?.forEach((c, i) => {
+      const now = view.crumbles[i], before = was.crumbles[i];
+      if (!now || !before) return;
+      if (now.shaking && !before.shaking) out.push({ kind: "crack", x: middle(c) });
+      if (now.y < before.y - 1e-3 && before.y >= c.y - 1e-3) out.push({ kind: "crumbled", x: middle(c) });
+    });
+
+    level.plates?.forEach((p, i) => {
+      const down = view.plates[i]?.down;
+      if (down !== was.plates[i]?.down) out.push({ kind: "plate", x: p.x + p.w / 2, down: !!down });
+    });
+    level.doors?.forEach((d, i) => {
+      const now = view.doors[i]?.open, before = was.doors[i]?.open;
+      if (now !== before && (now === 0 || now === 1)) out.push({ kind: "doorStop", x: middle(d), open: now === 1 });
+    });
+
+    level.switches?.forEach((w, i) => {
+      const on = view.switches[i]?.on;
+      // one bump flips every switch of the circuit: only the one he touched is heard
+      if (on !== was.switches[i]?.on && Math.abs(middle(w) - g.x) < w.w / 2 + 1.2) out.push({ kind: "switch", x: middle(w), on: !!on });
+    });
+    if (view.veils?.some((v, i) => v.open && !was.veils[i]?.open)) out.push({ kind: "veil", open: true });
+    else if (was.veils?.some((v, i) => v.open && !view.veils[i]?.open)) out.push({ kind: "veil", open: false });
+    view.lifts?.forEach((l, i) => {
+      const before = was.lifts[i];
+      const moves = !!before && Math.hypot(l.x - before.x, l.y - before.y) > 1e-4;
+      if (going[i] && !moves) out.push({ kind: "dock", x: l.x + level.lifts[i].w / 2 });
+      going[i] = moves;
+    });
+
+    if (view.dark && !was.dark) {
+      lamp = view.dark.x + LAMP_EVERY;
+      out.push({ kind: "darkWakes" });
+    } else if (view.dark && view.dark.x >= lamp) {
+      out.push({ kind: "lamp", x: lamp });
+      lamp += LAMP_EVERY;
+    } else if (!view.dark && was.dark) out.push({ kind: "darkGone" });
+
+    if (view.bobby.mood !== was.bobby.mood) {
+      if (view.bobby.mood === "eating") out.push({ kind: "eating" });
+      if (view.bobby.mood === "happy") out.push({ kind: "happy" });
+    }
+    return out;
+  };
+}

@@ -2,10 +2,44 @@ import type { Pilot } from "./pilot";
 
 /** How each stretch is played, in its own x. Every route starts where the one before it ends. */
 export const ROUTES: Record<string, (p: Pilot) => unknown> = {
-  "under-page": (p) => p.run(12).jump(12.3, 14).jump(15.2, 17).jump(20.5, 24.3).jump(31.6, 35).jump(38.1, 41.7).jump(42.7, 46.3).run(51),
+  "under-page": (p) => p.run(12).jump(12.3, 14).jump(15.2, 17).jump(20.5, 24.3).jump(31.6, 35).jump(38.1, 41.7).jump(42.7, 46.3)
+      .jump(48.2, 50).jump(51.2, 53).jump(54.2, 56).jump(56.8, 60.5).run(63).jump(67.6, 69.8).run(74)
+      .push("box-first", 80).run(82.3).jump(82.3, 84).run(87),
   "card-depot": (p) =>
     p.push("box-step", 15.8).jump(p.x, 16.3).climb(18).run(20.6).jump(24.6, 28.3)
-      .push("box-weight", 36.6).jump(p.x, 37).run(41).run(46).run(53),
+      .jump(29.9, 31.2).jump(31.9, 33).jump(33.4, 35).push("box-shelf", 40).run(42.1).until(() => p.y === 0).stand(42.4).jump(42.1, 40.7).run(39.2).stand(38.4).push("box-shelf", 43.8).jump(p.x, 44.4).climb(46).run(49)
+      .jump(51.6, 55.2).jump(59.6, 62.6, 0.5).push("box-filler", 67).jump(p.x - 3, 60).stand(59.4)
+      .push("box-crosser", 70.3).jump(p.x, 70.9).climb(73).run(76)
+      .jump(78.6, 82.2).push("box-weight", 90.6).jump(p.x, 91).run(105),
+  narrow: (p) =>
+    p.jump(4.6, 6).jump(6.9, 8.6).jump(9.3, 11).run(12).jump(13.7, 16).jump(16.7, 19).jump(19.7, 22).jump(22.5, 25)
+      .jump(29.7, 32).jump(32.9, 35).jump(35.8, 38.2).jump(39.3, 42).jump(42.5, 44.5).jump(44.9, 47).run(50)
+      .stand(57.2).until(() => p.y < -2.9).jump(64.2, 66).jump(66.4, 67.6).stand(67.5).jump(67.5, 69)
+      .jump(75.7, 78.2).jump(78.9, 81).jump(81.7, 84).jump(84.5, 87).run(93),
+  rollers: (p) =>
+    p.jump(3.4, 5).run(6.6).dodge(16.4).jump(p.x, 18.5).stand(18.8).clear(18.8, 24).dodge(31.4).jump(p.x, 33).run(39).jump(40.4, 42).dodge(65.4).jump(p.x, 67.5).jump(69.6, 73.2).run(79),
+  "fuse-room": (p) =>
+    p.jump(4.95, 7.8).jump(9.95, 12.8).jump(13.95, 16.8).stand(20).gate("curtain-1").run(23.5).jump(26.95, 29.6).stand(30).gate("curtain-2").run(33).stand(33.8).gate("curtain-3").run(37)
+      .push("box-stone", 43.1).gate("curtain-box").push("box-stone", 49).run(47).jump(50.1, 53.2).run(56).jump(57.6, 61.2)
+      .push("box-companion", 78.8).jump(p.x, 79.4).climb(81.5).run(91),
+  circuits: (p) =>
+    p.stand(6.2).bump().run(18).stand(21.2).bump().jump(23.6, 27).jump(27.7, 30.2).stand(31.4).bump().jump(32.7, 35.4).jump(36.3, 39.6).run(46)
+      .jump(47.7, 50.9).jump(51.5, 55.2).jump(56.1, 59.4).jump(63.7, 67.2)
+      .stand(69.7).bump().until(() => p.sim.boxes.find((b) => b.id === "box-circuit")!.y < 0.01).bump().push("box-circuit", 82.8).jump(p.x, 83.4).climb(85.5).run(90)
+      .stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(99.3, 102).climb(105).run(113).stand(119).wait(2.4).run(127),
+  ducts: (p) =>
+    p.run(9.6).until(() => p.y > 3.8).drift(12).run(17).run(21).run(25).wind("fan-hole-2").drift(36).stand(43)
+      .lift("lift-past").run(45).stand(45.3).until(() => p.y > 3.6).jump(45.9, 48.8).run(58)
+      .push("box-lift", 66.4).jump(p.x, 67).jump(70, 73).until(() => p.y > 4.19).run(77).run(83.5)
+      .jump(87.4, 91.4).stand(96).lift("lift-across").run(99).stand(99.4)
+      .until(() => p.sim.view.lifts[2].x - p.origin > 103.95).run(106).leap(115).run(121),
+  dark: (p) =>
+    p.jump(15.6, 19.2).jump(21.4, 23).jump(27.6, 30.2).jump(30.7, 32.2).jump(32.5, 34.6).jump(35.95, 38.8).jump(40.6, 44.2).run(54)
+      .run(60).jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.4).run(78).jump(78.95, 81.8).run(85).drift(95).run(103)
+      .jump(116.2, 119).jump(119.5, 122).jump(122.4, 125).jump(125.4, 128).jump(128.7, 132).run(145),
+  quiet: (p) =>
+    p.stand(27.2).bump().push("box-last", 51.78).jump(p.x, 52.2).leap(54).run(69),
+  "bobby-corner": (p) => p.run(10.2),
 };
 
 /** The hidden ways: from which checkpoint, the token there, and how he is back on the way afterwards. */
@@ -14,4 +48,12 @@ export const SECRETS: Record<string, { from: string; play: (p: Pilot) => unknown
   "t-under-floor": { from: "start", play: (p) => p.run(12).jump(12.3, 14).jump(15.2, 17).stand(20).run(27).stand(24.6).run(22.2).stand(22).jump(22.2, 24.2).run(30) },
   "t-box-back": { from: "depot", play: (p) => p.jump(9.2, 10.6).run(12).push("box-step", 5.6).jump(p.x, 6.2).jump(6, 4.4).run(3.6).stand(3.6).run(2).push("box-step", 8) },
   "t-over-way": { from: "depot", play: (p) => p.push("box-step", 15.8).jump(p.x, 16.3).climb(18).jump(19.6, 22.4).jump(23, 26.4).run(27.6).run(30) },
+  "t-under-card": { from: "cards-last", play: (p) => p.jump(75.7, 78.2).jump(78.9, 81).until(() => p.y < -2.5).run(78.2).jump(81.6, 84.2).jump(84.8, 87).run(90) },
+  "t-back-over": { from: "rollers-two", play: (p) => p.clear(18.8, 24).dodge(24.2).jump(24.3, 26).stand(26.2).jump(25.8, 22.6).jump(21.8, 18.6).stand(18.4).jump(19.2, 22.4).jump(23, 26.3).stand(26.3).clear(23, 33).run(27.7).dodge(31) },
+  "t-hollow": { from: "companion", play: (p) => p.push("box-companion", 68.4).jump(p.x, 69).run(81.2).run(78).run(72) },
+  "t-wrong-half": { from: "halves", play: (p) => p.stand(21.2).bump().jump(23.6, 27).jump(27.7, 30.2).stand(31.9).jump(32.6, 34.5).jump(34.8, 37.2).stand(37.2).run(40) },
+  "t-climb": { from: "climb", play: (p) => p.stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(97.7, 94.8).stand(94.4).jump(95.6, 98.4).jump(99.3, 102) },
+  "t-past-stop": { from: "lift", play: (p) => p.stand(43).lift("lift-past").run(45).stand(45.3).until(() => p.y > 7.3).jump(45.9, 49.2).stand(50).run(53) },
+  "t-breath": { from: "lift-sent", play: (p) => p.push("box-lift", 66.4).jump(p.x, 67).jump(70, 73).until(() => p.y > 4.19).run(77).until(() => !p.sim.view.fans[3].active, {}).run(88.8).until(() => p.y < -2.5).stand(85.2).until(() => !p.sim.view.fans[3].active).stand(89.3).until(() => p.y > 0.6).drift(91.4) },
+  "t-higher": { from: "quiet", play: (p) => p.stand(27.2).bump().push("box-last", 51.78).jump(p.x, 52.2).leap(47.4).run(46.9).run(60) },
 };

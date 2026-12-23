@@ -8,6 +8,8 @@ export type Machines = {
   /** Seconds since something stepped on it; null while it is at rest. */
   crumbles: { since: number | null; y: number; vy: number }[];
   doors: number[];
+  /** Seconds Gufi has been waiting by each `opensNear` door; past HELP_TIME it stays open. */
+  waited: number[];
   plates: boolean[];
   lifts: LiftState[];
   /** Circuits that are on. */
@@ -26,6 +28,7 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
   return {
   crumbles: level.crumbles.map((c) => ({ since: null, y: c.y, vy: 0 })),
   doors: level.doors.map(() => 0),
+  waited: level.doors.map(() => 0),
   plates: level.plates.map(() => false),
   lifts: createLifts(level),
   circuits: on,
@@ -77,7 +80,11 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
   });
 
   level.doors.forEach((d, i) => {
-    const held = level.plates.some((p, k) => p.door === d.id && m.plates[k]);
+    if (d.opensNear !== undefined && m.waited[i] < T.HELP_TIME) {
+      const near = Math.abs(movers[0].x + movers[0].w / 2 - (d.x + d.w / 2)) < d.opensNear;
+      m.waited[i] = near ? m.waited[i] + T.STEP : 0;
+    }
+    const held = m.waited[i] >= T.HELP_TIME || level.plates.some((p, k) => p.door === d.id && m.plates[k]);
     const next = Math.max(0, Math.min(1, m.doors[i] + ((held ? 1 : -1) * T.STEP) / T.DOOR_TIME));
     // coming down, it waits for whoever is under it
     if (next < m.doors[i] && movers.some((r) => overlaps(r, doorRect(d, next)))) return;

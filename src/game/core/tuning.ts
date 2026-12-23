@@ -25,7 +25,9 @@ export const COYOTE = 0.09;
 export const JUMP_BUFFER = 0.12;
 export const FALL_LIMIT = -5;
 export const DEAD_TIME = 0.9;
-export const LIGHT_TIME = 1.4;
+/** After the opening the light comes back by itself, this slowly; walking wakes it a little faster. */
+export const LIGHT_TIME = 11;
+export const LIGHT_WALKING = 1.7;
 export const EAT_TIME = 3;
 export const BOBBY_REACH = 1.6;
 export const TOKEN_REACH = 0.75;
@@ -33,6 +35,8 @@ export const HAPPY_TIME = 0.8;
 export const CRUMBLE_SHAKE = 0.45;
 export const CRUMBLE_BACK = 3;
 export const DOOR_TIME = 0.6;
+/** How long he waits by an `opensNear` door before someone opens it. */
+export const HELP_TIME = 1.5;
 /** How far onto a plate something has to be to hold it down. */
 export const PLATE_BITE = 0.25;
 export const FUR = 0.1;

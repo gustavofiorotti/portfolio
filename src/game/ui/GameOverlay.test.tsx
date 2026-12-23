@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pt from "@/messages/pt.json";
 import GameOverlay from "./GameOverlay";
 
@@ -14,11 +14,13 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
 });
 
-const open = (onExit = vi.fn()) => ({
+afterEach(cleanup);
+
+const open = (onExit = vi.fn(), ready = true) => ({
   onExit,
   ...render(
     <NextIntlClientProvider locale="pt" messages={pt} timeZone="America/Sao_Paulo">
-      <GameOverlay dark checkpoint={0} ready onPlace={() => {}} onExit={onExit} />
+      <GameOverlay dark checkpoint={0} ready={ready} onPlace={() => {}} onExit={onExit} />
     </NextIntlClientProvider>,
   ),
 });
@@ -30,6 +32,14 @@ describe("GameOverlay", () => {
     expect(document.documentElement.style.overflow).toBe("hidden");
     unmount();
     expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("shows the controls only after Gufi has landed", () => {
+    const { unmount } = open(vi.fn(), false);
+    expect(screen.queryByRole("button", { name: pt.game.jump })).toBeNull();
+    unmount();
+    open();
+    expect(screen.queryByRole("button", { name: pt.game.jump })).not.toBeNull();
   });
 
   it("leaves with Esc and with the button", () => {

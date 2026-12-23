@@ -49,8 +49,9 @@ export default function GameOverlay({ dark, checkpoint, ready, onPlace, onExit }
           </>
         )}
       </p>
-      <p className="game-turn">{t("turn")}</p>
-      <TouchPad input={touch} />
+      {/* while he is still flying in, there is only him in the dark */}
+      {ready && <p className="game-turn">{t("turn")}</p>}
+      {ready && <TouchPad input={touch} />}
       {/* never focused by the space bar in the middle of a jump: Tab still reaches it */}
       <button type="button" className="game-exit" onClick={onExit}>{t("exit")}</button>
     </div>

@@ -14,7 +14,7 @@ const open = (onExit = vi.fn()) => ({
   onExit,
   ...render(
     <NextIntlClientProvider locale="pt" messages={pt} timeZone="America/Sao_Paulo">
-      <GameOverlay dark checkpoint={0} onExit={onExit} />
+      <GameOverlay dark checkpoint={0} ready onPlace={() => {}} onExit={onExit} />
     </NextIntlClientProvider>,
   ),
 });

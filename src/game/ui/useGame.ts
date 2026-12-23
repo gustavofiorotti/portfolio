@@ -8,13 +8,23 @@ import { createSketchRenderer } from "./sketch-renderer";
 
 const MAX_DPR = 1.5;
 
+type Spot = { x: number; y: number; size: number };
+type Options = {
+  dark: boolean;
+  checkpoint: number;
+  /** False while the opening still plays over the canvas: nothing pressed reaches the game. */
+  ready: boolean;
+  onPlace: (gufi: Spot) => void;
+  onStatus: (s: GameStatus) => void;
+};
+
 export type GameStatus = { lit: boolean; tokens: number; ended: boolean };
 
 /** Runs the game on `canvas`: one simulation, one frame loop, React only hears about `GameStatus`. */
-export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: { dark: boolean; checkpoint: number }, onStatus: (s: GameStatus) => void) {
+export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Options) {
   const touch = useRef<Input>({ ...NO_INPUT });
-  const report = useRef(onStatus);
-  useEffect(() => { report.current = onStatus; });
+  const live = useRef(options);
+  useEffect(() => { live.current = options; });
   const { dark, checkpoint } = options;
 
   useEffect(() => {
@@ -35,13 +45,14 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: { 
     let next = prev;
     let told = "";
     const advance = createClock(() => {
-      step(sim, { left: keys.left || fingers.left, right: keys.right || fingers.right, jump: keys.jump || fingers.jump });
+      step(sim, !live.current.ready ? NO_INPUT : { left: keys.left || fingers.left, right: keys.right || fingers.right, jump: keys.jump || fingers.jump });
       prev = next;
       next = snapshot(sim);
     });
 
     const fit = () => renderer.resize(el.clientWidth, el.clientHeight, Math.min(MAX_DPR, window.devicePixelRatio || 1));
     fit();
+    live.current.onPlace(renderer.locate(next));
     const size = new ResizeObserver(fit);
     size.observe(el);
     const unbind = bindKeyboard(window, keys);
@@ -57,7 +68,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: { 
       const key = JSON.stringify(status);
       if (key !== told) {
         told = key;
-        report.current(status);
+        live.current.onStatus(status);
       }
       frame = requestAnimationFrame(loop);
     };

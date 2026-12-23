@@ -84,6 +84,8 @@ export type GameRenderer = {
   draw(prev: GameView, next: GameView, alpha: number, dt: number): void;
   resize(width: number, height: number, dpr: number): void;
   dispose(): void;
+  /** Where Gufi is on the canvas for this state: his center and diameter, in CSS px. The opening lands there. */
+  locate(view: GameView): { x: number; y: number; size: number };
 };
 
 export type CreateRenderer = (canvas: HTMLCanvasElement, level: LevelData, options: RenderOptions) => GameRenderer;

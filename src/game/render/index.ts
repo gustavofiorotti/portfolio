@@ -1,12 +1,15 @@
 import * as THREE from "three";
-import type { CreateRenderer, GameView, GufiView } from "../core/types";
+import type { CreateRenderer, GameView, GufiView, Spot } from "../core/types";
 import { LAMPS, airUniforms } from "./air";
+import { ARRIVAL, flight, LOGO_FACE } from "./arrival";
 import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { Character } from "./character";
+import { Circuits } from "./circuits";
 import { buildCookie, buildNoise } from "./cookie";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
 import { frightened, movePose, newPose } from "./gufi-motion";
+import { Fans, Lifts } from "./machines";
 import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
 import { Puffs, motes } from "./particles";
@@ -17,6 +20,7 @@ import { ShadowMap } from "./shadow";
 import { Sparks } from "./sparks";
 import { ease } from "./spring";
 import { moodAt, newMood } from "./themes";
+import { Veils } from "./veils";
 import { backdrop, worldMaterial } from "./world-material";
 
 const QUALITY = {
@@ -56,13 +60,17 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const crumbles = new Crumbles(level, world);
   const doors = new Doors(level, world, air);
   const rollers = new Rollers(level, world);
+  const fans = new Fans(level, world, air);
+  const lifts = new Lifts(level, world);
+  const circuits = new Circuits(level, world, air);
+  const veils = new Veils(level, air);
   const dust = motes(air, q.motes);
   const front = foreground(level, air);
   // the same two characters as on the site, colours and eyes included
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -81,6 +89,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let party = 0;
   const dark = { x: 0, power: 0 };
   const front3 = new THREE.Vector3();
+  /** The opening: set by `arrive` right before each `draw`, and the thud he lands with. */
+  let arriving: { from: Spot; seconds: number } | null = null;
+  let touchdown = false;
+  const hung = new THREE.Vector3();
   const speed = newPace();
   const size = { width: 1, height: 1, dpr: 1 };
 
@@ -107,6 +119,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     for (const o of hidden) o.visible = true;
     for (const o of culled) o.frustumCulled = false;
     renderer.render(scene, camera);
+    for (const t of cookie.all()) renderer.initTexture(t);
     for (const o of hidden) o.visible = false;
     for (const o of culled) o.frustumCulled = true;
   };
@@ -144,6 +157,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     const near = tokens.nearest(gufi.center.x);
     if (near) lamps.push({ x: near.x, y: near.y, z: 0.5, reach: 1.9, color: EMBER, power: 0.5 });
     lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: state === "sad" ? 1.5 : 1.9 + joy * 1.5 });
+    for (const f of fans.lamps) lamps.push({ x: f.position.x, y: f.position.y, z: f.position.z, reach: 4.5, color: EMBER, power: f.power * 1.5 });
+    for (const s of circuits.lamps) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 3.2, color: s.color, power: s.power });
     for (const d of doors.lamps) if (d.power > 0.02) lamps.push({ x: d.position.x, y: d.position.y, z: d.position.z, reach: 6, color: WARM, power: d.power * 2 });
     // the dark puts them out as it goes by; the ones it is about to reach sputter
     if (dark.power > 0) for (const l of lamps) {
@@ -159,7 +174,35 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     }
   };
 
+  /** Deep enough towards the lens to be in front of all the scenery. */
+  const FRONT = 8;
+  /** Puts him where the opening has him now, between the logo and the pose the game just gave him. */
+  const hang = (from: Spot, seconds: number) => {
+    const to = onScreen(camera, g.x, g.y, GUFI_SIZE, size.width, size.height);
+    const f = flight(from, to, seconds);
+    const z = FRONT * (1 - f.turn);
+    hung.set((f.x / size.width) * 2 - 1, 1 - (f.y / size.height) * 2, 0.5).unproject(camera).sub(camera.position);
+    hung.multiplyScalar((z - camera.position.z) / hung.z).add(camera.position);
+    const deep = -front3.copy(hung).applyMatrix4(camera.matrixWorldInverse).z;
+    const meters = (f.size * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * deep) / size.height;
+    // facing the lens from wherever he is, then the way he will walk
+    const toLens = front3.copy(camera.position).sub(hung);
+    const yaw = Math.atan2(toLens.x, toLens.z) * (1 - f.turn) + pose.yaw * f.turn + f.look * 0.22;
+    const pitch = -Math.atan2(toLens.y, Math.hypot(toLens.x, toLens.z)) * (1 - f.turn) + f.nod * 0.28;
+    gufi.hang(hung, meters / GUFI_SIZE, f.tall * (1 + (pose.tall.value - 1) * f.turn), yaw, pitch, f.lean, f.trail, f.logo);
+    const wide = { ...face };
+    for (const k of ["open", "width", "lidA", "lidO", "happy"] as const) wide[k] += (LOGO_FACE[k] - wide[k]) * (1 - f.turn);
+    gufi.face(wide, f.lids);
+    gufi.gaze.rotation.set(f.nod * 0.1, f.look * 0.2, 0);
+  };
+
   return {
+    arrive(from: Spot, seconds: number) {
+      const over = still || seconds >= ARRIVAL;
+      if (over && arriving) touchdown = !still;
+      arriving = over ? null : { from, seconds };
+      return over;
+    },
     // the opening lands the header's Gufi here: same framing as the first frame, on a camera of its own
     locate(view: GameView) {
       const settled = newRig();
@@ -184,6 +227,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (cut) Object.assign(pose, newPose(g.facing));
       const landed = !cut && next.gufi.sinceLand < sinceLand && next.gufi.grounded;
       sinceLand = next.gufi.sinceLand;
+      if (touchdown) {
+        // the end of the opening's fall goes into his body
+        pose.tall.velocity -= 5;
+        puffs.dust(time, g.x, g.y, 0.6);
+        gufi.gaze.rotation.y = 0;
+        touchdown = false;
+      }
       movePose(pose, g, landed, dt, still);
       gone = g.dead ? Math.min(1, gone + dt * 4) : 0;
       const breath = still ? 0 : Math.sin(time * 2.1) * 0.012;
@@ -199,10 +249,14 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (tokens.taken && !still) puffs.sparks(time, tokens.taken.x, tokens.taken.y, 12, 1.7);
       sparks.draw(next, time, dt, puffs, still);
       const got = next.tokens.filter((t) => t.taken).length;
-      const joy = next.bobby.joy / 3;
+      const joy = next.bobby.joy;
       crumbles.draw(from, next, alpha, cut, time, puffs, still);
       doors.draw(from, next, alpha, cut, time, dt, puffs, still);
       rollers.draw(from, next, alpha, cut, time, puffs, still);
+      fans.draw(next, dt);
+      lifts.draw(from, next, alpha, cut);
+      circuits.draw(next, cut, dt, still);
+      veils.draw(next, cut, dt);
       meal.show(next.bobby.mood === "sad" ? 0 : got);
       placeBobby(next.bobby.mood, joy, dt);
       // a full bowl deserves a shower of crumbs
@@ -213,6 +267,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
       follow(rig, g, level, camera.aspect, small ? 0.86 : 1, dt, cut);
       aim(camera, rig, time, still);
+      front.visible = !arriving;
+      if (arriving) hang(arriving.from, arriving.seconds);
       if (next.dark) {
         dark.x = from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x;
         dark.power = Math.min(1, dark.power + dt * 1.6);
@@ -220,6 +276,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       const across = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
       front3.set(dark.x, rig.y + rig.offset, 0).project(camera);
       air.uDark.value.set((front3.x + 1) / 2, across, dark.power, rig.x - across / 2);
+      air.uCookie.value = cookie.follow(rig.x);
       moodAt(level.sections, rig.x, mood);
       air.uLow.value.copy(mood.low);
       air.uHigh.value.copy(mood.high);
@@ -246,7 +303,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       rig.ready = false;
     },
     dispose() {
-      for (const thing of [crumbles, doors, rollers, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie.texture, noise, world]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world]) thing.dispose();
       for (const mesh of [wall, dust, front]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

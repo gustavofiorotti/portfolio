@@ -45,10 +45,16 @@ const furVertex = /* glsl */ `
 const LIT = /* glsl */ `
   const float NIGHT = 0.2; // with the lights out he is still faintly there
   uniform vec3 uColor, uRim;
-  uniform float uTwoTone, uFill;
+  uniform float uTwoTone, uFill, uLogo;
   varying vec3 vNor, vView, vDir, vP;
   varying float vOpen;
   vec3 coat() { return uTwoTone > 0.5 ? mix(uRim, uColor, smoothstep(0.42, 0.66, vDir.z)) : uColor; }
+  // the light the logo was drawn in, so the opening can swap one for the other unseen
+  vec4 posed(vec4 game, vec3 n, float ao) {
+    if (uLogo <= 0.0) return game;
+    float side = mix(0.66, 1.12, smoothstep(-0.7, 0.8, dot(n, normalize(vec3(-0.45, 0.85, 0.6)))));
+    return vec4(mix(game.rgb, pow(coat() * side * ao, vec3(0.4545)), uLogo), game.a);
+  }
   // soft front fill (never black), the haze from above, lamps, and the key grazing from behind
   vec3 light(vec3 n) {
     float up = n.y * 0.5 + 0.5;
@@ -74,7 +80,7 @@ const furFragment = /* glsl */ `
     float rim = pow(max(0.0, 1.0 - abs(dot(G, normalize(vView)))), 1.7) * (0.35 + 0.65 * vT);
     float behind = clamp(dot(G, uDir) * 0.7 + 0.4, 0.0, 1.0);
     col += (coat() * 1.1 + vec3(0.035, 0.028, 0.026)) * uKey * rim * behind * (0.5 + 0.5 * vOpen) * 1.7;
-    gl_FragColor = finishAt(col, 1.0, max(uLight, NIGHT));
+    gl_FragColor = posed(finishAt(col, 1.0, max(uLight, NIGHT)), n, ao * mix(0.9, 1.1, vShade));
   }`;
 
 const skinVertex = /* glsl */ `
@@ -93,7 +99,7 @@ const skinFragment = /* glsl */ `
   #define STEPS 1
   ${AIR}
   ${LIT}
-  void main() { gl_FragColor = finishAt(coat() * light(normalize(vNor)) * 0.7, 1.0, max(uLight, NIGHT)); }`;
+  void main() { gl_FragColor = posed(finishAt(coat() * light(normalize(vNor)) * 0.7, 1.0, max(uLight, NIGHT)), normalize(vNor), 0.75); }`;
 
 const eyeVertex = /* glsl */ `
   varying vec2 vUv;
@@ -106,7 +112,7 @@ const eyeFragment = /* glsl */ `
   #define STEPS 1
   ${AIR}
   uniform vec3 uInk;
-  uniform float uOpen, uWide, uLidA, uLidO, uHappy, uSide, uSelf;
+  uniform float uOpen, uWide, uLidA, uLidO, uHappy, uSide, uSelf, uLogo;
   varying vec2 vUv;
   void main() {
     vec2 p = (vUv - 0.5) * 0.6;
@@ -120,7 +126,7 @@ const eyeFragment = /* glsl */ `
     if (alpha < 0.01) discard;
     vec4 c = finish(uInk * (uSelf + (uHigh.g + 0.25) * 0.9) * ink, alpha);
     // his eyes are the last thing the dark takes
-    gl_FragColor = vec4(max(c.rgb, uInk * uSelf * 0.82 * ink), alpha);
+    gl_FragColor = vec4(mix(max(c.rgb, uInk * uSelf * 0.82 * ink), uInk * ink, uLogo), alpha);
   }`;
 
 export type Look = {
@@ -163,6 +169,7 @@ export class Character {
       uRim: { value: new THREE.Color(look.rim ?? look.color) },
       uTwoTone: { value: look.rim ? 1 : 0 },
       uFill: { value: look.fill },
+      uLogo: { value: 0 },
     };
     this.ball(this.body, RADIUS, look.strands, look.seed, this.own);
 
@@ -188,6 +195,7 @@ export class Character {
             uLidO: { value: 0.3 },
             uHappy: { value: 0 },
             uSide: { value: side },
+            uLogo: this.own.uLogo,
           },
         }),
       );
@@ -234,10 +242,26 @@ export class Character {
     this.group.rotation.z = -lean;
     this.group.scale.set(s * wide, s * tall, s * wide);
     this.body.position.y = DRAWN / 2 - 0.02;
-    this.body.rotation.y = yaw;
+    this.body.rotation.set(0, yaw, 0);
+    this.own.uLogo.value = 0;
     this.heart.set(x, y + lift + (DRAWN / 2) * s * tall, 0);
     this.turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -yaw);
     this.own.uTrail.value.set(trailX, trailY, 0).applyQuaternion(this.turn);
+  }
+
+  /**
+   * The opening: hangs in front of everything, centered at `at`, `size` meters tall and turned by
+   * `yaw` and `pitch`. `logo` 1 = lit like the drawing in the header.
+   */
+  hang(at: THREE.Vector3, size: number, tall: number, yaw: number, pitch: number, lean: number, trail: { x: number; y: number }, logo: number) {
+    this.pose(at.x, 0, 0, tall, yaw, lean, trail.x, trail.y);
+    this.group.scale.multiplyScalar(size);
+    const half = this.body.position.y * this.group.scale.y;
+    // turned about his own middle, not about his feet
+    this.group.position.set(at.x - Math.sin(lean) * half, at.y - Math.cos(lean) * half, at.z);
+    this.body.rotation.x = pitch;
+    this.heart.copy(at);
+    this.own.uLogo.value = logo;
   }
 
   get center(): THREE.Vector3 {

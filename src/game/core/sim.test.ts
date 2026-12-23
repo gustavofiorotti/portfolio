@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_LEVEL } from "../levels/first";
 import { sweep } from "./physics";
-import { createSim, hazardActive, NO_INPUT, respawn, step, tokensTaken, type Input, type Sim } from "./sim";
+import { createSim, hazardActive, NO_INPUT, respawn, snapshot, step, tokensTaken, type Input, type Sim } from "./sim";
 import type { LevelData } from "./types";
 
 const RIGHT: Input = { ...NO_INPUT, right: true };
@@ -152,6 +152,18 @@ describe("opening", () => {
     run(walks, RIGHT, 2.8);
     run(waits, NO_INPUT, 3);
     expect(walks.view.light).toBeGreaterThan(waits.view.light + 0.1);
+  });
+});
+
+describe("snapshot", () => {
+  it("does not change with the steps that follow", () => {
+    const sim = createSim(FIRST_LEVEL);
+    run(sim, RIGHT, 1);
+    const kept = snapshot(sim);
+    const copy = structuredClone(kept);
+    run(sim, { ...RIGHT, jump: true }, 2);
+    expect(kept).toEqual(copy);
+    expect(sim.view.gufi.x).toBeGreaterThan(kept.gufi.x);
   });
 });
 

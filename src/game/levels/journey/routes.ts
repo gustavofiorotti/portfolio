@@ -18,6 +18,12 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
       .jump(75.7, 78.2).jump(78.9, 81).jump(81.7, 84).jump(84.5, 87).run(93),
   rollers: (p) =>
     p.jump(3.4, 5).run(6.6).dodge(16.4).jump(p.x, 18.5).stand(18.8).clear(18.8, 24).dodge(31.4).jump(p.x, 33).run(39).jump(40.4, 42).dodge(65.4).jump(p.x, 67.5).jump(69.6, 73.2).run(79),
+  well: (p) =>
+    p.jump(13.1, 15).jump(16, 18).run(28).jump(29.1, 31).run(45).until(() => p.y < -3.9, () => (p.x < 47.6 ? { right: true } : {}))
+      .wind("fan-well").until(() => p.y > 6.8).drift(44)
+      .jump(38.7, 34.6).jump(29.7, 27).jump(26.3, 23.8).jump(23.2, 20.6)
+      .stand(20.6).jump(20.4, 18.8).push("box-left", 12.02).jump(p.x, 12.8).climb(10.6).run(6.4)
+      .lift("lift-well").run(4.2).stand(3.8).until(() => p.y > 16.99).run(6).jump(13.6, 17.4).jump(24.6, 28.6).run(71),
   "fuse-room": (p) =>
     p.jump(4.95, 7.8).jump(9.95, 12.8).jump(13.95, 16.8).stand(20).gate("curtain-1").run(23.5).jump(26.95, 29.6).stand(30).gate("curtain-2").run(33).stand(33.8).gate("curtain-3").run(37)
       .push("box-stone", 43.1).gate("curtain-box").push("box-stone", 49).run(47).jump(50.1, 53.2).run(56).jump(57.6, 61.2)
@@ -56,4 +62,5 @@ export const SECRETS: Record<string, { from: string; play: (p: Pilot) => unknown
   "t-past-stop": { from: "lift", play: (p) => p.stand(43).lift("lift-past").run(45).stand(45.3).until(() => p.y > 7.3).jump(45.9, 49.2).stand(50).run(53) },
   "t-breath": { from: "lift-sent", play: (p) => p.push("box-lift", 66.4).jump(p.x, 67).jump(70, 73).until(() => p.y > 4.19).run(77).until(() => !p.sim.view.fans[3].active, {}).run(88.8).until(() => p.y < -2.5).stand(85.2).until(() => !p.sim.view.fans[3].active).stand(89.3).until(() => p.y > 0.6).drift(91.4) },
   "t-higher": { from: "quiet", play: (p) => p.stand(27.2).bump().push("box-last", 51.78).jump(p.x, 52.2).leap(47.4).run(46.9).run(60) },
+  "t-well": { from: "well", play: (p) => p.run(45).until(() => p.y < -3.9, () => (p.x < 47.6 ? { right: true } : {})).run(68.4).run(48).wind("fan-well").until(() => p.y > 6.8).drift(44) },
 };

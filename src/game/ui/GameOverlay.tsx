@@ -4,10 +4,13 @@ import { useTranslations } from "next-intl";
 import { SoundButton } from "../audio/SoundButton";
 import type { Spot } from "../core/types";
 import { JOURNEY } from "../levels/journey";
+import { EndScreen } from "./EndScreen";
 import "./game.css";
 import { holdPage } from "./hold-page";
+import { keepKeys, PauseMenu } from "./PauseMenu";
 import { readProgress } from "./progress";
 import { TouchPad } from "./TouchPad";
+import { TurnNotice, useUpright } from "./TurnNotice";
 import { useGame, type GameStatus } from "./useGame";
 
 type Props = {
@@ -33,66 +36,91 @@ function KeyHint({ kind, label }: { kind: "walk" | "jump"; label: string }) {
   );
 }
 
-/** The game, over the whole home page. Esc or the button goes back to it. */
+/** The game, over the whole home page. Esc pauses it; from the pause, or before it starts, one goes back. */
 export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, onMove, onLand, onExit }: Props) {
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null });
+  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
   const { touch, controls } = useGame(canvas, { dark, checkpoint, from, ready, onPlace, onMove, onLand, onStatus: setStatus });
+
+  const upright = useUpright();
+  const [stay, setStay] = useState(false);
+  const turning = ready && upright && !stay && !status.ended;
+  const pausable = ready && !status.ended && !turning;
 
   useEffect(() => {
     const before = document.activeElement;
     const release = holdPage(root.current!);
     root.current!.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onExit();
-    window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("keydown", onKey);
       release();
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };
-  }, [onExit]);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "KeyP" ? !pausable || e.metaKey || e.ctrlKey : e.key !== "Escape") return;
+      if (e.repeat) return;
+      if (!pausable) return onExit();
+      controls.current?.pause(!status.paused);
+      root.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onExit, pausable, status.paused, controls]);
+
+  // turning the phone is the answer: the game goes on by itself
+  useEffect(() => {
+    if (!turning) return;
+    const game = controls.current;
+    game?.pause(true);
+    return () => game?.pause(false);
+  }, [turning, controls]);
 
   // a button that goes away with the focus on it would leave the keys with nobody
   const then = (act?: () => void) => () => {
     act?.();
     root.current?.focus();
   };
-  const total = JOURNEY.tokens.length;
+  const pause = (on: boolean) => controls.current?.pause(on);
+  const menu = status.paused && pausable;
+  const playing = pausable && !status.paused;
   return (
     <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-lenis-prevent>
       <canvas ref={canvas} className="game-canvas" aria-hidden="true" />
-      <div className="game-words">
-        <div role="status">
-          {status.ended && <p>{t("end")}</p>}
-          {status.ended && status.tokens > 0 && <p className="game-aside">{status.tokens === total ? t("dinnerAll") : t("dinner", { tokens: status.tokens })}</p>}
-        </div>
-        {status.ended && (
-          <div className="game-choices">
-            <button type="button" className="game-button is-main" onClick={then(() => controls.current?.again())}>{t("again")}</button>
-            <button type="button" className="game-button" onClick={onExit}>{t("leave")}</button>
-          </div>
-        )}
-        {saved && ready && !status.moved && (
+      {playing && status.hint && <KeyHint kind={status.hint} label={t(status.hint === "walk" ? "walkHint" : "jumpHint")} />}
+      {playing && <TouchPad presses={touch} />}
+      {playing && saved && !status.moved && (
+        <div className="game-words" onKeyDown={keepKeys}>
           <button type="button" className="game-button" onClick={then(() => controls.current?.resume())}>{t("resume")}</button>
-        )}
-      </div>
-      {ready && status.hint && <KeyHint kind={status.hint} label={t(status.hint === "walk" ? "walkHint" : "jumpHint")} />}
-      {/* while he is still flying in, there is only him in the dark */}
-      {ready && <p className="game-turn">{t("turn")}</p>}
-      {ready && !status.ended && <TouchPad presses={touch} />}
-      <div className="game-corner">
-        {ready && status.moved && !status.ended && (
-          <button type="button" className="game-button is-icon" aria-label={t("back")} title={t("back")} onClick={then(() => controls.current?.back())}>
+        </div>
+      )}
+      {turning && <TurnNotice onStay={then(() => setStay(true))} />}
+      {menu && (
+        <PauseMenu
+          onContinue={then(() => pause(false))}
+          onBack={then(() => { controls.current?.back(); pause(false); })}
+          onExit={onExit}
+        />
+      )}
+      {status.ended && (
+        <EndScreen tokens={status.tokens} total={JOURNEY.tokens.length} onAgain={then(() => controls.current?.again())} onExit={onExit} />
+      )}
+      {/* a click leaves the focus with the game, or the next Space would press the button again */}
+      <div className="game-corner" onKeyDown={keepKeys} onClick={(e) => e.detail > 0 && root.current?.focus()}>
+        {ready && <SoundButton />}
+        {playing && (
+          <button type="button" className="game-button is-icon" aria-label={t("pause")} title={t("pause")} onClick={() => pause(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M9 6v12M15 6v12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
             </svg>
           </button>
         )}
-        {ready && <SoundButton />}
-        {!status.ended && <button type="button" className="game-button" onClick={onExit}>{t("exit")}</button>}
+        {/* while he is still flying in, or the phone is upright, there is no pause to leave from */}
+        {(!ready || turning) && <button type="button" className="game-button" onClick={onExit}>{t("exit")}</button>}
       </div>
     </div>
   );

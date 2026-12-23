@@ -309,7 +309,7 @@
     "left": "Andar para a esquerda",
     "right": "Andar para a direita",
     "jump": "Pular",
-    "turn": "Vire o celular para jogar melhor",
+    "turn": "Vire o celular",
     "end": "O Bobby não está mais sozinho.",
     "resume": "Continuar de onde parei",
     "back": "Voltar ao último ponto",
@@ -320,6 +320,11 @@
     "walkHint": "Setas para andar",
     "jumpHint": "Espaço para pular",
     "dinner": "{tokens, plural, =0 {} one {E jantou o token que você achou.} other {E jantou os {tokens} tokens que você achou.}}",
-    "dinnerAll": "E jantou todos os tokens que existiam."
+    "dinnerAll": "E jantou todos os tokens que existiam.",
+    "pause": "Pausar",
+    "paused": "Jogo em pausa",
+    "continue": "Continuar",
+    "stay": "Jogar em pé mesmo",
+    "found": "{tokens} de {total} tokens"
   }
 }

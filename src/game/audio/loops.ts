@@ -133,7 +133,7 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
         [rolling, rollDx] = [v, ball.x - g.x];
         turns = r.speed / (Math.PI * 2 * r.r);
       });
-      roll.level.to(rolling * 0.5, now, 0.06);
+      roll.level.to(rolling * 0.3, now, 0.06);
       roll.bend.to(240 + rolling * 520, now);
       roll.pan.to(sideOf(rollDx), now);
       roll.quiver?.to(clamp(turns * 2, 1.5, 9), now);

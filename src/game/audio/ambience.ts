@@ -35,7 +35,7 @@ const BEDS: Record<Theme | "unknown", Bed> = {
     other: [35, 47, 54, 61],
     lid: 620,
     air: { freq: 420, q: 0.7, gain: 0.055 },
-    every: [4, 13],
+    every: [5, 19],
     detail: (s, out, at) => {
       if (Math.random() < 0.7) drip(s, out, at);
       else hiss(s, out, { at, color: "pink", freq: 2600, to: 1500, q: 0.7, gain: 0.04, attack: 0.35, decay: 0.7 }); // a sheet settles
@@ -47,7 +47,7 @@ const BEDS: Record<Theme | "unknown", Bed> = {
     other: [43, 47, 54, 59],
     lid: 540,
     air: { freq: 300, q: 0.8, gain: 0.061 },
-    every: [5, 14],
+    every: [6, 20],
     detail: (s, out, at) => {
       const r = Math.random();
       if (r < 0.4) creak(s, out, at);
@@ -62,7 +62,7 @@ const BEDS: Record<Theme | "unknown", Bed> = {
     lid: 460,
     air: { freq: 900, q: 0.6, gain: 0.025 },
     hum: 73.4,
-    every: [2.5, 9],
+    every: [3, 13],
     detail: (s, out, at) => {
       if (Math.random() < 0.65) {
         const n = 1 + Math.floor(Math.random() * 3);
@@ -76,7 +76,7 @@ const BEDS: Record<Theme | "unknown", Bed> = {
     other: [43, 55, 62, 66, 74],
     lid: 950,
     air: { freq: 260, q: 0.6, gain: 0.028 },
-    every: [4, 8],
+    every: [5, 12],
     detail: (s, out, at) => {
       const from = Math.floor(Math.random() * 4) * 4;
       TUNE.slice(from, from + 2 + Math.floor(Math.random() * 2)).forEach((n, i) => chime(s, out, at + i * 0.46, n - 12, 0.05, 1.7));
@@ -87,7 +87,7 @@ const BEDS: Record<Theme | "unknown", Bed> = {
     other: [43, 50, 57],
     lid: 560,
     air: { freq: 380, q: 0.7, gain: 0.050 },
-    every: [5, 13],
+    every: [6, 18],
     detail: drip,
   },
 };

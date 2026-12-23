@@ -66,6 +66,39 @@ describe("movement", () => {
     expect(sim.view.gufi.y).toBe(0);
   });
 
+  it("the quickest tap still gives a jump that clears low sparks", () => {
+    const sim = createSim(flat());
+    let top = 0;
+    for (let i = 0; i < 60; i++) {
+      step(sim, i === 0 ? JUMP : NO_INPUT);
+      top = Math.max(top, sim.view.gufi.y);
+    }
+    expect(top).toBeGreaterThan(0.6);
+  });
+
+  it("takes a moment to get going and to stop, and a hard landing costs speed", () => {
+    const sim = createSim(flat());
+    run(sim, RIGHT, 0.1);
+    expect(sim.view.gufi.vx).toBeLessThan(2);
+    run(sim, RIGHT, 0.5);
+    expect(sim.view.gufi.vx).toBeCloseTo(4.4);
+    run(sim, NO_INPUT, 0.1);
+    expect(sim.view.gufi.vx).toBeGreaterThan(1.5);
+    Object.assign(sim.view.gufi, { y: 3, vx: 4.4, vy: 0, grounded: false });
+    while (!sim.view.gufi.grounded) step(sim, RIGHT);
+    expect(sim.view.gufi.vx).toBeLessThan(3);
+  });
+
+  it("low sparks can be jumped, with room for a person's timing", () => {
+    let cleared = 0;
+    for (let at = -3; at < 0; at += 4.4 / 60) {
+      const sim = createSim(flat({ start: { x: -8, y: 0 }, hazards: [{ id: "s", kind: "sparks", x: 0, y: 0, w: 0.9, h: 0.5 }] }));
+      while (!sim.view.gufi.dead && sim.view.gufi.x < 3) step(sim, { ...RIGHT, jump: sim.view.gufi.x > at });
+      if (!sim.view.gufi.dead) cleared++;
+    }
+    expect(cleared).toBeGreaterThanOrEqual(11); // frames: ~180 ms
+  });
+
   it("records the landing", () => {
     const sim = createSim(flat());
     run(sim, JUMP, 1);
@@ -139,7 +172,7 @@ describe("first level", () => {
     const sim = createSim(FIRST_LEVEL);
     sim.boxes[0].x = 29.6;
     place(sim, 30.2, 1.2);
-    for (let i = 0; i < 90; i++) step(sim, { left: false, right: i > 12, jump: i < 40 });
+    for (let i = 0; i < 90; i++) step(sim, { left: false, right: i > 6, jump: i < 40 });
     expect(sim.view.tokens.find((t) => t.id === "t3")?.taken).toBe(true);
   });
 

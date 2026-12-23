@@ -475,7 +475,7 @@ export default function MascotScene(scene: SceneProps) {
             <DepthShade th={scene.th} layout={scene.layout} />
             {plush}
             <Switch3D dark={scene.dark} still={scene.still} />
-            <SmashedSwitch dark={scene.dark} />
+            {!scene.still && <SmashedSwitch dark={scene.dark} />}
             <FooterGufi still={scene.still} />
           </Overlays>
         </>

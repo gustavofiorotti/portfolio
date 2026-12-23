@@ -1,7 +1,7 @@
 import { bell, clamp, GLASS, hiss, hz, METAL, spot, tone, vary, type Stage } from "./synth";
 import { say } from "./voices";
 
-// Who lives in the depot: lost cursors, like moths, and the drafts nobody chose. Nobody says a word.
+// Who lives in the depot: lost cursors, like moths, and the drafts: Bobbys that were not chosen. Nobody says a word.
 
 /** A cursor beats its little wings: dry ticks, faster and then slower, and a blip like a click. */
 export function flutter(s: Stage, out: AudioNode, at: number, scared = false) {
@@ -16,8 +16,8 @@ export function flutter(s: Stage, out: AudioNode, at: number, scared = false) {
   tone(s, out, { at: t, type: "triangle", freq: f, to: f * (scared ? 1.35 : 0.8), glide: 0.04, gain: 0.03, attack: 0.002, decay: 0.05 });
 }
 
-/** Each draft has its own throat: how high, and how round. */
-const THROATS = [{ pitch: 420, mouth: 760 }, { pitch: 250, mouth: 520 }, { pitch: 720, mouth: 1200 }];
+/** Each draft has nearly Bobby's throat (235 Hz, round): one a little higher, one tired, one very small. */
+const THROATS = [{ pitch: 290, mouth: 660 }, { pitch: 205, mouth: 500 }, { pitch: 430, mouth: 860 }];
 const throat = (who: number) => THROATS[Math.abs(who) % THROATS.length];
 
 /** peek: a question, half hidden. flee: a squeak and small feet going away. help: an effort, and "there!". glad: two notes together. */

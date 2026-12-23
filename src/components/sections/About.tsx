@@ -10,7 +10,7 @@ const skills = ["languages", "frontend", "backend", "infra", "ai"] as const;
 const bio = "mx-0 mt-0 text-[25px] leading-[1.38] font-medium tracking-[-0.02em] max-[720px]:text-[22px]";
 
 function Tile({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div data-bobby-block className={`rounded-[22px] border border-line bg-surface p-[22px] ${className}`}>{children}</div>;
+  return <div data-bobby-block className={`reveal reveal-stacked rounded-[22px] border border-line bg-surface p-[22px] ${className}`}>{children}</div>;
 }
 
 /** About: short bio, lit word by word with the scroll, plus a bento with education, English, certification, base and skills. */
@@ -44,7 +44,7 @@ export async function About({ locale }: { locale: Locale }) {
             </div>
           </Tile>
 
-          <div data-bobby-block className="flex flex-col justify-between gap-[18px] rounded-[22px] bg-fg p-[22px] text-bg max-[420px]:col-span-2">
+          <div data-bobby-block className="reveal reveal-stacked flex flex-col justify-between gap-[18px] rounded-[22px] bg-fg p-[22px] text-bg max-[420px]:col-span-2">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <ellipse cx="12" cy="5.5" rx="8" ry="3" />
               <path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />

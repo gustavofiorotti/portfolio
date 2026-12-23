@@ -71,15 +71,18 @@ export function Projects() {
       {shown.length > 0 ? (
         <div className="@container/projects grid grid-cols-[repeat(auto-fill,minmax(min(100%,480px),1fr))] gap-6">
           {shown.map((project, i) => (
-            // the entry animation lives on this wrapper, never on the card that tilts
-            <motion.div
-              key={`${version}-${project.id}`}
-              initial={animateEntry ? ENTER : false}
-              animate={SHOWN}
-              transition={{ duration: 0.55, ease: EASE, delay: i * 0.06 }}
-            >
-              <ProjectCard project={project} />
-            </motion.div>
+            // each entry animation has its own wrapper (scroll outside, filter change inside), never
+            // the card that tilts
+            <div key={`${version}-${project.id}`} className="reveal">
+              <motion.div
+                className="h-full"
+                initial={animateEntry ? ENTER : false}
+                animate={SHOWN}
+                transition={{ duration: 0.55, ease: EASE, delay: i * 0.06 }}
+              >
+                <ProjectCard project={project} />
+              </motion.div>
+            </div>
           ))}
         </div>
       ) : (

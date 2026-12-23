@@ -1,10 +1,35 @@
 /* Styles for the Projects, Experience and About sections (direction A mockup). Tokens live in globals.css. */
-/* Sections rise softly as they enter the viewport (scroll-driven, no JS). */
+/* Sections rise softly as they enter the viewport (scroll-driven, no JS). The end is a share of the
+   screen, not of the block: with "cover 22%" a block taller than the screen (Sobre on phones) was
+   still see-through with its top near the middle of the screen.
+   Glass (backdrop-filter) takes the class itself, never a wrapper: an animated opacity around it
+   cuts it off from the page behind, and the blur is gone for good. */
 @supports (animation-timeline: view()) {
   .reveal {
     animation: section-rise linear both;
     animation-timeline: view();
-    animation-range: entry 0% cover 22%;
+    animation-range: entry 0% cover 22vh;
+  }
+  /* the credits sit close to the page's end: capped, so they are done before the scroll runs out */
+  .site-credits-text.reveal {
+    animation-range-end: cover min(22vh, 180px);
+  }
+  /* the Gufi is the page's last thing: he rises inside his stage (which cuts him, so the page never
+     grows) and is done when it is all on screen. The stage clips, so it has to lend its timeline */
+  .gufi-stage {
+    view-timeline: --gufi-stage;
+  }
+  .gufi-still {
+    animation: section-rise linear both;
+    animation-timeline: --gufi-stage;
+    animation-range: entry 0% entry 100%;
+  }
+}
+/* Sobre's tiles rise on their own only where they stack under the text; beside it (from 996 px)
+   they come with the card. */
+@media (min-width: 996px) {
+  .reveal.reveal-stacked {
+    animation: none;
   }
 }
 @keyframes section-rise {
@@ -159,6 +184,7 @@
     transition: none;
   }
   .reveal,
+  .gufi-still,
   .course-shine,
   .course-tip,
   .base-pulse,

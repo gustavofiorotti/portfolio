@@ -78,8 +78,10 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
   return sim;
 }
 
-/** Copy for the renderer: the simulation mutates its own view. */
-export const snapshot = (sim: Sim): GameView => structuredClone(sim.view);
+/** Copy for the renderer. Only these change in place: `publish` makes every other list anew each step. */
+export const snapshot = ({ view }: Sim): GameView => ({
+  ...view, gufi: { ...view.gufi }, bobby: { ...view.bobby }, tokens: view.tokens.map((t) => ({ ...t })),
+});
 
 export const tokensTaken = (sim: Sim) => sim.view.tokens.filter((t) => t.taken).length;
 
@@ -263,7 +265,7 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
 function finish(sim: Sim) {
   const { gufi, bobby } = sim.view;
   if (sim.endingFor === null) {
-    if (gufi.grounded && Math.abs(gufi.x - sim.level.bobby.x) < T.BOBBY_REACH) {
+    if (gufi.grounded && Math.abs(gufi.x - sim.level.bobby.x) < T.BOBBY_REACH && Math.abs(gufi.y - sim.level.bobby.y) < T.CHECKPOINT_REACH) {
       sim.endingFor = 0;
       bobby.joy = tokensTaken(sim) / Math.max(1, sim.level.tokens.length);
     }

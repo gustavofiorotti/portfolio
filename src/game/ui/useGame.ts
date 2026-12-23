@@ -12,6 +12,7 @@ import { createRenderer } from "../render";
 import { readProgress, writeProgress, type Progress } from "./progress";
 
 const MAX_DPR = 1.5;
+const CONTEXT_MAX_MS = 5000;
 
 type Options = {
   dark: boolean;
@@ -149,6 +150,19 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     const onHide = () => { if (document.hidden && live.current.ready) controls.current?.pause(true); };
     document.addEventListener("visibilitychange", onHide);
 
+    // the graphics card let go of the canvas (iOS does, short of memory): wait for it, not for long
+    let lostFor: ReturnType<typeof setTimeout> | undefined;
+    const onLost = () => {
+      controls.current?.pause(true);
+      lostFor = setTimeout(() => live.current.onFail(), CONTEXT_MAX_MS);
+    };
+    const onRestored = () => {
+      clearTimeout(lostFor);
+      controls.current?.pause(false);
+    };
+    el.addEventListener("webglcontextlost", onLost);
+    el.addEventListener("webglcontextrestored", onRestored);
+
     let prepared = false;
     let gone = false;
     Promise.resolve(renderer.prepare?.()).then(
@@ -230,6 +244,9 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       gone = true;
       cancelAnimationFrame(frame);
       size.disconnect();
+      clearTimeout(lostFor);
+      el.removeEventListener("webglcontextlost", onLost);
+      el.removeEventListener("webglcontextrestored", onRestored);
       unbind();
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onHide);

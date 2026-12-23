@@ -4,7 +4,7 @@ import { createClock } from "../core/loop";
 import { createSim, NO_INPUT, respawn, snapshot, step, tokensTaken, type Input } from "../core/sim";
 import { bindKeyboard } from "../input/keyboard";
 import { FIRST_LEVEL } from "../levels/first";
-import { createSketchRenderer } from "./sketch-renderer";
+import { createRenderer } from "../render";
 
 const MAX_DPR = 1.5;
 
@@ -37,7 +37,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       sim.checkpoint = Math.min(checkpoint, FIRST_LEVEL.checkpoints.length - 1);
       respawn(sim);
     }
-    const renderer = createSketchRenderer(el, FIRST_LEVEL, {
+    const renderer = createRenderer(el, FIRST_LEVEL, {
       quality: window.matchMedia("(pointer: coarse)").matches ? "low" : "high",
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });

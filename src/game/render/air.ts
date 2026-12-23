@@ -33,6 +33,8 @@ export function airUniforms(cookie: Cookie, noise: THREE.Texture, shadow: THREE.
     /** Where Gufi is: across and up the screen (0..1), the screen's aspect, and his world x. The light comes back from him outwards. */
     uDawn: { value: new THREE.Vector4(0.5, 0.5, 1, 0) },
     uDark: { value: new THREE.Vector4(0, 1, 0, 0) },
+    /** Which way it runs: 1 = comes from the left. */
+    uDarkWay: { value: 1 },
   };
 }
 
@@ -148,19 +150,30 @@ export const AIR = /* glsl */ `
   }
 
   uniform vec4 uDark;
+  uniform float uDarkWay;
   // what is left of the light at this pixel: nothing behind the front, a torn, crawling edge, and a
   // stretch ahead of it where the light already falters
   float spared(vec2 screen) {
     if (uDark.z <= 0.0) return 1.0;
-    float d = (screen.x - uDark.x) * uDark.y;
+    float d = (screen.x - uDark.x) * uDark.y * uDarkWay;
     vec2 q = vec2(uDark.w + screen.x * uDark.y, screen.y * 6.0);
     float slow = texture2D(uNoise, q * vec2(0.05, 0.07) + vec2(uTime * 0.03, uTime * 0.05)).g;
     float fine = texture2D(uNoise, q * vec2(0.16, 0.05) + vec2(uTime * 0.16, -uTime * 0.04)).r;
     // it reaches further along the ceiling and the floor than through the middle
-    float reach = (slow - 0.5) * 5.0 + (fine - 0.5) * 2.6 + pow(abs(screen.y - 0.5) * 2.0, 2.0) * 1.5;
+    float reach = (slow - 0.5) * 5.0 + (fine - 0.5) * 2.6 + pow(abs(screen.y - 0.5) * 2.0, 3.0) * (5.0 + slow * 5.0);
     float k = smoothstep(-0.9, 2.2, d - reach);
     float falter = 1.0 - 0.38 * exp(-max(d, 0.0) * 0.4) * step(0.5, fract(sin(floor(uTime * 13.0) * 12.9898) * 43758.5453));
-    return mix(1.0, mix(0.012, 1.0, k * k) * falter, uDark.z);
+    // and the lights ahead of it already fail
+    float fear = 1.0 - 0.45 * exp(-max(d, 0.0) * 0.09);
+    return mix(1.0, mix(0.012, 1.0, k * k) * falter * fear, uDark.z);
+  }
+  // what it has cleaned away: only a pale line is left round where each thing stood
+  vec3 outline(vec3 n) {
+    if (uDark.z <= 0.0) return vec3(0.0);
+    vec2 screen = gl_FragCoord.xy / uView;
+    float gone = smoothstep(0.5, -2.5, (screen.x - uDark.x) * uDark.y * uDarkWay);
+    float edge = smoothstep(0.25, 0.55, n.z) * smoothstep(0.98, 0.85, n.z);
+    return vec3(0.34, 0.37, 0.4) * edge * gone * uDark.z;
   }
 
   vec4 finishAt(vec3 col, float alpha, float power) {

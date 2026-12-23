@@ -15,14 +15,14 @@ const BOWL: Paint = { color: "#a08a76", shine: 0.5, wear: 0.6 };
 const WALL: Paint = { color: "#b3a690", shine: 0.3, wear: 0.8 };
 const BULB: Paint = { color: "#ffc37a", glow: 1.5 };
 
-type Trace = Extract<Extra, { kind: "trace" }>;
-type Draw = (stage: Stage, e: Trace) => void;
+type Trace = Extra & { kind: keyof typeof DRAW };
+type Draw = (stage: Stage, e: Extra) => void;
 
-/** Two dents the size of his fist in a sheet of metal; `y` is their middle. */
+/** Two dents the size of his fist in a sheet of metal; `y` is the floor under it. */
 const punch: Draw = ({ near, rnd }, e) => {
-  near.slab(2.1, 1.7, 0.16, 0.08, PLATE, { x: e.x, y: e.y, z: Z, rz: 0.03 });
+  near.slab(2.1, 1.7, 0.16, 0.08, PLATE, { x: e.x, y: e.y + 1.35, z: Z, rz: 0.03 });
   for (const [dx, dy, r] of [[-0.35, 0.18, 0.34], [0.5, -0.22, 0.27]]) {
-    const x = e.x + dx, y = e.y + dy;
+    const x = e.x + dx, y = e.y + 1.35 + dy;
     near.add(new THREE.CircleGeometry(r, 9), DENT, { x, y, z: Z + 0.1, rz: rnd.range(0, 1) });
     near.add(new THREE.TorusGeometry(r, 0.045, 5, 11), { color: "#8b8f8a", shine: 0.6, wear: 0.4 }, { x, y, z: Z + 0.1 });
     // cracks, each its own length
@@ -43,14 +43,14 @@ function tuft({ near, rnd }: Stage, x: number, y: number, z: number, many: numbe
 
 const fur: Draw = (stage, e) => {
   const { near } = stage;
-  near.cylinder(0.025, 0.3, DENT, { x: e.x, y: e.y + 0.3, z: Z + 0.75, rx: Math.PI / 2 });
-  near.slab(0.16, e.y + 0.7, 0.12, 0.03, PLATE, { x: e.x, y: (e.y + 0.7) / 2, z: Z + 0.55 });
-  tuft(stage, e.x, e.y + 0.3, Z + 0.82, 44, -2.6, -0.5);
+  near.cylinder(0.025, 0.3, DENT, { x: e.x, y: e.y + 1.4, z: Z + 0.75, rx: Math.PI / 2 });
+  near.slab(0.16, 1.8, 0.12, 0.03, PLATE, { x: e.x, y: e.y + 0.9, z: Z + 0.55 });
+  tuft(stage, e.x, e.y + 1.4, Z + 0.82, 44, -2.6, -0.5);
 };
 
 /** Where he used to sleep: a nook with a round hollow just his size, and nobody in it. */
 const niche: Draw = (stage, e) => {
-  const { near } = stage, r = 0.92, foot = e.y - 0.6;
+  const { near } = stage, r = 0.92, foot = e.y;
   near.slab(3.2, 2.9, 0.3, 0.2, WALL, { x: e.x, y: foot + 1.45, z: Z + 0.1 });
   near.add(new THREE.CircleGeometry(r, 32), DENT, { x: e.x, y: foot + 1.05, z: Z + 0.27 });
   near.add(new THREE.TorusGeometry(r, 0.09, 8, 36), { color: "#80786c", shine: 0.4, wear: 0.8 }, { x: e.x, y: foot + 1.05, z: Z + 0.28 });
@@ -72,15 +72,15 @@ const bowl: Draw = ({ near, rnd }, e) => {
   for (let i = 0; i < 5; i++) near.cylinder(0.05, 0.012, DENT, { x: e.x + 0.6 + i * 0.26, y: e.y + 0.008, z: -2.1 + (i % 2 ? 0.1 : -0.1) + rnd.range(-0.03, 0.03) }, 0.05, 8);
 };
 
-const DRAW: Record<Trace["act"], Draw> = { punch, fur, niche, lamp, bowl };
+const DRAW = { "punch-mark": punch, "fur-scrap": fur, niche, lamp, bowl };
 
 /** What Bobby left on his way: first the anger, then who he looks after. Returns the lights. */
 export function bobbySigns(stage: Stage): Glow[] {
   const glows: Glow[] = [];
-  for (const e of extrasOf(stage.level, "trace")) {
+  for (const e of extrasOf(stage.level, ...(Object.keys(DRAW) as Trace["kind"][]))) {
     if (e.x < stage.section.fromX || e.x >= stage.section.toX) continue;
-    DRAW[e.act](stage, e);
-    if (e.act === "lamp") glows.push({ x: e.x, y: e.y + 0.3, z: LAMP_Z + 0.3 });
+    DRAW[e.kind](stage, e);
+    if (e.kind === "lamp") glows.push({ x: e.x, y: e.y + 0.3, z: LAMP_Z + 0.3 });
   }
   return glows;
 }

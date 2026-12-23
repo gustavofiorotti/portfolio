@@ -58,10 +58,13 @@ function corners(w: number, h: number, r: number, steps: number) {
 export class Builder {
   private parts: Part[] = [];
 
+  /** `lift`: everything is drawn this much higher than asked. */
+  constructor(private readonly lift = 0) {}
+
   /** Puts raw arrays in place. They are copied, never kept. */
   private put(position: ArrayLike<number>, normal: ArrayLike<number>, index: ArrayLike<number> | null, paint: Paint, place: Place): this {
     const { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = place;
-    matrix.compose(at.set(x, y, z), quat.setFromEuler(euler.set(rx, ry, rz)), size.setScalar(s));
+    matrix.compose(at.set(x, y + this.lift, z), quat.setFromEuler(euler.set(rx, ry, rz)), size.setScalar(s));
     const m = matrix.elements;
     const n = flat.setFromMatrix4(matrix).elements;
     const count = position.length;

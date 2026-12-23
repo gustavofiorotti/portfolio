@@ -1,20 +1,19 @@
 import * as THREE from "three";
-import type { Extra, GameView, LevelData } from "../core/types";
+import type { GameView, LevelData } from "../core/types";
 import type { AirUniforms } from "./air";
 import { extrasOf } from "./cast";
 import { Character } from "./character";
 import { blink, moveFace, newFace, type Face } from "./face";
 
 /**
- * The drafts: versions of the two of them that were never used. They are only seen at the back,
+ * The drafts: earlier versions of Bobby, never used, that he looks after in secret. They are only seen at the back,
  * in what little light there is. First they run from Gufi, then they peek, then one of them helps.
  */
-type Draft = Extract<Extra, { kind: "draft" }>;
-type Kind = Draft["act"];
+type Kind = "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home";
 const CREAM = 0, GREY = 1, TINY = 2;
-const WHO: Record<Kind, number[]> = { flee: [CREAM], cross: [TINY], peek: [GREY], help: [GREY], run: [GREY, CREAM, TINY], gather: [CREAM, TINY, GREY] };
+const WHO: Record<Kind, number[]> = { "draft-flee": [CREAM], "draft-cross": [TINY], "draft-peek": [GREY], "draft-help": [GREY], "draft-run": [GREY, CREAM, TINY], "draft-home": [CREAM, TINY, GREY] };
 /** How close Gufi is when each scene begins. */
-const REACH: Record<Kind, number> = { flee: 4.5, cross: 7, peek: 9, help: 4.2, run: 6, gather: 9 };
+const REACH: Record<Kind, number> = { "draft-flee": 4.5, "draft-cross": 7, "draft-peek": 9, "draft-help": 4.2, "draft-run": 6, "draft-home": 9 };
 
 /** The strip they live on, behind the path, and where they drop out of sight past its far edge. */
 const Z = -3.3;
@@ -44,14 +43,14 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
     s.seen = k > 0.01;
   };
   switch (kind) {
-    case "flee":
+    case "draft-flee":
       // caught in the open: a jump, a look, and gone
       s.yaw = look;
       s.mood = "scared";
       if (t < 0.75) s.hop = Math.sin(Math.min(1, t / 0.35) * Math.PI) * 0.5;
       else run(at.x, t - 0.75, 0.7, 5);
       break;
-    case "cross": {
+    case "draft-cross": {
       const k = smooth(0, 0.7, t) * (1 - smooth(4.1, 4.8, t));
       Object.assign(s, climb(k, at.y));
       s.x = at.x + 4 - t * 1.7;
@@ -60,7 +59,7 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
       s.seen = k > 0.01;
       break;
     }
-    case "peek": {
+    case "draft-peek": {
       // only its eyes over the edge; too close, and it ducks
       const up = smooth(0.2, 1.1, t) * (away === null ? 1 : 1 - smooth(0, 0.25, away));
       s.y = at.y - 1.5 + up * 0.95;
@@ -69,7 +68,7 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
       s.seen = up > 0.02;
       break;
     }
-    case "help": {
+    case "draft-help": {
       const k = smooth(0, 0.8, t) * (away === null ? 1 : 1 - smooth(1.2, 1.9, away));
       Object.assign(s, climb(k, at.y));
       // two jumps on the plate, and it stays there
@@ -79,11 +78,11 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
       s.seen = k > 0.01;
       break;
     }
-    case "run":
+    case "draft-run":
       run(at.x - n * 1.5, t - n * 0.12, 1.9 + n * 0.1, 5.2 - n * 0.25);
       s.mood = "scared";
       break;
-    case "gather": {
+    case "draft-home": {
       // one after another, each to its place at the table
       const c = t - 0.8 - n * 1.1;
       const k = smooth(0, 0.9, c);
@@ -100,7 +99,6 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
 }
 
 type Scene = { x: number; y: number; kind: Kind; who: number[]; /** He is through past here. */ past: number; t: number | null; away: number | null };
-const NAMES = { cream: CREAM, grey: GREY, small: TINY };
 
 export class Drafts {
   readonly group = new THREE.Group();
@@ -110,15 +108,15 @@ export class Drafts {
   private readonly scenes: Scene[];
 
   constructor(level: LevelData, air: AirUniforms, strands: number) {
-    this.scenes = extrasOf(level, "draft").map(({ x, y, act: kind, who, door }) => {
-      const way = level.doors.find((d) => d.id === door);
-      return { x, y, kind, who: who ? [NAMES[who]] : WHO[kind], past: way ? way.x + way.w + 0.6 : x, t: null, away: null };
+    this.scenes = extrasOf(level, "draft-flee", "draft-cross", "draft-peek", "draft-help", "draft-run", "draft-home").map(({ x, y, kind }) => {
+      const way = kind === "draft-help" ? level.doors.find((d) => d.opensNear !== undefined && Math.abs(d.x - x) < 8) : undefined;
+      return { x, y, kind, who: WHO[kind], past: way ? way.x + way.w + 0.6 : x, t: null, away: null };
     });
     if (!this.scenes.length) return;
     const looks = [
-      { color: "#8d8371", height: 1.15, seed: 31 },
-      { color: "#54575a", height: 1.3, seed: 47 },
-      { color: "#7c6f66", height: 0.55, seed: 59 },
+      { color: "#9c7f69", height: 1.15, seed: 31 },
+      { color: "#625651", height: 1.3, seed: 47 },
+      { color: "#94634b", height: 0.55, seed: 59 },
     ];
     for (const [i, l] of looks.entries()) {
       const c = new Character(air, { ...l, eyes: "#d8d2c2", eyeGlow: 0.35, strands, fill: 0.05 });
@@ -136,19 +134,19 @@ export class Drafts {
     for (const c of this.who) c.group.visible = false;
     for (const s of this.scenes) {
       // sent back before it: the scene is still to come
-      if (cut && g.x < s.x - 3) s.t = s.away = null;
-      const ready = s.kind === "gather" ? next.bobby.mood !== "sad" : g.x > s.x - REACH[s.kind] && g.x < s.x + REACH[s.kind];
+      if (cut && s.t !== null && s.t < 12) s.t = s.away = null;
+      const ready = s.kind === "draft-home" ? next.bobby.mood !== "sad" : Math.abs(g.y - s.y) < 6 && Math.abs(g.x - s.x) < REACH[s.kind];
       if (s.t === null) {
         if (!ready || g.dead) continue;
         s.t = 0;
       }
       s.t += dt;
-      const done = s.kind === "peek" ? Math.abs(g.x - s.x) < 2.4 : s.kind === "help" && g.x > s.past;
+      const done = s.kind === "draft-peek" ? Math.abs(g.x - s.x) < 2.4 : s.kind === "draft-help" && g.x > s.past;
       if (s.away !== null) s.away += dt;
       else if (done) s.away = 0;
       if (Math.abs(g.x - s.x) > 24) continue;
       // no running about with reduced motion: those who stay are simply there
-      if (still && (s.kind === "flee" || s.kind === "cross" || s.kind === "run")) continue;
+      if (still && (s.kind === "draft-flee" || s.kind === "draft-cross" || s.kind === "draft-run")) continue;
       s.who.forEach((id, n) => {
         const p = act(s.kind, s, n, still ? 60 : s.t!, still ? null : s.away, g.x);
         if (!p.seen) return;

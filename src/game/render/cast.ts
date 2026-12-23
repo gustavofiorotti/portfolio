@@ -1,7 +1,5 @@
-import type { Extra, LevelData } from "../core/types";
+import type { Extra, ExtraKind, LevelData } from "../core/types";
 
-type Kind = Extra["kind"];
-
-/** The figures of one kind (`LevelData.extras`): only drawn, they never touch the game. */
-export const extrasOf = <K extends Kind>(level: LevelData, kind: K): Extract<Extra, { kind: K }>[] =>
-  (level.extras ?? []).filter((e): e is Extract<Extra, { kind: K }> => e.kind === kind);
+/** The figures of these kinds (`LevelData.extras`): only drawn, they never touch the game. */
+export const extrasOf = <K extends ExtraKind>(level: LevelData, ...kinds: K[]) =>
+  (level.extras ?? []).filter((e): e is Extra & { kind: K } => (kinds as ExtraKind[]).includes(e.kind));

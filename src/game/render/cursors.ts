@@ -1,11 +1,12 @@
 import * as THREE from "three";
-import type { Extra, GameView, LevelData } from "../core/types";
+import type { GameView, LevelData } from "../core/types";
 import { Builder } from "./builder";
 import { extrasOf } from "./cast";
 import { random } from "./random";
 
-type Kind = Extract<Extra, { kind: "cursor" }>["act"];
-const MANY: Record<Kind, number> = { sleep: 1, hover: 5, rise: 4, flee: 4, follow: 1, gather: 9 };
+const MANY = { "cursor-asleep": 1, "cursor-light": 5, "cursor-wind": 4, "cursor-flee": 4, "cursor-follow": 1, "cursor-home": 9 };
+type Kind = keyof typeof MANY;
+const KINDS = Object.keys(MANY) as Kind[];
 
 type Cursor = { mesh: THREE.Mesh; kind: Kind; home: THREE.Vector3; at: THREE.Vector3; v: THREE.Vector3; seed: number; awake: boolean; since: number };
 
@@ -31,13 +32,13 @@ export class Cursors {
 
   constructor(level: LevelData, world: THREE.Material) {
     const rnd = random(505);
-    for (const e of extrasOf(level, "cursor")) {
-      const kind = e.act;
+    for (const e of extrasOf(level, ...KINDS)) {
+      const kind = e.kind;
       for (let i = 0; i < (e.count ?? MANY[kind]); i++) {
         const mesh = new THREE.Mesh(this.geometry, world);
         mesh.scale.setScalar(rnd.range(0.85, 1.25));
-        const wide = kind === "sleep" ? 0.55 : 0;
-        const home = new THREE.Vector3(e.x + i * wide, e.y, kind === "sleep" || kind === "follow" ? -0.9 : rnd.range(-2.2, -0.9));
+        const wide = kind === "cursor-asleep" ? 0.55 : 0;
+        const home = new THREE.Vector3(e.x + i * wide, e.y, kind === "cursor-asleep" || kind === "cursor-follow" ? -0.9 : rnd.range(-2.2, -0.9));
         this.group.add(mesh);
         this.all.push({ mesh, kind, home, at: home.clone(), v: new THREE.Vector3(), seed: rnd() * 40, awake: false, since: 0 });
       }
@@ -48,15 +49,16 @@ export class Cursors {
     const g = next.gufi;
     const step = Math.min(dt, 0.05);
     for (const c of this.all) {
-      const near = Math.abs(c.home.x - watched);
-      const busy = c.kind === "follow" && c.awake;
+      // on another floor is as good as far away
+      const near = Math.abs(c.home.y - g.y) > 7 && watched === g.x ? 99 : Math.abs(c.home.x - watched);
+      const busy = c.kind === "cursor-follow" && c.awake;
       // far away nobody sees them: they wait at home
       if (near > 26 && !busy) {
         c.mesh.visible = false;
-        if (g.x < c.home.x) this.settle(c);
+        if (c.since > 8) this.settle(c);
         continue;
       }
-      if (cut && g.x < c.home.x) this.settle(c);
+      if (cut && c.since < 12) this.settle(c);
       c.since += step;
       c.mesh.visible = true;
       const t = time + c.seed;
@@ -64,44 +66,45 @@ export class Cursors {
       let pace = 3.2;
       const { want } = this;
       switch (c.kind) {
-        case "sleep":
+        case "cursor-asleep":
           if (!c.awake && near < 3) this.wake(c);
           flying = c.awake;
           // up and away, ahead of him and into the haze
           want.set(c.home.x + 3 + c.since * 4.5, c.home.y + 1.5 + c.since * 1.6, -2.5 - c.since);
           c.mesh.visible = !c.awake || c.since < 4;
           break;
-        case "follow":
+        case "cursor-follow":
           if (!c.awake && near < 2.2) this.wake(c);
           flying = c.awake;
           want.set(g.x - g.facing * 0.9 + Math.sin(t * 0.9) * 0.35, g.y + 1.45 + Math.sin(t * 1.7) * 0.2, -0.4);
           break;
-        case "rise": {
+        case "cursor-wind": {
           const up = (t * 1.5) % 5.5;
           want.set(c.home.x + Math.sin(t * 2.1) * 0.5, c.home.y + up, c.home.z);
           if (up < 0.15) c.at.copy(want); // back under the grate
           pace = 8;
           break;
         }
-        case "flee": {
-          const from = next.dark ? next.dark.x : -Infinity;
-          if (!c.awake && from > c.home.x - 13) this.wake(c);
+        case "cursor-flee": {
+          const { dark } = next;
+          const way = dark?.dir ?? 1;
+          if (!c.awake && dark && (c.home.x - dark.x) * way < 13) this.wake(c);
           flying = c.awake;
-          want.set(c.home.x + c.since * 6.2, c.home.y + 0.7 + Math.sin(t * 3) * 0.4, c.home.z);
+          want.set(c.home.x + way * c.since * 6.2, c.home.y + 0.7 + Math.sin(t * 3) * 0.4, c.home.z);
           c.mesh.visible = !c.awake || c.since < 6;
           pace = 5;
           break;
         }
         default: {
           // round and round a light, each on its own uneven orbit
-          const r = 0.55 + (c.seed % 1) * 0.7 + (c.kind === "gather" ? 0.8 : 0);
-          const shy = near < 1.5 && c.kind === "hover" ? 1.5 : 1;
+          const r = 0.55 + (c.seed % 1) * 0.7 + (c.kind === "cursor-home" ? 0.8 : 0);
+          const shy = near < 1.5 && c.kind === "cursor-light" ? 1.5 : 1;
           want.set(c.home.x + Math.sin(t * 1.3) * r * shy + Math.sin(t * 3.1) * 0.16, c.home.y + Math.sin(t * 1.9 + 1) * r * 0.6 * shy + Math.cos(t * 2.7) * 0.12, c.home.z + Math.cos(t * 1.3) * 0.5);
         }
       }
       if (still) {
         flying = false;
-        c.mesh.visible = !c.awake || c.kind === "follow";
+        c.mesh.visible = !c.awake || c.kind === "cursor-follow";
       }
       if (flying) {
         c.v.addScaledVector(want.sub(c.at), pace * pace * step).multiplyScalar(Math.exp(-pace * 1.5 * step));

@@ -10,6 +10,8 @@ export type Stage = {
   /** Behind it, fading into the haze: only receives light. */
   far: Builder;
   rnd: Random;
+  /** Height of the ceiling over the section's own floor, which is 0 here (scenery/index.ts lifts it). */
+  ceiling: number;
   /** Top of the ground at `x`, or null over a pit. */
   floorAt(x: number): number | null;
 };

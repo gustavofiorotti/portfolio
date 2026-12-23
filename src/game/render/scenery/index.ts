@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { LevelData, Section } from "../../core/types";
 import { Builder } from "../builder";
+import { CEILING } from "../cookie";
 import { random } from "../random";
 import { CASTS } from "../shadow";
 import { bobbyCorner } from "./bobby-corner";
@@ -33,18 +34,24 @@ export function buildScenery(level: LevelData, material: THREE.Material): Scener
   const wide = padded(level);
   const pieces: (() => void)[] = [];
   wide.sections.forEach((section: Section, i) => {
-    const stage: Stage = { level: wide, section, near: new Builder(), far: new Builder(), rnd: random(100 + i * 13), floorAt: floorOf(wide) };
+    const base = baseOf(level, level.sections[i]);
+    const own = base ? lowered(wide, base) : wide;
+    const top = Math.max(0, ...own.solids.filter((o) => o.x < section.toX && o.x + o.w > section.fromX && o.kind !== "wall").map((o) => o.y + o.h));
+    const stage: Stage = { level: own, section, near: new Builder(base), far: new Builder(base), rnd: random(100 + i * 13), ceiling: Math.max(CEILING, top + 12), floorAt: floorOf(own) };
+    const up = <T extends { y: number }>(all: T[]) => all.map((o) => ({ ...o, y: o.y + base }));
     pieces.push(
       () => ground(stage),
-      () => void glows.push(...bobbySigns(stage)),
+      () => void glows.push(...up(bobbySigns(stage))),
       () => {
         if (section.theme === "under-page") underPage(stage);
         else if (section.theme === "card-depot") cardDepot(stage);
-        else if (section.theme === "fuse-room") glows.push(...fuseRoom(stage));
+        else if (section.theme === "fuse-room") glows.push(...up(fuseRoom(stage)));
         else bobbyCorner(stage);
       },
       () => {
-        if (section.theme !== "bobby-corner") relics(stage, order, watchers);
+        const seen: Watcher[] = [];
+        if (section.theme !== "bobby-corner") relics(stage, order, seen);
+        watchers.push(...up(seen));
       },
     );
     for (const [set, casts] of [[stage.near, true], [stage.far, false]] as const) pieces.push(() => {
@@ -59,6 +66,18 @@ export function buildScenery(level: LevelData, material: THREE.Material): Scener
     });
   });
   return { group, pieces, glows, watchers, dispose: () => geometries.forEach((g) => g.dispose()) };
+}
+
+/** Height of the floor a section starts on. */
+export function baseOf(level: LevelData, section: Section): number {
+  const first = level.solids.find((s) => s.kind === "ground" && s.x <= section.fromX + 0.5 && s.x + s.w > section.fromX + 0.5);
+  return first ? first.y + first.h : 0;
+}
+
+/** The same level seen from a floor `by` meters up. */
+function lowered(level: LevelData, by: number): LevelData {
+  const down = <T extends { y: number }>(all: T[]) => all.map((o) => ({ ...o, y: o.y - by }));
+  return { ...level, solids: down(level.solids), extras: down(level.extras ?? []) };
 }
 
 /** The first and last floors run on past the ends of the level: only the drawing, never the collision. */

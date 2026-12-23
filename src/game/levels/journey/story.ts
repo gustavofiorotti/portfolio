@@ -1,0 +1,31 @@
+import type { Extra, ExtraKind, LevelData } from "../../core/types";
+
+type Sign = [kind: ExtraKind, x: number, y: number, count?: number];
+
+/**
+ * What the place tells without a word, act by act, in each act's own x and y. The whole of it is in
+ * portfolio-materiais/jogo/historia.md: a store of what the site threw away, the dark that comes to
+ * clean it, and who used to look after it. Nothing here changes how the game is played.
+ */
+const STORY: Record<string, Sign[]> = {
+  "under-page": [["cable-spark", 30, 3], ["cursor-asleep", 62.6, 0], ["lamp", 74, 0]],
+  "card-depot": [["draft-flee", 21, 0], ["bowl", 100, 0]],
+  narrow: [["cursor-asleep", 38.4, 3, 3], ["draft-cross", 50, 0], ["lamp", 89, 0]],
+  rollers: [["punch-mark", 37.4, 0], ["punch-mark", 74.6, 0], ["lamp", 77, 0], ["bowl", 77.8, 0], ["fur-scrap", 78.6, 0]],
+  // he fell here too: his light is at the bottom, where the food was
+  well: [["cable-spark", 10, 3], ["fur-scrap", 40, 0], ["lamp", 52, -4], ["cursor-wind", 48, -3, 4], ["cursor-asleep", 7.6, 12.2, 3], ["draft-cross", 34, 17], ["lamp", 58, 17]],
+  "fuse-room": [["draft-peek", 18.2, 0], ["cable-spark", 24, 4], ["cursor-light", 25.4, 2.5, 3], ["lamp", 86, 0]],
+  circuits: [["bobby-far", 61, 0], ["lamp", 116, 0], ["draft-help", 122, 0]],
+  ducts: [["cursor-wind", 9.4, 0, 3], ["cursor-wind", 25.5, -2, 4], ["cable-spark", 112, 3], ["lamp", 118, 0]],
+  dark: [["cursor-flee", 10, 0, 5], ["lamp", 53, 0], ["cursor-light", 53, 1.6, 4], ["draft-run", 56.6, 0], ["lamp", 101, 0], ["cursor-light", 101, 1.6, 5]],
+  quiet: [["niche", 15, 0], ["cursor-follow", 19, 0]],
+  "bobby-corner": [["lamp", 9.6, 0], ["draft-home", 11.5, 0], ["cursor-home", 11.5, 2, 6]],
+};
+
+/** Puts the story on the level it was written for. `bases`: the height each section starts at. */
+export function tell(level: LevelData, bases: number[]): LevelData {
+  const extras: Extra[] = level.sections.flatMap(({ id, fromX }, i) =>
+    (STORY[id] ?? []).map(([kind, x, y, count], k) => ({ id: `${id}-${kind}-${k + 1}`, kind, x: x + fromX, y: y + bases[i], ...(count ? { count } : {}) })),
+  );
+  return { ...level, extras };
+}

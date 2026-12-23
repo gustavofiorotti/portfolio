@@ -5,6 +5,8 @@ import { clamp, Dial, type Noise, type Stage } from "./synth";
 const EARSHOT = 13;
 /** 1 next to him, 0 out of earshot. */
 export const near = (distance: number, reach = EARSHOT) => clamp(1 - Math.abs(distance) / reach, 0, 1) ** 1.8;
+/** Distance as the ear takes it: a floor between them hides more than the same meters along it. */
+export const reachOf = (dx: number, dy: number) => Math.hypot(dx, Math.max(0, Math.abs(dy) - 1.5) * 2.2);
 export const sideOf = (dx: number) => clamp(dx / 9, -0.8, 0.8);
 
 type Loop = { level: Dial; pan: Dial; bend: Dial; quiver?: Dial; stop: (at: number) => void };
@@ -71,10 +73,14 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
   const door = loop(s, out, { color: "brown", filter: "bandpass", freq: 260, q: 1.1, room: 0.3, grit: true, quiver: 13 });
   const roll = loop(s, out, { color: "brown", filter: "lowpass", freq: 420, q: 0.9, room: 0.2, grit: true, quiver: 4 });
   const dark = loop(s, out, { color: "brown", filter: "lowpass", freq: 160, q: 1.4, room: 0.3, grit: true, quiver: 5.5 });
-  const wind = loop(s, out, { color: "pink", filter: "bandpass", freq: 500, q: 2.2, room: 0.4 });
+  // the dark is somebody cleaning: a huge broom, stroke after stroke
+  const broom = loop(s, out, { color: "pink", filter: "bandpass", freq: 1100, q: 0.7, room: 0.5, quiver: 0.8 });
   const fan = loop(s, out, { color: "pink", filter: "bandpass", freq: 620, q: 0.6, room: 0.25, quiver: 11 });
   const lift = loop(s, out, { color: "brown", filter: "bandpass", freq: 210, q: 4, room: 0.2, grit: true, quiver: 21 });
-  const all = [drag, scrape, sparks, arc, slab, door, roll, dark, wind, fan, lift];
+  const all = [drag, scrape, sparks, arc, slab, door, roll, dark, broom, fan, lift];
+
+  /** The side the dark comes from. */
+  let behind = -1;
 
   return {
     /** Returns how close the dark is: 0 when it is not after him, 1 when it touches him. */
@@ -92,7 +98,7 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
       level.hazards.forEach((h, i) => {
         if (h.kind !== "sparks" || !view.hazards[i]?.active) return;
         const dx = h.x + h.w / 2 - g.x;
-        const v = near(dx);
+        const v = near(reachOf(dx, h.y - g.y));
         if (h.h > 1) { if (v > tall) [tall, tallDx] = [v, dx]; }
         else if (v > low) [low, lowDx] = [v, dx];
       });
@@ -107,7 +113,7 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
       level.crumbles?.forEach((c, i) => {
         if (!view.crumbles[i]?.shaking) return;
         shakeDx = c.x + c.w / 2 - g.x;
-        shaking = Math.max(shaking, near(shakeDx));
+        shaking = Math.max(shaking, near(reachOf(shakeDx, c.y - g.y)));
       });
       slab.level.to(shaking * 1.1, now, 0.02);
       slab.pan.to(sideOf(shakeDx), now);
@@ -117,7 +123,7 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
         const change = (view.doors[i]?.open ?? 0) - (was.doors[i]?.open ?? 0);
         if (Math.abs(change) < 1e-4) return;
         doorDx = d.x + d.w / 2 - g.x;
-        moving = Math.max(moving, near(doorDx, 18));
+        moving = Math.max(moving, near(reachOf(doorDx, d.y - g.y), 18));
         opening = change > 0;
       });
       door.level.to(moving * 0.36, now, 0.03);
@@ -128,7 +134,7 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
       level.rollers?.forEach((r, i) => {
         const ball = view.rollers[i];
         if (!ball?.active) return;
-        const v = near(ball.x - g.x, 16);
+        const v = near(reachOf(ball.x - g.x, ball.y - g.y), 16);
         if (v <= rolling) return;
         [rolling, rollDx] = [v, ball.x - g.x];
         turns = r.speed / (Math.PI * 2 * r.r);
@@ -161,16 +167,18 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
       lift.level.to(motor * 0.2, now, 0.1);
       lift.pan.to(sideOf(motorDx), now);
 
-      const gap = view.dark && !g.dead ? Math.max(0, g.x - view.dark.x) : null;
+      const gap = view.dark && !g.dead ? Math.max(0, (g.x - view.dark.x) * view.dark.dir) : null;
+      if (view.dark) behind = -view.dark.dir;
       const dread = gap === null ? 0 : clamp(1 - gap / 16, 0.12, 1);
       const cut = gap === null ? 0.03 : 0.12;
       dark.level.to(dread ** 1.5 * 0.62, now, cut);
       dark.bend.to(120 + dread ** 2 * 520, now, 0.12);
       dark.quiver?.to(4 + dread * 6, now);
-      dark.pan.to(-0.45 * (1 - dread), now);
-      wind.level.to(dread ** 2 * 0.3, now, cut);
-      wind.bend.to(420 + dread * 900 + Math.sin(view.time * 1.7) * 120, now);
-      wind.pan.to(-0.6 * (1 - dread * 0.8), now);
+      dark.pan.to(behind * 0.45 * (1 - dread), now);
+      broom.level.to(dread ** 1.5 * 0.4, now, cut);
+      broom.bend.to(800 + dread * 1100, now);
+      broom.quiver?.to(0.75 + dread * 0.6, now, 0.3);
+      broom.pan.to(behind * 0.6 * (1 - dread * 0.8), now);
       return dread;
     },
     hush(now: number) {

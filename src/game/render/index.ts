@@ -2,10 +2,15 @@ import * as THREE from "three";
 import type { CreateRenderer, GameView, GufiView, Spot } from "../core/types";
 import { LAMPS, airUniforms } from "./air";
 import { ARRIVAL, flight, LOGO_FACE } from "./arrival";
+import { Cable } from "./cable";
+import { extrasOf } from "./cast";
+import { lightReturns } from "./ending";
 import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { Character } from "./character";
 import { Circuits } from "./circuits";
 import { buildCookie, buildNoise } from "./cookie";
+import { Cursors } from "./cursors";
+import { Drafts } from "./drafts";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
 import { frightened, movePose, newPose } from "./gufi-motion";
@@ -33,6 +38,9 @@ const EMBER = new THREE.Color("#ff8a3a");
 const HIS = new THREE.Color("#ffdcc4");
 const ARC = new THREE.Color("#8fc0ff");
 const WARM = new THREE.Color("#ffb066");
+
+/** What the light that came back adds to the haze. */
+const RETURNED = new THREE.Color("#ffdcb0");
 
 /** Longest stretch of work between two breaths while it prepares. */
 const SLICE_MS = 5;
@@ -69,15 +77,19 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const lifts = new Lifts(level, world);
   const circuits = new Circuits(level, world, air);
   const veils = new Veils(level, air);
+  const cable = new Cable(level, air);
+  const cursors = new Cursors(level, world);
+  const drafts = new Drafts(level, air, Math.round(q.bobby * 0.45));
   const dust = motes(air, q.motes);
   const front = foreground(level, air);
   let eyes: ReturnType<typeof watcherEyes> | null = null;
   let over = false;
+  let returning: THREE.Vector3 | null = null;
   // the same two characters as on the site, colours and eyes included
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -197,6 +209,21 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     });
   };
 
+  let ride = 0;
+  // seen once from afar, long before the end: something orange, going away
+  const glimpse = extrasOf(level, "bobby-far")[0];
+  let since = -1;
+  const glimpseBobby = (x: number, dt: number, cut: boolean) => {
+    if (!glimpse || still) return;
+    if (cut && x < glimpse.x - 3) since = -1;
+    if (since < 0 && Math.abs(x - glimpse.x) > 1.5) return;
+    since = Math.max(0, since) + dt;
+    if (since > 4.2) return;
+    const hop = Math.abs(Math.sin(since * 7.5)) * 0.35;
+    bobby.pose(glimpse.x + 3 + since * 2.7, glimpse.y - Math.max(0, since - 3.3) * 4, hop, 0.96 + hop * 0.2, 1.25, 0.1, -0.4, -hop);
+    bobby.group.position.z = -6.6;
+  };
+
   const lightLamps = (state: "sad" | "eating" | "happy", joy: number) => {
     lamps.length = 0;
     for (const f of scenery.glows) {
@@ -210,6 +237,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     const carried = 1 - THREE.MathUtils.smoothstep(air.uLight.value, 0.25, 0.95);
     if (carried > 0) lamps.push({ x: gufi.center.x + 0.15, y: gufi.center.y + 0.75, z: gufi.group.position.z + 0.9, reach: 3.4, color: HIS, power: 1.5 * carried });
     lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: state === "sad" ? 1.5 : 1.9 + joy * 1.5 });
+    for (const c of cable.lamps) if (c.power > 0.02) lamps.push({ x: c.position.x, y: c.position.y, z: c.position.z, reach: 5, color: ARC, power: c.power * 2.2 });
+    if (returning) lamps.push({ x: returning.x, y: returning.y, z: returning.z + 1, reach: 9, color: EMBER, power: 3 });
     for (const f of fans.lamps) lamps.push({ x: f.position.x, y: f.position.y, z: f.position.z, reach: 4.5, color: EMBER, power: f.power * 1.5 });
     for (const s of circuits.lamps) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 3.2, color: s.color, power: s.power });
     for (const d of doors.lamps) if (d.power > 0.02) lamps.push({ x: d.position.x, y: d.position.y, z: d.position.z, reach: 6, color: WARM, power: d.power * 2 });
@@ -315,8 +344,18 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       lifts.draw(from, next, alpha, cut);
       circuits.draw(next, cut, dt, still);
       veils.draw(next, cut, dt);
+      // the last scene: the light runs back along the cable and the view goes with it
+      const ending = (next as GameView & { ending?: number }).ending ?? 0;
+      const back = ending > 0 ? lightReturns(ending, level.start.x, level.bobby.x - 1.25) : null;
+      const watched = back && !still ? THREE.MathUtils.lerp(g.x, back.front, back.travel) : g.x;
+      cable.lit(back ? back.front : null);
+      if (back && back.flash > 0.85 && !still) puffs.sparks(time, level.bobby.x - 1.25, level.bobby.y + 0.3, 3, 2.4);
+      cable.draw(time, dt, watched, puffs, still);
+      cursors.draw(next, watched, time, dt, cut, still);
+      drafts.draw(next, time, dt, cut, still);
       meal.show(next.bobby.mood === "sad" ? 0 : got);
       placeBobby(next.bobby.mood, joy, dt);
+      glimpseBobby(g.x, dt, cut);
       // a full bowl deserves a shower of crumbs
       if (next.bobby.mood === "happy" && joy >= 0.99 && !still && time > party) {
         party = time + 0.45;
@@ -324,33 +363,52 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       }
 
       follow(rig, g, level, camera.aspect, small ? 0.86 : 1, dt, cut);
-      aim(camera, rig, time, still);
+      // `view`: where the picture is taken from; the game's own camera waits with him
+      const view = { ...rig };
+      if (back && !still) {
+        // pulled back while it runs, so what goes by can be read; then up the cable to the page
+        const wire = cable.at(back.front);
+        ride = back.travel < 0.02 ? rig.y : ease(ride, wire.y - 2.6, 3, dt);
+        view.x = THREE.MathUtils.lerp(rig.x, back.front + 2, back.travel);
+        view.y = THREE.MathUtils.lerp(rig.y, ride + back.rise * 3.5, back.travel);
+        view.height = rig.height * (1 + back.travel * (1 - back.rise) * 0.9);
+      }
+      aim(camera, view, time, still);
       front.visible = !arriving;
       if (arriving) hang(arriving.from, arriving.seconds);
       front3.copy(gufi.center).project(camera);
-      air.uDawn.value.set((front3.x + 1) / 2, (front3.y + 1) / 2, camera.aspect, g.x);
-      if (next.dark) {
+      air.uDawn.value.set((front3.x + 1) / 2, (front3.y + 1) / 2, camera.aspect, watched);
+      if (back) {
+        dark.x = back.front;
+        dark.power = back.travel * (1 - back.rise);
+      } else if (next.dark) {
         dark.x = from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x;
         dark.power = Math.min(1, dark.power + dt * 1.6);
       } else dark.power = cut ? 0 : Math.max(0, dark.power - dt * 0.7);
       const across = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-      front3.set(dark.x, rig.y + rig.offset, 0).project(camera);
-      air.uDark.value.set((front3.x + 1) / 2, across, dark.power, rig.x - across / 2);
-      air.uCookie.value = cookie.follow(rig.x);
-      moodAt(level.sections, rig.x, mood);
+      front3.set(dark.x, view.y + view.offset, 0).project(camera);
+      air.uDark.value.set((front3.x + 1) / 2, across, dark.power, view.x - across / 2);
+      air.uCookie.value = cookie.follow(view.x);
+      moodAt(level.sections, view.x, mood);
       air.uLow.value.copy(mood.low);
       air.uHigh.value.copy(mood.high);
       air.uKey.value.copy(mood.key);
       air.uDir.value.copy(mood.dir);
       air.uShaft.value = mood.shaft;
+      if (back) {
+        const full = 1 + 0.7 * back.travel;
+        air.uKey.value.multiplyScalar(full);
+        air.uHigh.value.multiplyScalar(1 + (full - 1) * 0.6).lerp(RETURNED, 0.12 * back.travel);
+      }
       air.uDensity.value = mood.density;
       air.uLight.value = mix(from.light, next.light);
       air.uTime.value = time;
-      air.uFloor.value = rig.y;
+      air.uFloor.value = view.y;
       air.uBall.value.set(gufi.center.x, gufi.center.y, 0, 0.5);
+      returning = back && back.rise < 1 ? cable.at(back.front) : null;
       lightLamps(next.bobby.mood, joy);
 
-      shadow.draw(renderer, scene, rig.x, rig.y + 1, mood.dir, air.uShadowMat.value);
+      shadow.draw(renderer, scene, view.x, view.y + 1, mood.dir, air.uShadowMat.value);
       renderer.render(scene, camera);
     },
     resize(width, height, dpr) {
@@ -363,7 +421,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world]) thing.dispose();
       for (const mesh of [wall, dust, front, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

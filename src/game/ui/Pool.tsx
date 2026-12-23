@@ -8,7 +8,7 @@ export type Corner = { gufi: Spot; name: { x: number; y: number; font: string; s
 export function headerCorner(): Corner | null {
   const r = document.querySelector(".brand-logo")?.getBoundingClientRect();
   if (!r || r.width === 0) return null;
-  const el = document.querySelector<HTMLElement>(".brand span[aria-hidden]");
+  const el = document.querySelector<HTMLElement>(".brand-logo + span");
   const n = el?.getBoundingClientRect();
   const css = el && getComputedStyle(el);
   return {
@@ -21,10 +21,10 @@ export function headerCorner(): Corner | null {
  * All the light that is left: a small pool in the header's corner, over him and the site's name. It
  * goes with him when he leaves, and the corner goes dark behind him (`movePool`).
  */
-export function Pool({ corner, gone, ref }: { corner: Corner; gone: boolean; ref: Ref<HTMLDivElement> }) {
+export function Pool({ corner, drawn, gone, ref }: { corner: Corner; drawn: boolean; gone: boolean; ref: Ref<HTMLDivElement> }) {
   const { gufi, name } = corner;
   return (
-    <div ref={ref} className="game-pool" data-gone={gone} aria-hidden="true" style={{ "--x": `${gufi.x}px`, "--y": `${gufi.y}px`, "--r": `${gufi.size * 2.6}px` } as CSSProperties}>
+    <div ref={ref} className="game-pool" data-drawn={drawn} data-gone={gone} aria-hidden="true" style={{ "--x": `${gufi.x}px`, "--y": `${gufi.y}px`, "--r": `${gufi.size * 2.6}px` } as CSSProperties}>
       <i />
       {name && <span style={{ left: name.x, top: name.y, font: name.font, letterSpacing: name.spacing }}>{name.text}</span>}
     </div>

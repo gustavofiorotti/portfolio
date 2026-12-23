@@ -155,3 +155,37 @@ it("hazards can start in the middle of their cycle", () => {
   expect(hazardActive(h, 0)).toBe(true);
   expect(hazardActive({ ...h, phase: 1 }, 0)).toBe(false);
 });
+
+describe("a way that folds back", () => {
+  const level = flat({
+    chases: [{ id: "back", triggerX: 10, startX: 16, endX: -10, speed: 3, fromY: -1, toY: 3 }],
+    checkpoints: [{ id: "s", x: 0, y: 0 }, { id: "turn", x: 9, y: 0, facing: -1 }],
+  });
+  const LEFT: Input = { ...NO_INPUT, left: true };
+  it("the dark comes from the right, and can be outrun to the left", () => {
+    const sim = createSim(level);
+    Object.assign(sim.view.gufi, { x: 9.5 });
+    step(sim, NO_INPUT);
+    expect(sim.view.dark).toMatchObject({ dir: -1 });
+    run(sim, LEFT, 3);
+    expect(sim.view.gufi.dead).toBe(false);
+    run(sim, NO_INPUT, 4);
+    expect(sim.view.gufi.dead || sim.view.respawns > 0).toBe(true);
+  });
+  it("only on its own floor", () => {
+    const sim = createSim({ ...level, solids: [{ x: -50, y: 4, w: 200, h: 1, kind: "ground" }] });
+    Object.assign(sim.view.gufi, { x: 9.5, y: 5 });
+    run(sim, NO_INPUT, 0.2);
+    expect(sim.view.dark).toBeNull();
+  });
+  it("a checkpoint taken on the way left sends him left again", () => {
+    const sim = createSim({ ...level, chases: [] });
+    Object.assign(sim.view.gufi, { x: 9.2 });
+    run(sim, NO_INPUT, 0.1);
+    expect(sim.checkpoint).toBe(0);
+    run(sim, LEFT, 0.4);
+    expect(sim.checkpoint).toBe(1);
+    respawn(sim);
+    expect(sim.view.gufi).toMatchObject({ x: 9, facing: -1 });
+  });
+});

@@ -39,10 +39,12 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
 .game-pool i {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle calc(var(--r) * 1.6) at var(--x) var(--y), rgb(255 226 188 / 0) 10%, rgb(255 226 188 / 0.26) 15%, rgb(255 214 170 / 0.12) 46%, rgb(255 214 170 / 0) 100%);
+  background: radial-gradient(circle calc(var(--r) * 1.6) at var(--x) var(--y), rgb(255 226 188 / 0.28), rgb(255 214 170 / 0.12) 46%, rgb(255 214 170 / 0) 100%);
   mix-blend-mode: screen;
   transition: opacity 2.4s ease;
 }
+/* once he is the canvas's, under this light, it opens a hole for him or it would wash him out */
+.game-pool[data-drawn="true"] i { background: radial-gradient(circle calc(var(--r) * 1.6) at var(--x) var(--y), rgb(255 226 188 / 0) 10%, rgb(255 226 188 / 0.26) 15%, rgb(255 214 170 / 0.12) 46%, rgb(255 214 170 / 0) 100%); }
 .game-pool span { position: absolute; translate: 0 -50%; color: #ececee; white-space: nowrap; opacity: calc(var(--name, 1) * 0.72); }
 .game-pool[data-gone="true"] i { opacity: 0; }
 .game-logo {
@@ -79,47 +81,9 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
   88% { transform: translate(calc(var(--to-x) * 1.2px), 0) scale(1.08, 0.1); }
   91%, 100% { transform: none; }
 }
-html[data-light="broken"] .mascot-switch { z-index: 1; }
-.game-broken { position: fixed; z-index: 99; width: 0; height: 0; pointer-events: none; }
-.game-wires { position: absolute; left: -30px; top: -46px; animation: game-dim 0.06s linear 1.7s both; }
-.game-wires rect { fill: rgb(19 18 17 / 0.82); }
-.game-wires path { fill: none; stroke: #c98a3c; stroke-width: 2.6; stroke-linecap: round; }
-.game-broken i {
-  position: absolute;
-  left: -4px;
-  top: -4px;
-  opacity: 0;
-  background: #ffd98a;
-  border-radius: 1px;
-  animation: game-spark 0.5s cubic-bezier(0.1, 0.7, 0.4, 1) calc(1.7s + var(--late)) 3 both;
-}
-.game-broken[data-glass="true"] i {
-  background: linear-gradient(135deg, rgb(255 236 190 / 0.95), rgb(185 188 194 / 0.6));
-  clip-path: polygon(50% 0, 100% 72%, 34% 100%, 0 38%);
-  animation: game-shard 0.95s linear calc(1.68s + var(--late)) both;
-}
-/* the flash of it breaking */
-.game-broken b {
-  position: absolute;
-  inset: -70px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(255 226 150 / 0.95), rgb(255 200 61 / 0));
-  animation: game-flash 0.45s ease-out 1.68s both;
-}
-@keyframes game-flash { 0% { opacity: 0; scale: 0.3; } 18% { opacity: 1; } 100% { opacity: 0; scale: 1.15; } }
-@keyframes game-spark {
-  0% { opacity: 1; translate: 0 0; rotate: 0deg; }
-  100% { opacity: 0; translate: var(--dx) calc(var(--dy) + 46px); rotate: var(--spin); }
-}
-@keyframes game-shard {
-  0% { opacity: 1; translate: 0 0; rotate: 0deg; animation-timing-function: cubic-bezier(0.1, 0.7, 0.5, 1); }
-  38% { opacity: 1; translate: var(--dx) var(--dy); rotate: var(--spin); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
-  100% { opacity: 0.9; translate: calc(var(--dx) * 1.25) 240px; rotate: calc(var(--spin) * 2.4); }
-}
 @media (prefers-reduced-motion: reduce) {
   .game-blackout { animation: game-dim 1.6s ease 1.6s both; }
   .game-logo svg { animation: none; }
-  .game-broken i, .game-broken b { display: none; }
 }
 @keyframes game-dim {
   from { opacity: 0; }

@@ -1,7 +1,7 @@
 import { createLifts, liftRect, stepLifts, type LiftState, type Ride } from "./lifts";
 import { overlaps } from "./physics";
 import * as T from "./tuning";
-import type { Door, Fan, GameView, LevelData, Rect, Roller } from "./types";
+import type { Chase, Door, Fan, GameView, LevelData, Rect, Roller } from "./types";
 
 /** What the level does by itself: floors that give way, doors on plates, rolling things, the dark. */
 export type Machines = {
@@ -132,23 +132,33 @@ export function rollerHits(r: Roller, time: number, body: Rect): boolean {
 }
 
 /** Moves the dark; true when it got him. */
-export function stepChase(level: LevelData, m: Machines, x: number): boolean {
+export function stepChase(level: LevelData, m: Machines, x: number, y: number): boolean {
   if (!m.chase) {
-    const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && x >= c.triggerX && x < c.endX);
+    const index = level.chases.findIndex((c, i) => {
+      const dir = chaseDir(c);
+      return !m.outrun.has(i) && onFloor(c, y) && x * dir >= c.triggerX * dir && x * dir < c.endX * dir;
+    });
     if (index < 0) return false;
     // from a checkpoint halfway, it starts as far behind him as it did at the trigger
     const c = level.chases[index];
-    m.chase = { index, x: Math.max(c.startX, x - (c.triggerX - c.startX)) };
+    const dir = chaseDir(c);
+    m.chase = { index, x: dir * Math.max(c.startX * dir, (x - (c.triggerX - c.startX)) * dir) };
   }
   const c = level.chases[m.chase.index];
-  m.chase.x += c.speed * T.STEP;
-  if (m.chase.x >= c.endX) {
+  const dir = chaseDir(c);
+  m.chase.x += dir * c.speed * T.STEP;
+  if (m.chase.x * dir >= c.endX * dir) {
     m.outrun.add(m.chase.index);
     m.chase = null;
     return false;
   }
-  return m.chase.x > x;
+  return m.chase.x * dir > x * dir;
 }
+
+const chaseDir = (c: Chase): 1 | -1 => (c.endX < c.triggerX ? -1 : 1);
+const onFloor = (c: Chase, y: number) => y >= (c.fromY ?? -Infinity) && y <= (c.toY ?? Infinity);
+/** Whoever starts here has already left this chase behind. */
+export const beyondChase = (c: Chase, at: { x: number; y: number }) => onFloor(c, at.y) && (at.x - c.endX) * chaseDir(c) >= 0;
 
 export function publishMachines(level: LevelData, m: Machines, view: GameView, body: Rect) {
   view.crumbles = level.crumbles.map((c, i) => {
@@ -166,5 +176,5 @@ export function publishMachines(level: LevelData, m: Machines, view: GameView, b
   view.switches = level.switches.map((w) => ({ id: w.id, on: m.circuits.has(w.circuit) }));
   view.phantoms = level.phantoms.map((p, i) => ({ id: p.id, solid: m.phantoms[i] }));
   view.veils = level.veils.map((v) => ({ id: v.id, open: overlaps(body, v) }));
-  view.dark = m.chase && { x: m.chase.x };
+  view.dark = m.chase && { x: m.chase.x, dir: chaseDir(level.chases[m.chase.index]) };
 }

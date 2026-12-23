@@ -10,6 +10,8 @@ export const TUNE = [74, 81, 78, 76, 83, 81, 78, 74, 76, 78, 83, 86, 85, 81, 83,
 const BEATS = [1, 1, 0.5, 1.5, 1, 1, 0.5, 1.5, 1, 0.5, 0.5, 2, 0.5, 0.5, 1, 2];
 /** One chord every four beats. */
 const CHORDS = [[50, 57, 66], [47, 54, 62], [43, 55, 62], [45, 57, 64]];
+/** The same tune under a cloud: B minor, E minor, G, and A waiting to go home. */
+const DUSK = [[47, 54, 62], [52, 55, 59], [43, 55, 62], [45, 52, 61]];
 const HOME = [50, 57, 62, 66, 69, 76];
 
 /** Music box: a plucked tooth of steel with a breath of felt before it. */
@@ -37,39 +39,34 @@ function pad(s: Stage, out: AudioNode, at: number, notes: number[], len: number,
 }
 
 /**
- * Bobby is happy, as much as Gufi could make him. No token (company only): a quiet lullaby. Each
- * token adds notes to the tune, makes it quicker, and calls in more hands; all of them, a party.
+ * They found each other: the tune is heard whole for the first time, whatever he brought. With no
+ * token it is one music box, slow. Each token gives another note a companion and makes it a little
+ * quicker, and little by little more hands join in; with all of them it comes around again, as a party.
  */
 export function finale(s: Stage, out: AudioNode, at: number, joy: number) {
-  if (joy <= 0) {
-    // the first four notes, low and slow, and home
-    [62, 69, 66, 64, 62].forEach((n, i) => chime(s, out, at + 0.5 + i * 0.86, n, 0.13, 2.6));
-    pad(s, out, at, [50, 57, 66], 6, 0.03);
-    coo(s, out, at + 5.2, 0.86, 0.22);
-    return;
-  }
-  const beat = 0.8 - joy * 0.32;
+  const beat = 0.9 - joy * 0.4;
   const party = joy >= 0.999;
-  const notes = party ? TUNE.length : 4 + Math.round(joy * 11);
-  const start = at + 0.15;
-  let beats = 0;
+  const start = at + 0.4;
+  const paired = Math.round(joy * TUNE.length);
   for (let r = 0; r < (party ? 2 : 1); r++) {
-    TUNE.slice(0, notes).forEach((n, i) => {
+    let beats = r * 16;
+    TUNE.forEach((n, i) => {
       const t = start + beats * beat;
-      chime(s, out, t, n, 0.13, 1.4);
+      chime(s, out, t, n - (joy > 0 ? 0 : 12), 0.13, 1.5 + (1 - joy) * 1.2);
+      if (i < paired) chime(s, out, t + 0.012, n - 12, 0.06, 1.2);
       if (r === 1) chime(s, out, t, n + 12, 0.045, 0.7);
       beats += BEATS[i];
     });
   }
-  beats = Math.ceil(beats);
+  const beats = party ? 32 : 16;
   for (let b = 0; b < beats; b++) {
     const t = start + b * beat;
-    const chord = CHORDS[Math.floor(b / 4) % 4];
-    if (b % 4 === 0) pad(s, out, t, chord, Math.min(4, beats - b) * beat, 0.022 + joy * 0.01);
+    // it sets out in the shade and comes home to the light
+    const chord = (b < 16 ? DUSK : CHORDS)[Math.floor(b / 4) % 4];
+    if (b % 4 === 0) pad(s, out, t, chord, 4 * beat, 0.02 + joy * 0.012);
     // a soft wooden walk under the tune
     if (joy > 0.3) {
-      const k = [0, 2, 2, 0][b % 4];
-      bell(s, out, t, hz(chord[k] + 12), 0.075, 0.28, WOOD);
+      bell(s, out, t, hz(chord[[0, 2, 2, 0][b % 4]] + 12), 0.075, 0.28, WOOD);
       if (joy > 0.45) bell(s, out, t + beat * 0.5, hz(chord[1] + 12), 0.06, 0.24, WOOD);
     }
     if (joy > 0.6) tone(s, out, { at: t, freq: 118, to: 52, glide: 0.06, gain: b % 2 ? 0.14 : 0.28, decay: 0.16 });
@@ -81,7 +78,7 @@ export function finale(s: Stage, out: AudioNode, at: number, joy: number) {
   const last = start + beats * beat;
   HOME.slice(0, 3 + Math.round(joy * 3)).forEach((n, i) => chime(s, out, last + i * 0.07, n, 0.12, 3));
   pad(s, out, last, [50, 57, 66], 4, 0.03);
-  for (let i = 0; i <= joy * 3; i++) coo(s, out, last + 0.7 + i * 0.3, 1 + i * 0.12, 0.3);
+  for (let i = 0; i <= joy * 3; i++) coo(s, out, last + 0.7 + i * 0.3, 0.9 + i * 0.13, 0.26);
 }
 
 /** A hidden token calls, for whoever is listening: the very note it will play when found, far away. */
@@ -91,11 +88,25 @@ export function call(s: Stage, out: AudioNode, at: number, count: number) {
   tone(s, out, { at: at + 0.16, freq: hz(note) * 1.004, gain: 0.03, attack: 0.03, decay: 1.3 });
 }
 
-/** A new stretch of the way: a slow chord and three notes of the tune, a different three each time. */
+/**
+ * A new stretch of the way: a slow chord in the shade and the next piece of the tune. It always
+ * breaks off before it gets home; that only happens with Bobby.
+ */
 export function arrive(s: Stage, out: AudioNode, at: number, place: number) {
-  pad(s, out, at, CHORDS[place % 4], 9, 0.017);
-  const from = (place * 3) % (TUNE.length - 3);
-  TUNE.slice(from, from + 3).forEach((n, i) => chime(s, out, at + 2.2 + i * 1.15, n - 12, 0.055, 2.8));
+  pad(s, out, at, DUSK[place % 4], 9, 0.017);
+  piece(place).forEach((n, i) => chime(s, out, at + 2.2 + i * 1.25, n - 12, 0.055 - i * 0.006, 2.8));
+}
+
+/** Three notes of the tune, never the ones it ends with. */
+export const piece = (n: number) => {
+  const from = (n * 3) % 12;
+  return TUNE.slice(from, from + 3);
+};
+
+/** After the dark has passed there is nothing. Then, one note: somebody is still here. */
+export function alone(s: Stage, out: AudioNode, at: number) {
+  chime(s, out, at, TUNE[0] - 12, 0.04, 4);
+  chime(s, out, at + 2.6, TUNE[1] - 12, 0.028, 4.5);
 }
 
 /** Leaves the header and floats down: air that opens and closes, with a few notes falling along. */

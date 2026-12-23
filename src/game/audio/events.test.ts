@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createSim, NO_INPUT, snapshot, step, type Input } from "../core/sim";
 import type { LevelData } from "../core/types";
-import { createListener, themeAt, type GameSound } from "./events";
+import { createListener, type GameSound } from "./events";
+import { sectionAt } from "./places";
 
 const level = (extra: Partial<LevelData> = {}): LevelData => ({
   width: 40,
@@ -99,8 +100,26 @@ describe("what the game sounds like", () => {
     expect(of(heard, "arrive").map((e) => e.place)).toEqual([1]);
   });
 
-  it("knows the theme anywhere, even past the ends", () => {
-    expect(themeAt(level(), -5)).toBe("under-page");
-    expect(themeAt(level(), 999)).toBe("fuse-room");
+  it("hears the dark coming from the right when the way turns back", () => {
+    const chases = [{ id: "c", triggerX: 25, startX: 34, endX: 12, speed: 4 }];
+    const heard = listenTo(level({ start: { x: 27, y: 0 }, bobby: { x: -30, y: 0 }, chases }), 7, () => ({ left: true }));
+    expect(of(heard, "darkWakes")).toEqual([expect.objectContaining({ dir: -1 })]);
+    const lamps = of(heard, "lamp").map((e) => e.x);
+    expect(lamps.length).toBeGreaterThan(3);
+    expect(lamps).toEqual([...lamps].sort((a, b) => b - a));
+    expect(of(heard, "darkGone")).toHaveLength(1);
+  });
+
+  it("knows the place anywhere: past the ends, and on the right floor", () => {
+    expect(sectionAt(level(), -5, 0)?.id).toBe("1");
+    expect(sectionAt(level(), 999, 0)?.id).toBe("2");
+    const upstairs = level({
+      sections: [
+        { id: "down", fromX: 0, toX: 40, toY: 6, theme: "under-page" },
+        { id: "up", fromX: 0, toX: 40, fromY: 6, theme: "fuse-room" },
+      ],
+    });
+    expect(sectionAt(upstairs, 10, 1)?.id).toBe("down");
+    expect(sectionAt(upstairs, 10, 9)?.id).toBe("up");
   });
 });

@@ -6,9 +6,9 @@ import { writeClicks } from "@/components/mascot/egg-clicks";
 import { SceneBoundary } from "@/components/mascot/stage-support";
 import "./opening.css";
 import type { Spot } from "../core/types";
-import { BrokenLight, lightSpot, type BrokenSpot } from "./BrokenLight";
 import { setGamePhase, useGamePhase } from "./game-open";
 import { HeaderGufi } from "./HeaderGufi";
+import { lightSpot, type LightSpot } from "./light-spot";
 import { headerCorner, movePool, Pool, type Corner } from "./Pool";
 import { BLOWS, BREAK_S } from "./rip";
 
@@ -28,7 +28,7 @@ export function GameGate() {
   const [corner, setCorner] = useState<Corner | null>(null);
   const [drawn, setDrawn] = useState(false);
   const pool = useRef<HTMLDivElement>(null);
-  const [broken, setBroken] = useState<BrokenSpot | null>(null);
+  const [broken, setBroken] = useState<LightSpot | null>(null);
   const [landed, setLanded] = useState(true);
 
   useEffect(() => {
@@ -91,7 +91,6 @@ export function GameGate() {
   const far = Math.hypot(away.x, away.y) || 1;
   return (
     <>
-      {phase === "breaking" && broken?.plain && <BrokenLight x={broken.x} y={broken.y} glass={broken.glass} />}
       {waiting && <div className="game-blackout" aria-hidden="true" />}
       {/* it gets ready, unseen, as soon as Bobby blows up. The file did not download, or there is no
           WebGL: back to the page, which must survive it */}
@@ -100,7 +99,7 @@ export function GameGate() {
           <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} from={start} running={phase === "open"} ready={landed && phase === "open"} onPlace={place} onMove={move} onLand={land} onExit={exit} />
         </SceneBoundary>
       )}
-      {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={corner} gone={landed} />}
+      {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={corner} drawn={drawn} gone={landed} />}
       {/* the 3D one takes over on the very spot, once the canvas has drawn him */}
       {start && !drawn && phase !== "idle" && <HeaderGufi from={start} towards={{ x: away.x / far, y: away.y / far }} />}
     </>

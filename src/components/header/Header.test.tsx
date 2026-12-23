@@ -218,7 +218,29 @@ describe("the header's topics", () => {
     expect(current()).not.toBe("contato");
   });
 
-  it("have neither light nor wave", () => {
-    expect(document.querySelectorAll("[data-nav] .btn-light")).toHaveLength(0);
+  // which topics show their light and wave: always the one with the pill, and no other
+  const showing = (nav: string) =>
+    [...document.querySelectorAll<HTMLElement>(`${nav} [data-nav]`)].filter((a) => a.querySelector<HTMLElement>(".btn-light")!.dataset.away === undefined).map((a) => a.dataset.nav);
+
+  it("light up only where the pill is, under the mouse and after a click", () => {
+    const nav = "nav:has(.nav-pill)";
+    frames(200);
+    expect(showing(nav)).toEqual(["projetos"]);
+    hover("sobre");
+    expect(showing(nav)).toEqual(["sobre"]);
+    fireEvent.click(topic("sobre"), { detail: 1 });
+    expect(topic("sobre").dataset.pulse).toBe("");
+    fireEvent.click(topic("contato"), { detail: 1 }); // the wave on Sobre goes away with the pill
+    expect(showing(nav)).toEqual(["contato"]);
+    expect(topic("contato").dataset.pulse).toBe("");
+  });
+
+  it("on the phone's strip a tap starts the wave on the tapped topic, which already has the pill", () => {
+    const nav = "nav:not(:has(.nav-pill))";
+    const sobre = document.querySelector<HTMLElement>(`${nav} [data-nav="sobre"]`)!;
+    fireEvent.click(sobre, { detail: 1 });
+    expect(showing(nav)).toEqual(["sobre"]);
+    expect(sobre.dataset.pulse).toBe("");
+    expect(sobre.dataset.lit).toBeUndefined();
   });
 });

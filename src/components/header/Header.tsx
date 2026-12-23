@@ -171,6 +171,7 @@ export function Header() {
               aria-current={active === id ? "location" : undefined}
               className={`relative z-[1] rounded-full px-4 py-2 transition-colors duration-200 ${active === id ? "font-semibold text-fg" : "font-medium text-muted hover:text-fg"}`}
             >
+              <ButtonLight away={at !== id} />
               {t(id)}
             </a>
           ))}

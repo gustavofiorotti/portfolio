@@ -65,6 +65,9 @@
 /* switched off (ButtonLight's `off`): a wave already there leaves together with the button's background */
 .btn-light { transition: opacity 0.2s ease; }
 .btn-light[data-off] { opacity: 0; transition: opacity 0.6s ease-in; }
+.btn-light[data-away] { opacity: 0; transition-duration: 0.3s; }
+/* the header's pill glides to the topic under the mouse: the light waits for it, or both edges showed */
+[data-nav][data-lit] > .btn-light:not([data-away]) { transition-delay: 0.14s; }
 /* data-lit comes from the pointer itself (button-light.ts), not from :hover and its media queries:
    those answer for the main pointer of the device, and say "no hover" to a mouse on a touch one */
 [data-lit] > .btn-light:not([data-off])::before { opacity: 0.06; }
@@ -74,6 +77,6 @@
 [data-pulse] > .btn-light:not([data-off]) > .btn-light-spot { opacity: 0; }
 /* gray text and icons would sink into the red of the click, on the button itself or inside it;
    data-pulse is there while the wave is (a finger has no hover) */
-:is([data-lit], [data-pulse]):has(> .btn-light) { --lit-text: var(--fg); }
+:is([data-lit], [data-pulse]):has(> .btn-light:not([data-away])) { --lit-text: var(--fg); }
 .text-muted:has(> .btn-light),
 :has(> .btn-light) .text-muted { color: var(--lit-text, var(--muted)); }

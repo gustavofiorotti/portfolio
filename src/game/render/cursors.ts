@@ -45,11 +45,11 @@ export class Cursors {
     }
   }
 
-  draw(next: GameView, time: number, dt: number, cut: boolean, still: boolean) {
+  draw(next: GameView, watched: number, time: number, dt: number, cut: boolean, still: boolean) {
     const g = next.gufi;
     const step = Math.min(dt, 0.05);
     for (const c of this.all) {
-      const near = Math.abs(c.home.x - g.x);
+      const near = Math.abs(c.home.x - watched);
       const busy = c.kind === "cursor-follow" && c.awake;
       // far away nobody sees them: they wait at home
       if (near > 26 && !busy) {

@@ -89,6 +89,9 @@ export function Header() {
               active === "topo" ? "border-transparent bg-transparent" : "border-[var(--pill-border)] bg-[var(--pill)]"
             }`}
           >
+            {/* lit only while it is a pill: at the top it has no background, not even on hover. It stays
+                mounted there so the wave of the click that scrolls up is not cut halfway */}
+            <ButtonLight border click={active === "topo"} />
             <BrandLogo className="brand-logo" />
             {/* the name follows what is visible: "gus.poke.site, voltar ao início" from sm up (it
                 contains the visible text), just "Voltar ao início" on phones, where only the logo shows */}

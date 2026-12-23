@@ -94,6 +94,11 @@ describe("what the game sounds like", () => {
     expect(heard.map((e) => e.kind).filter((k) => k === "eating" || k === "happy")).toEqual(["eating", "happy"]);
   });
 
+  it("greets each new stretch once, even going back and forth", () => {
+    const heard = listenTo(level({ start: { x: 17, y: 0 } }), 8, (t) => ({ right: t < 2 || t > 4, left: t >= 2 && t <= 4 }));
+    expect(of(heard, "arrive").map((e) => e.place)).toEqual([1]);
+  });
+
   it("knows the theme anywhere, even past the ends", () => {
     expect(themeAt(level(), -5)).toBe("under-page");
     expect(themeAt(level(), 999)).toBe("fuse-room");

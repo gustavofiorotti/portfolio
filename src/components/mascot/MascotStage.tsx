@@ -25,7 +25,7 @@ const WAVE_MS = 1600;
 
 // three.js loads only after the page is up, in its own chunk
 const MascotScene = dynamic(() => import("./MascotScene"), { ssr: false });
-const BobbyMeter = METER ? dynamic(() => import("./BobbyMeter"), { ssr: false }) : null;
+const BobbyMeter = process.env.BOBBY_METER ? dynamic(() => import("./BobbyMeter"), { ssr: false }) : null;
 
 /**
  * The plush character next to the wall switch. On large screens with WebGL it is 3D:

@@ -13,6 +13,8 @@ export const ARMED_MAX_MS = 3500;
 
 let phase: GamePhase = "idle";
 let net: ReturnType<typeof setTimeout> | undefined;
+let calm: ReturnType<typeof setTimeout> | undefined;
+const CALM_MS = 60_000; // nobody made him explode: the page forgets about sound
 const listeners = new Set<() => void>();
 
 export function setGamePhase(next: GamePhase) {
@@ -33,6 +35,8 @@ export function breakLight(): boolean {
 /** Fetches the game while he gets angry, so it is ready when he blows up. */
 export const preloadGame = () => {
   gameAudio.arm(); // sound can only start inside a click, and the next one on Bobby is one
+  clearTimeout(calm);
+  calm = setTimeout(() => { if (phase === "idle") gameAudio.stop(); }, CALM_MS);
   void import("./GameOverlay").catch(() => {});
 };
 

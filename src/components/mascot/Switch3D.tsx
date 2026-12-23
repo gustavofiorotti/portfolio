@@ -126,7 +126,7 @@ export function Switch3D({ dark, still }: { dark: boolean; still: boolean }) {
     rect: () => {
       const el = button.current;
       // from the first blow of the game's opening on, SmashedSwitch draws it
-      if (!el || el.classList.contains("is-plain") || ripSeconds() >= BLOWS[0]) return null;
+      if (!el || el.classList.contains("is-plain") || (!still && ripSeconds() >= BLOWS[0])) return null;
       const r = el.getBoundingClientRect();
       return new DOMRect(r.x - PAD, r.y - PAD, r.width + 2 * PAD, r.height + 2 * PAD);
     },

@@ -13,6 +13,8 @@ export function bindKeyboard(target: Window, presses: Presses): () => void {
   const sync = (key: keyof Input) => presses.set(key, [...down].some((code) => KEYS[code] === key));
   const onDown = (e: KeyboardEvent) => {
     if (!(e.code in KEYS) || e.metaKey || e.ctrlKey || e.altKey) return;
+    // on a focused button the space bar is a click
+    if (e.code === "Space" && e.target instanceof HTMLButtonElement) return;
     e.preventDefault(); // the page under the game must not scroll
     if (e.repeat || down.has(e.code)) return;
     down.add(e.code);

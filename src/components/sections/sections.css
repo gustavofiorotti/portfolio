@@ -14,16 +14,6 @@
   .site-credits-text.reveal {
     animation-range-end: cover min(22vh, 180px);
   }
-  /* the Gufi is the page's last thing: he rises inside his stage (which cuts him, so the page never
-     grows) and is done when it is all on screen. The stage clips, so it has to lend its timeline */
-  .gufi-stage {
-    view-timeline: --gufi-stage;
-  }
-  .gufi-still {
-    animation: section-rise linear both;
-    animation-timeline: --gufi-stage;
-    animation-range: entry 0% entry 100%;
-  }
 }
 /* Sobre's tiles rise on their own only where they stack under the text; beside it (from 996 px)
    they come with the card. */
@@ -184,7 +174,6 @@
     transition: none;
   }
   .reveal,
-  .gufi-still,
   .course-shine,
   .course-tip,
   .base-pulse,

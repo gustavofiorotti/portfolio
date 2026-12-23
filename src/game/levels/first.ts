@@ -39,6 +39,11 @@ export const FIRST_LEVEL: LevelData = {
   plates: [],
   rollers: [],
   chases: [],
+  fans: [],
+  lifts: [],
+  switches: [],
+  phantoms: [],
+  veils: [],
   tokens: [
     { id: "t1", x: 9.5, y: 1.4 },
     { id: "t2", x: 15.9, y: 2.4 },

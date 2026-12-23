@@ -1,6 +1,6 @@
 import { overlaps } from "./physics";
 import * as T from "./tuning";
-import type { Door, GameView, Joy, LevelData, Rect, Roller } from "./types";
+import type { Door, GameView, LevelData, Rect, Roller } from "./types";
 
 /** What the level does by itself: floors that give way, doors on plates, rolling things, the dark. */
 export type Machines = {
@@ -113,10 +113,4 @@ export function publishMachines(level: LevelData, m: Machines, view: GameView) {
   view.plates = level.plates.map((p, i) => ({ id: p.id, down: m.plates[i] }));
   view.rollers = level.rollers.map((r) => ({ id: r.id, ...rollerAt(r, view.time) }));
   view.dark = m.chase && { x: m.chase.x };
-}
-
-export function joyOf(taken: number, total: number): Joy {
-  if (taken === 0) return 0;
-  if (taken === total) return 3;
-  return taken * 2 > total ? 2 : 1;
 }

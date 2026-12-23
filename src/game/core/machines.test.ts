@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_LEVEL } from "../levels/first";
-import { joyOf, rollerAt } from "./machines";
+import { rollerAt } from "./machines";
 import { createSim, hazardActive, NO_INPUT, respawn, step, type Input, type Sim } from "./sim";
 import type { LevelData } from "./types";
 
@@ -138,8 +138,4 @@ it("hazards can start in the middle of their cycle", () => {
   const h = { id: "s", kind: "sparks" as const, x: 0, y: 0, w: 1, h: 1, period: 2, onFor: 1 };
   expect(hazardActive(h, 0)).toBe(true);
   expect(hazardActive({ ...h, phase: 1 }, 0)).toBe(false);
-});
-
-it("Bobby's joy has four degrees", () => {
-  expect([0, 1, 7, 8, 14].map((n) => joyOf(n, 14))).toEqual([0, 1, 1, 2, 3]);
 });

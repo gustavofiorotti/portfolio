@@ -38,6 +38,21 @@ export type Roller = { id: string; y: number; r: number; fromX: number; toX: num
  */
 export type Chase = { id: string; triggerX: number; startX: number; endX: number; speed: number };
 
+/** A column of warm air: it lifts a ball of fur like him. `period`/`onFor`/`phase` as in `Hazard`; none = always on. */
+export type Fan = Rect & { id: string; period?: number; onFor?: number; phase?: number };
+/**
+ * A platform (starts at `x`,`y`) that travels to `toX`,`toY` and back, `seconds`
+ * each way, resting `rest` at the ends. With `plate`, it goes only while that plate is down and
+ * comes back when it is released. It carries whoever stands on it.
+ */
+export type Lift = Rect & { id: string; toX: number; toY: number; seconds: number; rest?: number; plate?: string };
+/** A wall switch: flips its circuit each time Gufi bumps into it (never again until he leaves it). */
+export type Switch = Rect & { id: string; circuit: string };
+/** A platform that is there only while its circuit is `when` (every circuit starts off, false). */
+export type Phantom = Rect & { id: string; circuit: string; when: boolean };
+/** Something in front that hides a side way and fades while Gufi is behind it. It never blocks. */
+export type Veil = Rect & { id: string };
+
 /** Center of the token. */
 export type TokenSpawn = { id: string; x: number; y: number };
 export type Checkpoint = { id: string; x: number; y: number };
@@ -61,6 +76,11 @@ export type LevelData = {
   plates: Plate[];
   rollers: Roller[];
   chases: Chase[];
+  fans: Fan[];
+  lifts: Lift[];
+  switches: Switch[];
+  phantoms: Phantom[];
+  veils: Veil[];
   tokens: TokenSpawn[];
   checkpoints: Checkpoint[];
   sections: Section[];
@@ -71,9 +91,6 @@ export type LevelData = {
 
 export type GufiMood = "calm" | "scared" | "happy" | "strain";
 export type BobbyMood = "sad" | "eating" | "happy";
-
-/** How glad Bobby ends up: 0 no tokens (only the company), 1 some, 2 most, 3 all of them. */
-export type Joy = 0 | 1 | 2 | 3;
 
 export type GufiView = {
   x: number;
@@ -110,8 +127,18 @@ export type GameView = {
   rollers: { id: string; x: number; y: number; active: boolean }[];
   /** Front of the dark that is after him, in x; null when nothing is. */
   dark: { x: number } | null;
-  /** `joy` is final once he starts eating. */
-  bobby: { mood: BobbyMood; joy: Joy };
+  /** Same order as `LevelData.fans`. */
+  fans: { id: string; active: boolean }[];
+  /** Bottom-left corner now. Same order as `LevelData.lifts`. */
+  lifts: { id: string; x: number; y: number }[];
+  /** `on`: the state of its circuit. Same order as `LevelData.switches`. */
+  switches: { id: string; on: boolean }[];
+  /** Same order as `LevelData.phantoms`. */
+  phantoms: { id: string; solid: boolean }[];
+  /** `open`: Gufi is behind it. Same order as `LevelData.veils`. */
+  veils: { id: string; open: boolean }[];
+  /** `joy`: 0..1, the share of the tokens Gufi brought; every single one shows. */
+  bobby: { mood: BobbyMood; joy: number };
   /** 0 = dark (opening), 1 = lit. */
   light: number;
   /** Goes up by one on every respawn: the camera cuts instead of travelling back. */
@@ -120,13 +147,23 @@ export type GameView = {
 
 export type RenderOptions = { quality: "low" | "high"; reducedMotion: boolean };
 
+/** A place on the screen, in CSS px: a center and a diameter. */
+export type Spot = { x: number; y: number; size: number };
+
 export type GameRenderer = {
   /** `alpha` (0..1) interpolates between the last two simulation steps; `dt` is the real frame time in seconds. */
   draw(prev: GameView, next: GameView, alpha: number, dt: number): void;
   resize(width: number, height: number, dpr: number): void;
   dispose(): void;
   /** Where Gufi is on the canvas for this state: his center and diameter, in CSS px. The opening lands there. */
-  locate(view: GameView): { x: number; y: number; size: number };
+  locate(view: GameView): Spot;
+  /**
+   * The opening, called right before `draw` on every frame of it: the header's Gufi is already the
+   * 3D one. At `seconds` = 0 he must match the logo at `from` (place, size, facing us, same eyes), so
+   * nobody sees the drawing change; then he looks around in the dark, drifts down, turns and grows
+   * into the first frame of the game. True once he has landed; from then on it is not called.
+   */
+  arrive?(from: Spot, seconds: number): boolean;
 };
 
 export type CreateRenderer = (canvas: HTMLCanvasElement, level: LevelData, options: RenderOptions) => GameRenderer;

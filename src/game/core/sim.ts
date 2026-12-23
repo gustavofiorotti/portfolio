@@ -1,4 +1,4 @@
-import { createMachines, joyOf, machineSolids, publishMachines, rollerHits, stepChase, stepMachines, type Machines } from "./machines";
+import { createMachines, machineSolids, publishMachines, rollerHits, stepChase, stepMachines, type Machines } from "./machines";
 import { overlaps, sweep } from "./physics";
 import * as T from "./tuning";
 import type { GameView, Hazard, LevelData, Rect } from "./types";
@@ -61,6 +61,11 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
       plates: [],
       rollers: [],
       dark: null,
+      fans: [],
+      lifts: [],
+      switches: [],
+      phantoms: [],
+      veils: [],
       bobby: { mood: "sad", joy: 0 },
       light: dark ? 0 : 1,
       respawns: 0,
@@ -238,7 +243,7 @@ function finish(sim: Sim) {
   if (sim.endingFor === null) {
     if (gufi.grounded && Math.abs(gufi.x - sim.level.bobby.x) < T.BOBBY_REACH) {
       sim.endingFor = 0;
-      bobby.joy = joyOf(tokensTaken(sim), sim.level.tokens.length);
+      bobby.joy = tokensTaken(sim) / Math.max(1, sim.level.tokens.length);
     }
     return;
   }

@@ -1,4 +1,4 @@
-/** The light bulb Bobby holds up on phones (?bobby=3): lit in the light theme, off in the dark one. */
+/** The drawn light bulb: what a phone shows until Bobby comes in with the 3D one, or without 3D. */
 export function Bulb({ lit }: { lit: boolean }) {
   return (
     <svg className="mascot-bulb" data-lit={lit} viewBox="0 0 40 56" aria-hidden="true">

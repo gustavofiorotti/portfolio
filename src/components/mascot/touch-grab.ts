@@ -8,10 +8,10 @@
 //                                    letting go throws him
 import { lift, move, release, type Throw } from "./throw";
 
-export const HOLD_MS = 170;
+export const HOLD_MS = 240; // less, and a stroke that starts slowly turned into a grab
 const SLOP = 8; // px before a touch has a direction
 /** units he hangs above the finger, so the hand does not cover him */
-const ABOVE = 0.9;
+const ABOVE = 1.6;
 
 type Opts = {
   th: () => Throw;

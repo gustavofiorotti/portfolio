@@ -12,20 +12,20 @@ import { hasWebGL } from "./webgl";
 import { Hearts, useHearts } from "./Hearts";
 import { SpeechBubble, useSpeech } from "./SpeechBubble";
 import type { Anchor, Layout } from "./ViewRig";
-import { BobbyPad } from "./BobbyPad";
-import { Bulb } from "./Bulb";
-import { choked, phoneFor, type Phone } from "./phone";
+import { METER } from "./meter";
+import { bobbyOff, choked, PHONE_PPU } from "./phone";
+import { PhoneStage } from "./PhoneStage";
 import { DESKTOP_PPU, setPPU } from "./ppu";
 import { afterIntro, savesData, SceneBoundary } from "./stage-support";
 import { useComeback } from "./use-comeback";
 import { useOverFooter } from "./use-over-footer";
-import "./phone.css";
 
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
 
 // three.js loads only after the page is up, in its own chunk
 const MascotScene = dynamic(() => import("./MascotScene"), { ssr: false });
+const BobbyMeter = METER ? dynamic(() => import("./BobbyMeter"), { ssr: false }) : null;
 
 /**
  * The plush character next to the wall switch. On large screens with WebGL it is 3D:
@@ -47,9 +47,8 @@ export function MascotStage() {
   // that can run the 3D, the button stays an invisible hit area from the start, so the old
   // switch never flashes before Bobby arrives
   const [plain, setPlain] = useState(false);
-  // his size and corner below 1024 px (phone.ts); null on the desktop
-  const [phone, setPhone] = useState<Phone | null>(null);
-  const home = useRef<HTMLDivElement>(null);
+  const [phone, setPhone] = useState(false); // below 1024 px: small, in a box of his own (PhoneStage)
+  const [debug, setDebug] = useState(false);
   // shown: the canvas fades in after its first frame, so there is never a dark empty box
   const [shown, setShown] = useState(false);
   const disable3d = useCallback(() => {
@@ -59,7 +58,7 @@ export function MascotStage() {
     Object.assign(th.current, createThrow()); // out in the middle of a throw: he comes back at home
   }, []);
   const bringBack = useCallback(() => setReady(true), []);
-  const comeback = useComeback({ onPhone: phone !== null, leave: disable3d, enter: bringBack });
+  const comeback = useComeback({ onPhone: phone, leave: disable3d, enter: bringBack });
   const onFirstFrame = useCallback(() => setShown(true), []);
   const { line, say } = useSpeech();
   const { bursts, add: addHearts } = useHearts();
@@ -114,11 +113,12 @@ export function MascotStage() {
     };
     const start = () => {
       cancelStart();
-      const small = big.matches ? null : phoneFor(location.search);
+      const small = !big.matches;
       setPhone(small);
-      setPPU(small?.ppu ?? DESKTOP_PPU);
-      const can3d = hasWebGL() && !savesData() && !(small && choked());
-      setPlain(!can3d || small !== null); // phones keep the drawn switch
+      setPPU(small ? PHONE_PPU : DESKTOP_PPU);
+      setDebug(METER && new URLSearchParams(location.search).has("debug"));
+      const can3d = hasWebGL() && !savesData() && !(small && (bobbyOff(location.search) || choked()));
+      setPlain(!can3d);
       if (!can3d) return;
       stopWaiting = afterIntro(() => {
         const run = () => setReady(true);
@@ -172,28 +172,14 @@ export function MascotStage() {
     };
     // the stage box is Bobby's home: the full-viewport scene is framed on its center
     const onResize = () => {
-      const L = layout.current;
-      L.phone = phone !== null;
-      if (phone && home.current) {
-        rect = home.current.getBoundingClientRect(); // his centre; the scene's is up and to the right of it
-        anchor.current = { x: rect.left + 0.45 * phone.ppu, y: rect.top - 0.3 * phone.ppu };
-        const b = stage.current?.querySelector(".mascot-switch")?.getBoundingClientRect();
-        // his hand goes to the raised half of the key, or to the base of the bulb
-        if (b) L.reach = phone.id === "3" ? { x: b.left + b.width / 2, y: b.bottom - 14, up: 0 } : { x: b.left + b.width / 2, y: b.top + b.height / 2, up: b.height * 0.1 };
-      } else {
-        rect = stage.current?.getBoundingClientRect();
-        if (rect) anchor.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-        L.reach = undefined;
-      }
-      L.resizedAt = performance.now();
+      const { phone: room } = layout.current; // on phones PhoneStage keeps the anchor (PhoneRig)
+      if (room) rect = new DOMRect(anchor.current.x - 0.45 * PHONE_PPU, anchor.current.y + 0.3 * PHONE_PPU, 0, 0);
+      else rect = stage.current?.getBoundingClientRect();
+      if (rect && !room) anchor.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       onScroll();
     };
     onResize();
-    const onRoll = () => {
-      layout.current.scrolledAt = performance.now(); // phones: he holds still meanwhile (FrameDriver)
-      onScroll();
-    };
-    window.addEventListener("scroll", onRoll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     // the page grows without scrolling (fonts, images, the GitHub chart): keep the progress right
     const grow = new ResizeObserver(onScroll);
     grow.observe(document.documentElement);
@@ -221,7 +207,7 @@ export function MascotStage() {
       activity.forEach((type) => window.removeEventListener(type, onActivity));
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", onRoll);
+      window.removeEventListener("scroll", onScroll);
       grow.disconnect();
       const html = document.documentElement;
       delete html.dataset.bobby;
@@ -232,9 +218,9 @@ export function MascotStage() {
   }, [ready, phone]);
 
   // phones: over the footer he goes under the screen, so its dock and its Gufi stay clear
-  const tuck = useOverFooter(phone !== null);
+  const tuck = useOverFooter(phone);
   useEffect(() => {
-    layout.current.tuck = tuck;
+    layout.current.tuckedAt = tuck ? performance.now() : 0;
   }, [tuck]);
 
   // while he runs home he passes behind the page's blocks, seen faintly through them (DepthShade)
@@ -268,42 +254,43 @@ export function MascotStage() {
 
   const label = dark ? t("turnOn") : t("turnOff");
 
+  const scene = ready && (
+    <SceneBoundary onError={disable3d}>
+      <MascotScene
+        key={phone ? "phone" : "desktop"}
+        dark={dark}
+        onToggle={toggleTheme}
+        onContextLost={comeback.onLost}
+        press={press}
+        pointer={pointer}
+        still={still}
+        th={th}
+        anchor={anchor}
+        layout={layout}
+        onBehind={onBehind}
+        onFirstFrame={onFirstFrame}
+        onSay={say}
+        onHearts={addHearts}
+        greet={greet}
+        phone={phone}
+        light={comeback.light}
+        onChoke={comeback.onChoke}
+      />
+    </SceneBoundary>
+  );
+
   return (
     <>
-      {ready && (
-        <div className={`mascot-canvas ${shown ? "is-shown" : ""}`} aria-hidden="true">
-          <SceneBoundary onError={disable3d}>
-            <MascotScene
-              key={phone?.id ?? "desktop"}
-              dark={dark}
-              onToggle={toggleTheme}
-              onContextLost={comeback.onLost}
-              press={press}
-              pointer={pointer}
-              still={still}
-              th={th}
-              anchor={anchor}
-              layout={layout}
-              onBehind={onBehind}
-              onFirstFrame={onFirstFrame}
-              onSay={say}
-              onHearts={addHearts}
-              greet={greet}
-              phone={phone}
-              light={comeback.light}
-              onChoke={comeback.onChoke}
-            />
-          </SceneBoundary>
-        </div>
+      {scene && !phone && <div className={`mascot-canvas ${shown ? "is-shown" : ""}`} aria-hidden="true">{scene}</div>}
+      {ready && shown && !tuck && <SpeechBubble line={line} layout={layout} />}
+      {ready && shown && !tuck && <Hearts bursts={bursts} layout={layout} />}
+      {BobbyMeter && debug && <BobbyMeter />}
+      {phone && (
+        <PhoneStage layout={layout} anchor={anchor} th={th} shown={shown} still={still} tuck={tuck} dark={dark} label={t("switch")} title={label} onPress={clickSwitchNow}>
+          {scene}
+        </PhoneStage>
       )}
-      {ready && shown && <SpeechBubble line={line} layout={layout} />}
-      {ready && shown && <Hearts bursts={bursts} layout={layout} />}
-      {ready && phone && (
-        <div ref={home} className="bobby-home" data-tuck={tuck} style={{ right: phone.right, bottom: phone.bottom }}>
-          {shown && <BobbyPad phone={phone} th={th} layout={layout} still={still} />}
-        </div>
-      )}
-      <div ref={stage} className="mascot-stage" data-phone={phone?.id}>
+      <div ref={stage} className="mascot-stage">
         {/* the porcelain switch is this button, with or without the 3D Bobby: fixed on the screen
             (the 3D one followed his camera and slid as he walked with the scroll) */}
         <button
@@ -317,17 +304,13 @@ export function MascotStage() {
           tabIndex={0}
           className={`mascot-switch ${plain ? "is-plain" : ""}`}
         >
-          {phone?.id === "3" ? (
-            <Bulb lit={!dark} />
-          ) : (
-            <span className="mascot-well">
-              <span className="mascot-rocker" data-on={dark}>
-                {/* no symbol: the raised half (glossy, red band) is the active theme */}
-                <span className="mascot-half mascot-half-top" />
-                <span className="mascot-half mascot-half-bottom" />
-              </span>
+          <span className="mascot-well">
+            <span className="mascot-rocker" data-on={dark}>
+              {/* no symbol: the raised half (glossy, red band) is the active theme */}
+              <span className="mascot-half mascot-half-top" />
+              <span className="mascot-half mascot-half-bottom" />
             </span>
-          )}
+          </span>
         </button>
       </div>
     </>

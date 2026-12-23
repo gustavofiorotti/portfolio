@@ -4,7 +4,7 @@ import { useEffect, useRef, type MutableRefObject } from "react";
 import type { PressRequest } from "./press";
 import type { Throw } from "./throw";
 import type { Layout } from "./ViewRig";
-import { chokes, createChoke, TUCK } from "./phone";
+import { chokes, createChoke } from "./phone";
 import { ZZZ_AFTER } from "./sleep";
 
 type Pointer = { lastMove: number };
@@ -12,33 +12,31 @@ type Signals = { pointer: MutableRefObject<Pointer>; press: MutableRefObject<Pre
 
 /** Something is happening: a throw, a layout move, the pointer moved lately, a press, a greeting. */
 export function isBusy({ pointer, press, th, layout, greet }: Signals, now: number): boolean {
-  return th.current.mode !== "home" || layout.current.moving || now - pointer.current.lastMove < 2500 || press.current.pending > 0 || now - press.current.at < 4000 || now < greet.current;
+  const L = layout.current;
+  // on a phone the pointer moves with every scroll: only a touch on him (or the bulb) counts
+  const moved = L.phone ? (L.touchedAt ?? -Infinity) : pointer.current.lastMove;
+  return th.current.mode !== "home" || L.moving || now - moved < 2500 || press.current.pending > 0 || now - press.current.at < 4000 || now < greet.current;
 }
-
-/** Phones: on his way under the footer, or back up. */
-const tucking = (L: Layout) => Boolean(L.phone) && Math.abs(L.walk - (L.tuck ? -TUCK : 0)) > 0.02;
-
-const resizing = (L: Layout, now: number) => Boolean(L.phone) && now - (L.resizedAt ?? -Infinity) < RESIZE_FOLLOW;
 
 /** A frame drawn this recently (ms) means the busy chain is alive: frames are asking for the next. */
 const ALIVE = 100;
 
-const SCROLL_REST = 160; // ms without a scroll event before he moves again
-const RESIZE_FOLLOW = 250; // ms of frames after the screen changes size
+const SLIDE_MS = 700; // his way down under the footer (phone.css), and a little more
 const NAP_FRAMES = 8000; // ms he is seen asleep before the frames stop
-const PHONE_IDLE = 1000 / 15;
+const PHONE_IDLE = 1000 / 30;
+const EARLY = 4; // ms: a screen frame that comes a hair early still counts, or 30 fps turns into 20
 
 /**
- * On a phone he costs nothing when he can: frozen while the page scrolls, and once he is under the
- * footer or has been asleep for a while. Any touch, scroll or press of the switch wakes him.
+ * On a phone the frames stop once he is under the footer, or has been asleep for a while. Any touch,
+ * scroll or press of the bulb wakes him. He never stops because the page scrolls: he used to, and
+ * looked frozen.
  */
 export function rests({ pointer, press, th, layout, greet }: Signals, now: number): boolean {
   const L = layout.current;
   if (!L.phone || th.current.mode !== "home" || press.current.pending > 0 || now - press.current.at < 4000) return false;
-  if (now - (L.resizedAt ?? -Infinity) < RESIZE_FOLLOW) return false; // his corner moved with the browser bar
-  if (now - (L.scrolledAt ?? -Infinity) < SCROLL_REST) return true;
-  if (tucking(L) || now < greet.current) return false;
-  return Boolean(L.tuck) || now - pointer.current.lastMove > ZZZ_AFTER * 1000 + NAP_FRAMES;
+  if (L.tuckedAt) return now - L.tuckedAt > SLIDE_MS;
+  if (now < greet.current) return false;
+  return now - pointer.current.lastMove > ZZZ_AFTER * 1000 + NAP_FRAMES;
 }
 
 /** Idle pace (ms between frames): about 24 fps while he just floats, one a second with reduced motion. */
@@ -72,7 +70,7 @@ export function FrameDriver({ pointer, press, still, th, layout, greet, onChoke 
       });
     }
     const signals = { pointer, press, th, layout, greet };
-    if (rests(signals, now) || !(isBusy(signals, now) || tucking(layout.current) || resizing(layout.current, now))) return;
+    if (rests(signals, now) || !isBusy(signals, now)) return;
     lastBusyFrame.current = now;
     invalidate(); // the next frame, from inside this one
   });
@@ -85,7 +83,7 @@ export function FrameDriver({ pointer, press, still, th, layout, greet, onChoke 
       if (now - lastBusyFrame.current < ALIVE) return; // the frames drive themselves
       const signals = { pointer, press, th, layout, greet };
       if (rests(signals, now)) return;
-      if (isBusy(signals, now) || tucking(layout.current) || resizing(layout.current, now) || now - last >= (layout.current.phone && !still ? PHONE_IDLE : idleGap(still))) {
+      if (isBusy(signals, now) || now - last >= (layout.current.phone && !still ? PHONE_IDLE - EARLY : idleGap(still))) {
         last = now;
         invalidate();
       }

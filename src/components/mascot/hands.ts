@@ -3,6 +3,14 @@ import type { Mood } from "./moods";
 
 export type HandPose = { x: number; y: number; z: number };
 
+/**
+ * Phones: the right hand holds the light bulb up, whatever his mood. Through a press (`p` 0..1) it
+ * dips and comes back up, like someone shaking a bulb awake; `shake` -1..1 trembles with rage.
+ */
+export function bulbHand(p: number, shake: number): [number, number, number] {
+  return [0.78, 0.92 - Math.sin(Math.min(1, p / 0.7) * Math.PI) * 0.26 + shake * 0.05, 0.34];
+}
+
 /** Side `sd` (-1 left, 1 right) at time t. `motion` is 0 with reduced motion; `yawn` 0..1. */
 export function handPose(mood: Mood, sd: number, t: number, motion: number, yawn: number): HandPose {
   switch (mood) {

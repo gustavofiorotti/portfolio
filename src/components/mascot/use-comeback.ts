@@ -1,14 +1,15 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { note } from "./meter";
 import { rememberChoke } from "./phone";
 
 /** Tries again after this long; one entry per try. */
 export const COMEBACK_MS = [6000, 20000];
 
 /**
- * Phones: a hiccup must not take Bobby away for good. Too slow: he first gets lighter (one pixel
- * per point), then leaves and comes back a little later, and only stays out for the visit when it
- * keeps happening. A lost 3D context (the system takes it back when memory is short) comes back too.
+ * Phones that cannot keep up: he first gets lighter (one pixel per point), and if that is not enough
+ * he leaves for the visit, once: coming and going looked like a bug. A lost 3D context (the system
+ * takes it back when memory is short) is a hiccup, and he comes back from it a little later.
  */
 export function useComeback({ onPhone, leave, enter }: { onPhone: boolean; leave: () => void; enter: () => void }) {
   const [light, setLight] = useState(false);
@@ -22,19 +23,20 @@ export function useComeback({ onPhone, leave, enter }: { onPhone: boolean; leave
     lighter.current = true;
     setLight(true);
   }, []);
-  /** Takes him out; false when there are no tries left. */
-  const outForNow = useCallback(() => {
+  const onLost = useCallback(() => {
     leave();
-    if (!onPhone || tries.current >= COMEBACK_MS.length) return false;
+    note("lost");
+    if (!onPhone || tries.current >= COMEBACK_MS.length) return;
     goLighter();
     clearTimeout(timer.current);
-    timer.current = setTimeout(enter, COMEBACK_MS[tries.current++]);
-    return true;
+    timer.current = setTimeout(() => (note("back"), enter()), COMEBACK_MS[tries.current++]);
   }, [onPhone, leave, enter, goLighter]);
   const onChoke = useCallback(() => {
     if (!lighter.current) return goLighter();
-    if (!outForNow()) rememberChoke();
-  }, [goLighter, outForNow]);
+    note("out");
+    leave();
+    rememberChoke();
+  }, [goLighter, leave]);
 
-  return useMemo(() => ({ light, onChoke, onLost: () => void outForNow() }), [light, onChoke, outForNow]);
+  return useMemo(() => ({ light, onChoke, onLost }), [light, onChoke, onLost]);
 }

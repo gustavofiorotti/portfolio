@@ -16,22 +16,16 @@ beforeEach(() => {
 afterEach(() => void vi.useRealTimers());
 
 describe("useComeback", () => {
-  it("first makes him lighter, then takes him out and brings him back, and gives up only at the end", () => {
+  it("too slow: first makes him lighter, then takes him out once, for the visit", () => {
     const { result } = setup();
     act(() => result.current.onChoke());
     expect(result.current.light).toBe(true);
     expect(leave).not.toHaveBeenCalled();
-    COMEBACK_MS.forEach((ms, i) => {
-      act(() => result.current.onChoke());
-      expect(leave).toHaveBeenCalledTimes(i + 1);
-      act(() => void vi.advanceTimersByTime(ms));
-      expect(enter).toHaveBeenCalledTimes(i + 1);
-      expect(choked()).toBe(false);
-    });
     act(() => result.current.onChoke());
+    expect(leave).toHaveBeenCalledOnce();
     expect(choked()).toBe(true);
     act(() => void vi.advanceTimersByTime(60_000));
-    expect(enter).toHaveBeenCalledTimes(COMEBACK_MS.length);
+    expect(enter).not.toHaveBeenCalled();
   });
   it("comes back from a lost context on phones; the desktop keeps the plain switch", () => {
     const { result } = setup();

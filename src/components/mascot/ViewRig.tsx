@@ -1,18 +1,18 @@
 "use client";
 /* eslint-disable react-hooks/immutability -- three.js frame loop: camera, groups and shared refs are mutated per frame by design */
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, type MutableRefObject, type RefObject } from "react";
+import { useRef, type MutableRefObject, type RefObject } from "react";
 import * as THREE from "three";
-import { setSwitchSpot, SW } from "./switch-spot";
+import { SW } from "./switch-spot";
 import type { Bounds, Throw } from "./throw";
 import { PPU } from "./ppu";
 
 export { PPU };
 
-const CAM_Z = 4.6;
-const RADIUS = 1.3; // Bobby's body, hands and fur, for the screen edges
+export const CAM_Z = 4.6;
+export const RADIUS = 1.3; // Bobby's body, hands and fur, for the screen edges
 const STAGE = { w: 220, h: 190 }; // box around Bobby, with room for hops and his hands
-const BOBBY_HOME = new THREE.Vector2(-0.45, 0.05); // his spot inside the scene group
+export const BOBBY_HOME = new THREE.Vector2(-0.45, 0.05); // his spot inside the scene group
 
 /** Screen point (px) of the stage center, where the original scene was framed. */
 export type Anchor = { x: number; y: number };
@@ -26,12 +26,10 @@ export type Layout = {
   rootX: number; rootY: number; bounds: Bounds; progress: number; walk: number; moving: boolean;
   /** screen point (px) just above Bobby's head, for his speech bubble */
   headX: number; headY: number;
-  /** phones only: he is out of the footer's way, and when the page last scrolled (ms) */
-  phone?: boolean; tuck?: boolean; scrolledAt?: number;
-  /** when the screen last changed size (ms): the browser bar shrinks while the page scrolls */
-  resizedAt?: number;
-  /** screen point (px) of the switch or bulb his hand goes to, and the raised half above its middle */
-  reach?: { x: number; y: number; up: number };
+  /** phones only: the box he moves in and the size of the screen he can be thrown around (px) */
+  phone?: { box: HTMLElement; w: number; h: number };
+  /** phones only: when he went out of the footer's way (ms), 0 when he is not; the last touch on him */
+  tuckedAt?: number; touchedAt?: number;
 };
 
 export function toOffset(layout: Layout, clientX: number, clientY: number): [number, number] {
@@ -55,17 +53,12 @@ export function ViewRig({ anchor, root, th, layout }: {
   const wasHome = useRef(false);
   const lastBox = useRef<[number, number, number, number] | null>(null);
 
-  useEffect(() => () => setSwitchSpot(), []); // back to the desktop's spot
-
   useFrame(() => {
     const { width: W, height: H } = size;
     const a = anchor.current;
     const rootX = a.x / PPU;
     const rootY = -a.y / PPU - 0.35;
     root.current?.position.set(rootX, rootY, 0);
-
-    const { reach } = layout.current;
-    if (reach) setSwitchSpot({ x: reach.x / PPU - rootX, y: -reach.y / PPU - rootY, up: reach.up / PPU });
 
     const bx = rootX + BOBBY_HOME.x;
     const by = rootY + BOBBY_HOME.y + layout.current.walk;

@@ -1,43 +1,36 @@
-// Bobby on phones and tablets (below 1024 px): the same character and scene as the desktop's, at a
-// size and in a corner that fit a phone. Three arrangements to choose from, picked by ?bobby=1|2|3:
-//   1 "beside": a smaller switch with him right next to it
-//   2 "behind": he peeks from behind the switch, half covered by it
-//   3 "bulb":   no switch: he holds up a light bulb, and tapping it turns the light on and off
+// Bobby on phones and tablets (below 1024 px): the same character as the desktop's, small, holding a
+// light bulb up in his hand. The bulb is the light switch; his body takes the pokes, the petting and
+// the throws. He lives in a small box fixed to the screen, with his canvas inside (PhoneRig.tsx).
 
-export type PhoneId = "1" | "2" | "3";
-export type Phone = {
-  id: PhoneId;
-  /** px per scene unit (50 on the desktop); his body is about 2.2 units wide */
-  ppu: number;
-  /** his centre, px from the right and bottom edges of the screen */
-  right: number;
-  bottom: number;
-};
-
-export const PHONES: Record<PhoneId, Phone> = {
-  "1": { id: "1", ppu: 28, right: 98, bottom: 56 },
-  "2": { id: "2", ppu: 32, right: 76, bottom: 62 },
-  "3": { id: "3", ppu: 31, right: 78, bottom: 54 },
-};
+/** px per scene unit (50 on the desktop); his body is about 2.2 units wide. */
+export const PHONE_PPU = 26;
+/** His centre, px from the right edge of the screen and from the bottom of its smallest size (svh). */
+export const HOME = { right: 42, bottom: 42 };
+/** The box he is drawn in (px) and where his centre sits in it: room for the bulb, hops and tilts. */
+export const BOX = { w: 120, h: 134, x: 58, y: 90 };
+/** Hairs: the desktop's coat has 9000 on the body and 1800 on each hand, wasted at this size. */
+export const COAT = { body: { count: 1700, width: 0.062 }, hand: { count: 150, width: 0.034 } };
 
 const KEY = "bobby-phone";
 
-/** The arrangement asked for in the address, kept for the visit (the PT/EN link drops the query). */
-export function phoneFor(search: string): Phone {
+/** ?bobby=0 in the address: the page without him, for the visit, to compare. Any other value undoes it. */
+export function bobbyOff(search: string): boolean {
   const asked = new URLSearchParams(search).get("bobby");
   try {
-    if (asked && asked in PHONES) sessionStorage.setItem(KEY, asked);
-    const kept = sessionStorage.getItem(KEY);
-    return PHONES[(kept && kept in PHONES ? kept : "1") as PhoneId];
+    if (asked !== null) sessionStorage.setItem(KEY, asked);
+    return sessionStorage.getItem(KEY) === "0";
   } catch {
-    return PHONES[(asked && asked in PHONES ? asked : "1") as PhoneId]; // private mode
+    return asked === "0"; // private mode
   }
 }
 
-/** How far down (units) he goes to be off the screen, out of the footer's way. */
-export const TUCK = 5;
+/** A tap near his edge still counts: it is pulled towards his middle (units from his centre). */
+export function forgive(dx: number, dy: number): [number, number] {
+  const k = Math.hypot(dx, dy) < 1.25 ? 0.7 : 1;
+  return [dx * k, dy * k];
+}
 
-// ---- the safety: a phone that cannot keep up gets the plain switch back ----
+// ---- the safety: a phone that cannot keep up gets a plain bulb back ----
 
 const WARM_UP = { frames: 30, ms: 1500 }; // whichever ends first: shaders compile, textures upload
 const WINDOW = { frames: 40, ms: 2000 }; // one measure; by time too, or 2 fps would take a minute

@@ -1,5 +1,30 @@
-/* Bobby on phones and tablets (phone.ts). Without the 3D the switch, or the bulb, stands alone. */
-.bobby-home { position: fixed; width: 0; height: 0; z-index: 15; pointer-events: none; }
+/* Bobby on phones and tablets (phone.ts, PhoneStage.tsx). The room is as tall as the screen at its
+   smallest (svh, the browser's bar open): a spot measured from the real bottom edge would slide
+   along with that bar on every scroll. */
+.bobby-room {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100svh;
+  z-index: 16;
+  overflow-x: clip;
+  pointer-events: none;
+}
+.bobby-home {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transition: translate 0.55s cubic-bezier(0.3, 0.7, 0.2, 1), visibility 0s;
+}
+/* over the footer he slides under the screen: its dock and its Gufi stay clear */
+.bobby-home[data-tuck="true"] {
+  translate: 0 calc(100lvh - 100svh + 160px);
+  visibility: hidden;
+  transition: translate 0.45s cubic-bezier(0.5, 0, 0.8, 0.4), visibility 0s 0.45s;
+}
+/* moved by a throw (PhoneRig.tsx); everything of his goes along */
+.bobby-box { position: absolute; will-change: transform; }
+.bobby-canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s ease; }
+.bobby-box[data-shown="true"] .bobby-canvas { opacity: 1; }
 .bobby-pad {
   position: absolute;
   border-radius: 50%;
@@ -11,39 +36,32 @@
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
-/* down below the footer, or away: the page under his spot is free */
-.bobby-home[data-tuck="true"] .bobby-pad { pointer-events: none; }
-
-@media (max-width: 1023px) {
-  .mascot-stage { right: 8px; bottom: 14px; width: 60px; height: 86px; }
-  .mascot-switch { width: 48px; height: 74px; }
-  /* 2: he peeks from behind the switch */
-  .mascot-stage[data-phone="2"] { right: 6px; width: 64px; height: 92px; z-index: 17; }
-  .mascot-stage[data-phone="2"] .mascot-switch { width: 52px; height: 80px; }
-  /* 3: the bulb, over his right hand */
-  .mascot-stage[data-phone="3"] { right: 10px; bottom: 56px; width: 52px; height: 72px; }
-  .mascot-stage[data-phone="3"] .mascot-switch {
-    right: 0;
-    bottom: 0;
-    width: 52px;
-    height: 72px;
-    background: none;
-    box-shadow: none;
-    border-radius: 26px;
-  }
-  /* Bobby is smaller here: so are his words and hearts */
-  .bobby-bubble { font-size: 12px; }
+/* the light switch: over the 3D bulb, 44 px for the finger */
+.bobby-bulb {
+  position: absolute;
+  width: 44px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.bobby-bulb:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
 .mascot-bulb {
   display: block;
-  width: 40px;
-  height: 56px;
-  margin: 8px auto;
+  width: 26px;
+  height: 38px;
+  margin: 5px auto 0;
   overflow: visible;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: opacity 0.25s ease;
 }
+.bobby-box[data-shown="true"] .mascot-bulb { opacity: 0; }
 .bulb-glass { fill: color-mix(in srgb, var(--surface) 70%, transparent); stroke: var(--muted); stroke-width: 1.5; transition: fill 0.2s ease, stroke 0.2s ease; }
 .bulb-wire { stroke: var(--muted); stroke-width: 1.4; transition: stroke 0.2s ease; }
 .bulb-shine { stroke: var(--glass-hi); stroke-width: 2; }
@@ -52,7 +70,13 @@
 .mascot-bulb[data-lit="true"] { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--room-yellow) 75%, transparent)); }
 .mascot-bulb[data-lit="true"] .bulb-glass { fill: var(--room-yellow); stroke: color-mix(in srgb, var(--room-yellow) 70%, var(--fg)); }
 .mascot-bulb[data-lit="true"] .bulb-wire { stroke: var(--room-bulb-lit); }
-.mascot-switch:active .mascot-bulb { scale: 0.94; }
+html[data-intro="wait"] .bobby-room { opacity: 0; }
+html[data-intro="play"] .bobby-room { animation: intro-focus 1.1s cubic-bezier(0.25, 0.7, 0.25, 1) 1.75s backwards; }
+@media (max-width: 1023px) {
+  .mascot-stage { display: none; } /* the wall switch is the desktop's */
+  /* Bobby is smaller here: so are his words and hearts */
+  .bobby-bubble { font-size: 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .bulb-glass, .bulb-wire { transition: none; }
+  .bobby-home, .bobby-canvas, .mascot-bulb, .bulb-glass, .bulb-wire { transition: none; }
 }

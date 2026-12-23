@@ -100,7 +100,7 @@ describe("MascotStage", () => {
       await endIntro();
       await flushIdle();
       expect(sceneProps.length).toBeGreaterThan(0);
-      for (const props of sceneProps) expect(props.phone).toMatchObject({ id: "1" });
+      for (const props of sceneProps) expect(props.phone).toBe(true);
     });
 
     it("brings the phone Bobby, never the desktop one, when it shrinks in the idle wait after the opening", async () => {
@@ -108,7 +108,7 @@ describe("MascotStage", () => {
       resize(false);
       await flushIdle();
       expect(sceneProps.length).toBeGreaterThan(0);
-      for (const props of sceneProps) expect(props.phone).toMatchObject({ id: "1" });
+      for (const props of sceneProps) expect(props.phone).toBe(true);
     });
 
     it("still brings the 3D in when it grows back during the opening", async () => {

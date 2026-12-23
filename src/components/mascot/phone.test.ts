@@ -1,17 +1,38 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { chokes, createChoke, phoneFor, TUCK } from "./phone";
-import { rests } from "./FrameDriver";
-import { walkTarget } from "./walk";
+import { bobbyOff, chokes, createChoke, forgive } from "./phone";
+import { isBusy, rests } from "./FrameDriver";
+import { bulbHand } from "./hands";
+import { bulbLight } from "./bulb-light";
 import { createThrow, lift, move } from "./throw";
 import { createPressRequest } from "./press";
 
-describe("phoneFor", () => {
+describe("bobbyOff", () => {
   beforeEach(() => sessionStorage.clear());
-  it("reads ?bobby= and keeps it for the visit", () => {
-    expect(phoneFor("").id).toBe("1");
-    expect(phoneFor("?bobby=3").id).toBe("3");
-    expect(phoneFor("").id).toBe("3");
-    expect(phoneFor("?bobby=9").id).toBe("3");
+  it("?bobby=0 takes him out for the visit, any other value brings him back", () => {
+    expect(bobbyOff("")).toBe(false);
+    expect(bobbyOff("?bobby=0")).toBe(true);
+    expect(bobbyOff("")).toBe(true);
+    expect(bobbyOff("?bobby=1")).toBe(false);
+  });
+});
+
+describe("forgive", () => {
+  it("pulls a tap on his edge onto him, and leaves the rest of the screen alone", () => {
+    expect(Math.hypot(...forgive(0, 1.1))).toBeLessThan(0.92); // his skin's radius
+    expect(forgive(3, 0)).toEqual([3, 0]);
+  });
+});
+
+describe("the bulb", () => {
+  it("is held up, dips in the middle of a press and comes back", () => {
+    expect(bulbHand(1, 0)[1]).toBeCloseTo(0.92);
+    expect(bulbHand(0.35, 0)[1]).toBeLessThan(0.7);
+  });
+  it("catches with one blink and stays lit; goes off plainly", () => {
+    expect(bulbLight(true, 60)).toBe(0.35);
+    expect(bulbLight(true, 59)).toBeGreaterThan(0.9);
+    expect(bulbLight(true, Infinity)).toBe(1);
+    expect(bulbLight(false, Infinity)).toBe(0);
   });
 });
 
@@ -30,51 +51,35 @@ describe("chokes", () => {
   });
 });
 
-describe("rests", () => {
+describe("the frames on a phone", () => {
   const make = (over: object = {}, lastMove = 0) => ({
     pointer: { current: { lastMove } },
     press: { current: createPressRequest() },
     th: { current: createThrow() },
-    layout: { current: { rootX: 0, rootY: 0, bounds: { left: 0, right: 0, floor: 0 }, progress: 0, walk: 0, moving: false, headX: 0, headY: 0, phone: true, ...over } },
+    layout: { current: { rootX: 0, rootY: 0, bounds: { left: 0, right: 0, floor: 0 }, progress: 0, walk: 0, moving: false, headX: 0, headY: 0, phone: { box: document.body, w: 390, h: 700 }, ...over } },
     greet: { current: 0 },
   });
   const now = 100_000;
-  it("while the page scrolls, on phones only", () => {
-    expect(rests(make({ scrolledAt: now - 50 }, now), now)).toBe(true);
-    expect(rests(make({ scrolledAt: now - 500 }, now), now)).toBe(false);
-    expect(rests(make({ scrolledAt: now - 50, phone: false }, now), now)).toBe(false);
+  it("never stop because the page scrolls (the scroll counts as someone being there)", () => {
+    expect(rests(make({}, now), now)).toBe(false);
   });
-  it("but follows his corner when the browser bar shrinks mid-scroll", () => {
-    expect(rests(make({ scrolledAt: now, resizedAt: now - 100 }, now), now)).toBe(false);
+  it("go at full speed for a touch on him, not for a finger scrolling the page", () => {
+    expect(isBusy(make({}, now), now)).toBe(false);
+    expect(isBusy(make({ touchedAt: now - 100 }, now), now)).toBe(true);
   });
-  it("not in the air, however much the page scrolls", () => {
-    const s = make({ scrolledAt: now }, now);
-    s.th.current.mode = "flying";
-    expect(rests(s, now)).toBe(false);
-  });
-  it("under the footer once he got there, and after a long nap", () => {
-    expect(rests(make({ tuck: true, walk: 0 }, now), now)).toBe(false);
-    expect(rests(make({ tuck: true, walk: -TUCK }, now), now)).toBe(true);
+  it("stop once he slid under the footer, and after a long nap", () => {
+    expect(rests(make({ tuckedAt: now - 100 }, now), now)).toBe(false);
+    expect(rests(make({ tuckedAt: now - 2000 }, now), now)).toBe(true);
     expect(rests(make({}, now - 60_000), now)).toBe(true);
     expect(rests(make({}, now - 25_000), now)).toBe(false);
   });
-  it("wakes for a press of the switch", () => {
-    const s = make({ tuck: true, walk: -TUCK }, now);
+  it("go on in the air, and for a press", () => {
+    const s = make({ tuckedAt: now - 2000 }, now);
     s.press.current.pending = 1;
     expect(rests(s, now)).toBe(false);
-  });
-});
-
-describe("walkTarget", () => {
-  const o = { phone: true, tuck: false, atSwitch: false, still: false, progress: 1, height: 800, ppu: 30 };
-  it("stays in the corner on a phone, and comes up from under the footer for the switch", () => {
-    expect(walkTarget(o)).toBe(0);
-    expect(walkTarget({ ...o, tuck: true })).toBe(-TUCK);
-    expect(walkTarget({ ...o, tuck: true, atSwitch: true })).toBe(0);
-  });
-  it("follows the scroll on the desktop", () => {
-    expect(walkTarget({ ...o, phone: false })).toBeCloseTo(-7);
-    expect(walkTarget({ ...o, phone: false, still: true })).toBe(0);
+    const f = make({ tuckedAt: now - 2000 }, now);
+    f.th.current.mode = "flying";
+    expect(rests(f, now)).toBe(false);
   });
 });
 

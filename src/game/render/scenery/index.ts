@@ -9,6 +9,7 @@ import { fuseRoom, type Glow } from "./fuse-room";
 import { ground } from "./ground";
 import { floorOf, type Stage } from "./shared";
 import { relics, type Watcher } from "./relics";
+import { bobbySigns } from "./signs";
 import { underPage } from "./under-page";
 
 export type Scenery = {
@@ -35,6 +36,7 @@ export function buildScenery(level: LevelData, material: THREE.Material): Scener
     const stage: Stage = { level: wide, section, near: new Builder(), far: new Builder(), rnd: random(100 + i * 13), floorAt: floorOf(wide) };
     pieces.push(
       () => ground(stage),
+      () => bobbySigns(stage),
       () => {
         if (section.theme === "under-page") underPage(stage);
         else if (section.theme === "card-depot") cardDepot(stage);

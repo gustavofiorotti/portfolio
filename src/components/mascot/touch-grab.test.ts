@@ -41,7 +41,6 @@ describe("touchGrab", () => {
     touch("touchstart", 100, 100);
     touch("touchmove", 103, 102);
     touch("touchend", 103, 102);
-    pad.click();
     expect(clicked).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(HOLD_MS * 2);
     expect(phases).toEqual(["down", "idle"]);
@@ -61,8 +60,22 @@ describe("touchGrab", () => {
     expect(th.mode).toBe("home");
     touch("touchend", 20, 300);
     expect(phases).toEqual(["down", "stroke", "idle"]);
-    pad.click();
     expect(clicked).not.toHaveBeenCalled();
+  });
+  it.each([15, 20, 40, 60])("a very slow stroke (%i px/s) is petting, not a hold", (speed) => {
+    touch("touchstart", 100, 100);
+    for (let ms = 16; ms <= 1600; ms += 16) {
+      vi.advanceTimersByTime(16);
+      touch("touchmove", 100 + Math.min(30, Math.round((speed * ms) / 1000)), 100);
+    }
+    expect(phases).toEqual(["down", "stroke"]);
+  });
+  it("a finger that rolls as it lands and then stays still picks him up", () => {
+    touch("touchstart", 100, 100);
+    vi.advanceTimersByTime(60);
+    touch("touchmove", 103, 104);
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(phases).toEqual(["down", "lifted"]);
   });
   it("holding still picks him up; letting go throws him and is not a poke", () => {
     touch("touchstart", 100, 100);
@@ -72,7 +85,6 @@ describe("touchGrab", () => {
     touch("touchend", 100, 40);
     expect(th.mode).toBe("flying");
     expect(phases).toEqual(["down", "lifted", "idle"]);
-    pad.click();
     expect(clicked).not.toHaveBeenCalled();
   });
   it("with reduced motion he is never picked up", () => {

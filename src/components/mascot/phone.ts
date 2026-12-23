@@ -5,7 +5,7 @@
 /** px per scene unit (50 on the desktop); his body is about 2.2 units wide. */
 export const PHONE_PPU = 31;
 /** His centre, px from the right edge of the screen and from the bottom of its smallest size (svh). */
-export const HOME = { right: 50, bottom: 48 };
+export const HOME = { right: "clamp(44px, 100vw - 276px, 50px)", bottom: 48 }; // 44 at 320 px, clear of the main button
 /** The box he is drawn in (px) and where his centre sits in it: room for the bulb, hops and tilts. */
 export const BOX = { w: 144, h: 160, x: 70, y: 108 };
 /** Hairs: the desktop's coat has 9000 on the body and 1800 on each hand, wasted at this size. */

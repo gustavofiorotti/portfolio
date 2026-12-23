@@ -9,6 +9,10 @@ import { lift, move, release, type Throw } from "./throw";
 
 export const HOLD_MS = 420; // less, and a stroke that starts slowly turned into a grab
 const SLOP = 7; // px a still finger may tremble
+// a slow stroke may not have left the slop when the hold is due: it is one if the finger was still
+// travelling just before (about 12 px/s), however little. A finger that rolled as it landed is not
+const LATELY = 200; // ms
+const DRIFT = 2.5; // px
 /** units he hangs above the finger, so the hand does not cover him */
 const ABOVE = 1.6;
 
@@ -33,7 +37,7 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onPhase, canLift }: 
   let y = 0;
   let phase: Phase = "idle";
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let swallow = false; // the click that may follow a drag or a stroke is not a poke
+  let trail: { at: number; x: number; y: number }[] = [];
 
   const finger = (list: TouchList) => Array.from(list).find((t) => t.identifier === id);
   const become = (next: Phase) => {
@@ -41,19 +45,27 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onPhase, canLift }: 
     onPhase(next);
   };
 
+  const travelling = () => {
+    const since = Date.now() - LATELY;
+    const from = trail.findLast((p) => p.at <= since) ?? trail[0];
+    return Math.hypot(x - from.x, y - from.y) > DRIFT;
+  };
   const pick = () => {
+    if (travelling()) return become("stroke");
     if (th().mode === "running" || !over(x, y)) return;
-    swallow = true;
     lift(th(), ...at(x, y), ABOVE);
     become("lifted");
   };
   const start = (e: TouchEvent) => {
+    // the touch is ours from the start. Without this Chrome keeps the first 15 px of a move to
+    // itself, and a slow stroke looked like a still finger. It also costs the click: see end()
+    if (e.cancelable) e.preventDefault();
     if (id !== null) return;
     const t = e.changedTouches[0];
     id = t.identifier;
     x0 = x = t.clientX;
     y0 = y = t.clientY;
-    swallow = false;
+    trail = [{ at: Date.now(), x, y }];
     become("down");
     if (canLift) timer = setTimeout(pick, HOLD_MS);
   };
@@ -62,13 +74,13 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onPhase, canLift }: 
     if (!t) return;
     x = t.clientX;
     y = t.clientY;
+    if (e.cancelable) e.preventDefault();
     if (phase === "down") {
+      trail.push({ at: Date.now(), x, y });
       if (Math.hypot(x - x0, y - y0) < SLOP) return; // still a tap or a hold
       clearTimeout(timer);
-      swallow = true;
       become("stroke");
     }
-    if (e.cancelable) e.preventDefault();
     if (phase === "lifted") move(th(), ...at(x, y), 0);
   };
   const drop = () => {
@@ -78,21 +90,18 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onPhase, canLift }: 
     if (phase !== "idle") become("idle");
   };
   const end = (e: TouchEvent) => {
-    if (finger(e.changedTouches)) drop();
-  };
-  const click = (e: MouseEvent) => {
-    if (!swallow) return;
-    swallow = false;
-    e.preventDefault();
-    e.stopPropagation();
+    if (!finger(e.changedTouches)) return;
+    const tap = phase === "down" && e.type === "touchend";
+    drop();
+    // the poke, for the scene (and for whatever on the page waits for a tap)
+    if (tap) pad.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
   };
   const menu = (e: Event) => e.preventDefault(); // Android's long press
 
-  pad.addEventListener("touchstart", start, { passive: true });
+  pad.addEventListener("touchstart", start, { passive: false });
   pad.addEventListener("touchmove", go, { passive: false });
   pad.addEventListener("touchend", end);
   pad.addEventListener("touchcancel", end);
-  pad.addEventListener("click", click);
   pad.addEventListener("contextmenu", menu);
   return () => {
     drop();
@@ -100,7 +109,6 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onPhase, canLift }: 
     pad.removeEventListener("touchmove", go);
     pad.removeEventListener("touchend", end);
     pad.removeEventListener("touchcancel", end);
-    pad.removeEventListener("click", click);
     pad.removeEventListener("contextmenu", menu);
   };
 }

@@ -57,7 +57,7 @@ export function PhoneStage({ layout, anchor, th, shown, plain, still, tuck, dark
 
   return (
     <div ref={room} className="bobby-room">
-      <div ref={home} className="bobby-home" data-tuck={tuck} style={{ right: `calc(${HOME.right}px + env(safe-area-inset-right))`, bottom: HOME.bottom }}>
+      <div ref={home} className="bobby-home" data-tuck={tuck} style={{ right: `calc(${HOME.right} + env(safe-area-inset-right))`, bottom: HOME.bottom }}>
         <div ref={box} className="bobby-box" data-shown={shown} style={{ width: BOX.w, height: BOX.h, left: -BOX.x, top: -BOX.y }}>
           <i className="bobby-ring" style={{ left: BOX.x, top: BOX.y }} />
           <div className="bobby-canvas" style={{ transformOrigin: `${BOX.x}px ${BOX.y}px` }} aria-hidden="true">{children}</div>

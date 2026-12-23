@@ -21,13 +21,13 @@ export function isBusy({ pointer, press, th, layout, greet }: Signals, now: numb
 /** A frame drawn this recently (ms) means the busy chain is alive: frames are asking for the next. */
 const ALIVE = 100;
 
-const SLIDE_MS = 700; // his way down under the footer (phone.css), and a little more
+const SLIDE_MS = 700; // his way out by the side, over the footer (phone.css), and a little more
 const NAP_FRAMES = 8000; // ms he is seen asleep before the frames stop
 const PHONE_IDLE = 1000 / 30;
 const EARLY = 4; // ms: a screen frame that comes a hair early still counts, or 30 fps turns into 20
 
 /**
- * On a phone the frames stop once he is under the footer, or has been asleep for a while. Any touch,
+ * On a phone the frames stop once he is out of the footer's way, or has been asleep for a while. Any touch,
  * scroll or press of the bulb wakes him. He never stops because the page scrolls: he used to, and
  * looked frozen.
  */

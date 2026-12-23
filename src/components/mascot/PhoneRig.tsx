@@ -52,7 +52,7 @@ export function phonePointer(layout: MutableRefObject<Layout>, th: MutableRefObj
   return (event: { clientX: number; clientY: number }, state: { pointer: THREE.Vector2; raycaster: THREE.Raycaster; camera: THREE.Camera }) => {
     const L = layout.current;
     const f = th.current;
-    const [dx, dy] = forgive(event.clientX / PPU - (L.rootX + BOBBY_HOME.x + f.x), -event.clientY / PPU - (L.rootY + BOBBY_HOME.y + f.y));
+    const [dx, dy] = forgive(event.clientX / PPU - (L.rootX + BOBBY_HOME.x + f.x), -event.clientY / PPU - (L.rootY + BOBBY_HOME.y + f.y), L.stroking);
     state.pointer.set(((BOX.x + dx * PPU) / BOX.w) * 2 - 1, 1 - ((BOX.y - dy * PPU) / BOX.h) * 2);
     state.raycaster.setFromCamera(state.pointer, state.camera);
   };

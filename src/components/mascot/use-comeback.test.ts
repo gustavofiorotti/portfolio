@@ -5,7 +5,7 @@ import { COMEBACK_MS, useComeback } from "./use-comeback";
 
 const leave = vi.fn();
 const enter = vi.fn();
-const setup = (onPhone = true) => renderHook(({ phone }) => useComeback({ onPhone: phone, leave, enter }), { initialProps: { phone: onPhone } });
+const setup = (onPhone = true) => renderHook(({ phone }) => useComeback({ onPhone: phone, leave, wait: () => {}, enter }), { initialProps: { phone: onPhone } });
 
 beforeEach(() => {
   vi.useFakeTimers();

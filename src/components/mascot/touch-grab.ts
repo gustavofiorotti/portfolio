@@ -1,48 +1,51 @@
-// Touch on Bobby, on a phone. The page must keep scrolling even when the finger lands on him, so
-// each touch is read before it is taken:
-//   a tap                          → a poke (the scene's own click)
-//   straight up or down            → the page scrolls
-//   side to side over him          → petting (the scene's own pointer moves)
-//   side to side and out of him,
-//   or holding him for a moment    → he is picked up; from then on he follows the finger, and
-//                                    letting go throws him
+// Touch on Bobby, on a phone. A finger that lands on him is his until it lifts: the page never
+// scrolls with it (touch-action: none in phone.css, and preventDefault here). What the touch means
+// is decided once, and stays that way until every finger is off:
+//   lifted before moving           → a poke (the scene's own click)
+//   it moved, in any direction     → petting (the scene's own pointer moves), however long it lasts
+//                                    and wherever it goes
+//   it stayed still for a moment   → he is picked up, follows the finger, and letting go throws him
 import { lift, move, release, type Throw } from "./throw";
 
-export const HOLD_MS = 240; // less, and a stroke that starts slowly turned into a grab
-const SLOP = 8; // px before a touch has a direction
+export const HOLD_MS = 420; // less, and a stroke that starts slowly turned into a grab
+const SLOP = 7; // px a still finger may tremble
 /** units he hangs above the finger, so the hand does not cover him */
 const ABOVE = 1.6;
 
+export type Phase = "idle" | "down" | "stroke" | "lifted";
 type Opts = {
   th: () => Throw;
   /** screen px → his offset from home (toOffset) */
   at: (x: number, y: number) => [number, number];
-  /** whether the point is still over him */
+  /** whether the point is still over him: in the air he may have flown on */
   over: (x: number, y: number) => boolean;
-  onLift: () => void;
-  onDrop: () => void;
+  /** what the touch is now, each time that changes */
+  onPhase: (phase: Phase) => void;
+  /** false with reduced motion: taps and petting only */
+  canLift: boolean;
 };
 
-export function touchGrab(pad: HTMLElement, { th, at, over, onLift, onDrop }: Opts): () => void {
+export function touchGrab(pad: HTMLElement, { th, at, over, onPhase, canLift }: Opts): () => void {
   let id: number | null = null;
   let x0 = 0;
   let y0 = 0;
   let x = 0;
   let y = 0;
-  let phase: "idle" | "down" | "stroke" | "lifted" = "idle";
+  let phase: Phase = "idle";
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let swallow = false; // the click that may follow a drag is not a poke
+  let swallow = false; // the click that may follow a drag or a stroke is not a poke
 
   const finger = (list: TouchList) => Array.from(list).find((t) => t.identifier === id);
+  const become = (next: Phase) => {
+    phase = next;
+    onPhase(next);
+  };
 
   const pick = () => {
-    clearTimeout(timer);
-    if (th().mode === "running") return;
-    phase = "lifted";
+    if (th().mode === "running" || !over(x, y)) return;
     swallow = true;
-    const [px, py] = at(x, y);
-    lift(th(), px, py, ABOVE);
-    onLift();
+    lift(th(), ...at(x, y), ABOVE);
+    become("lifted");
   };
   const start = (e: TouchEvent) => {
     if (id !== null) return;
@@ -50,38 +53,32 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onLift, onDrop }: Op
     id = t.identifier;
     x0 = x = t.clientX;
     y0 = y = t.clientY;
-    phase = "down";
     swallow = false;
-    timer = setTimeout(pick, HOLD_MS);
+    become("down");
+    if (canLift) timer = setTimeout(pick, HOLD_MS);
   };
   const go = (e: TouchEvent) => {
     const t = finger(e.changedTouches);
-    if (!t || phase === "idle") return;
+    if (!t) return;
     x = t.clientX;
     y = t.clientY;
     if (phase === "down") {
-      const dx = Math.abs(x - x0), dy = Math.abs(y - y0);
-      if (Math.max(dx, dy) < SLOP) return;
+      if (Math.hypot(x - x0, y - y0) < SLOP) return; // still a tap or a hold
       clearTimeout(timer);
-      if (dy >= dx) {
-        phase = "idle"; // the page's
-        return;
-      }
-      phase = "stroke";
+      swallow = true;
+      become("stroke");
     }
-    if (e.cancelable) e.preventDefault(); // ours from here on: the page stays put
-    if (phase === "stroke" && !over(x, y)) pick();
+    if (e.cancelable) e.preventDefault();
     if (phase === "lifted") move(th(), ...at(x, y), 0);
   };
-  const end = (e: TouchEvent) => {
-    if (!finger(e.changedTouches)) return;
+  const drop = () => {
     clearTimeout(timer);
-    if (phase === "lifted") {
-      release(th(), 0);
-      onDrop();
-    }
+    if (phase === "lifted") release(th(), 0);
     id = null;
-    phase = "idle";
+    if (phase !== "idle") become("idle");
+  };
+  const end = (e: TouchEvent) => {
+    if (finger(e.changedTouches)) drop();
   };
   const click = (e: MouseEvent) => {
     if (!swallow) return;
@@ -98,11 +95,7 @@ export function touchGrab(pad: HTMLElement, { th, at, over, onLift, onDrop }: Op
   pad.addEventListener("click", click);
   pad.addEventListener("contextmenu", menu);
   return () => {
-    clearTimeout(timer);
-    if (phase === "lifted") {
-      release(th(), 0);
-      onDrop();
-    }
+    drop();
     pad.removeEventListener("touchstart", start);
     pad.removeEventListener("touchmove", go);
     pad.removeEventListener("touchend", end);

@@ -1,4 +1,4 @@
-/** The drawn light bulb: what a phone shows until Bobby comes in with the 3D one, or without 3D. */
+/** The drawn light bulb: what a phone shows when Bobby, with the 3D one, is not coming. */
 export function Bulb({ lit }: { lit: boolean }) {
   return (
     <svg className="mascot-bulb" data-lit={lit} viewBox="0 0 40 56" aria-hidden="true">

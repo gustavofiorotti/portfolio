@@ -57,8 +57,9 @@ export function MascotStage() {
     setPlain(true);
     Object.assign(th.current, createThrow()); // out in the middle of a throw: he comes back at home
   }, []);
+  const waitForHim = useCallback(() => setPlain(false), []); // he is coming back, bulb and all
   const bringBack = useCallback(() => setReady(true), []);
-  const comeback = useComeback({ onPhone: phone, leave: disable3d, enter: bringBack });
+  const comeback = useComeback({ onPhone: phone, leave: disable3d, wait: waitForHim, enter: bringBack });
   const onFirstFrame = useCallback(() => setShown(true), []);
   const { line, say } = useSpeech();
   const { bursts, add: addHearts } = useHearts();
@@ -217,7 +218,7 @@ export function MascotStage() {
     };
   }, [ready, phone]);
 
-  // phones: over the footer he goes under the screen, so its dock and its Gufi stay clear
+  // phones: over the footer he goes out by the side, so its dock and its Gufi stay clear
   const tuck = useOverFooter(phone);
   useEffect(() => {
     layout.current.tuckedAt = tuck ? performance.now() : 0;
@@ -286,7 +287,7 @@ export function MascotStage() {
       {ready && shown && !tuck && <Hearts bursts={bursts} layout={layout} />}
       {BobbyMeter && debug && <BobbyMeter />}
       {phone && (
-        <PhoneStage layout={layout} anchor={anchor} th={th} shown={shown} still={still} tuck={tuck} dark={dark} label={t("switch")} title={label} onPress={clickSwitchNow}>
+        <PhoneStage layout={layout} anchor={anchor} th={th} shown={shown} plain={plain} still={still} tuck={tuck} dark={dark} label={t("switch")} title={label} onPress={clickSwitchNow}>
           {scene}
         </PhoneStage>
       )}

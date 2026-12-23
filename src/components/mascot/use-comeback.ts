@@ -11,7 +11,7 @@ export const COMEBACK_MS = [6000, 20000];
  * he leaves for the visit, once: coming and going looked like a bug. A lost 3D context (the system
  * takes it back when memory is short) is a hiccup, and he comes back from it a little later.
  */
-export function useComeback({ onPhone, leave, enter }: { onPhone: boolean; leave: () => void; enter: () => void }) {
+export function useComeback({ onPhone, leave, wait, enter }: { onPhone: boolean; leave: () => void; wait: () => void; enter: () => void }) {
   const [light, setLight] = useState(false);
   const lighter = useRef(false);
   const tries = useRef(0);
@@ -27,10 +27,11 @@ export function useComeback({ onPhone, leave, enter }: { onPhone: boolean; leave
     leave();
     note("lost");
     if (!onPhone || tries.current >= COMEBACK_MS.length) return;
+    wait();
     goLighter();
     clearTimeout(timer.current);
     timer.current = setTimeout(() => (note("back"), enter()), COMEBACK_MS[tries.current++]);
-  }, [onPhone, leave, enter, goLighter]);
+  }, [onPhone, leave, wait, enter, goLighter]);
   const onChoke = useCallback(() => {
     if (!lighter.current) return goLighter();
     note("out");

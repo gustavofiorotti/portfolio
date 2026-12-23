@@ -21,6 +21,9 @@ describe("forgive", () => {
     expect(Math.hypot(...forgive(0, 1.1))).toBeLessThan(0.92); // his skin's radius
     expect(forgive(3, 0)).toEqual([3, 0]);
   });
+  it("keeps a stroke on him wherever the finger goes", () => {
+    expect(Math.hypot(...forgive(6, -4, true))).toBeCloseTo(0.75);
+  });
 });
 
 describe("the bulb", () => {

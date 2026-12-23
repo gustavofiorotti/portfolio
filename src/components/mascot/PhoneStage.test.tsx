@@ -8,10 +8,10 @@ beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} disconnect
 afterEach(() => (cleanup(), void vi.unstubAllGlobals()));
 
 describe("PhoneStage", () => {
-  const setup = (shown: boolean, onPress = vi.fn()) => {
+  const setup = (shown: boolean, plain = false, onPress = vi.fn()) => {
     const layout = { current: {} as Layout };
     const { container } = render(
-      <PhoneStage layout={layout} anchor={{ current: { x: 0, y: 0 } }} th={{ current: createThrow() }} shown={shown} still={false} tuck={false} dark label="luz" title="luz" onPress={onPress}>
+      <PhoneStage layout={layout} anchor={{ current: { x: 0, y: 0 } }} th={{ current: createThrow() }} shown={shown} plain={plain} still={false} tuck={false} dark label="luz" title="luz" onPress={onPress}>
         {null}
       </PhoneStage>,
     );
@@ -25,9 +25,14 @@ describe("PhoneStage", () => {
     expect(onPress).toHaveBeenCalledOnce();
   });
   it("without the 3D only the bulb takes touches", () => {
-    const { container } = setup(false);
+    const { container } = setup(false, true);
     expect(container.querySelector(".bobby-pad")).toBeNull();
     expect(screen.getByRole("button", { name: "luz" })).toBeTruthy();
+  });
+  it("while the 3D is on its way nothing shows: he and his bulb come in together", () => {
+    const { container } = setup(false);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(container.querySelector(".mascot-bulb")).toBeNull();
   });
   it("tells the scene which box to move", () => {
     const { container, layout } = setup(true);

@@ -3,11 +3,11 @@
 // the throws. He lives in a small box fixed to the screen, with his canvas inside (PhoneRig.tsx).
 
 /** px per scene unit (50 on the desktop); his body is about 2.2 units wide. */
-export const PHONE_PPU = 26;
+export const PHONE_PPU = 31;
 /** His centre, px from the right edge of the screen and from the bottom of its smallest size (svh). */
-export const HOME = { right: 42, bottom: 42 };
+export const HOME = { right: 50, bottom: 48 };
 /** The box he is drawn in (px) and where his centre sits in it: room for the bulb, hops and tilts. */
-export const BOX = { w: 120, h: 134, x: 58, y: 90 };
+export const BOX = { w: 144, h: 160, x: 70, y: 108 };
 /** Hairs: the desktop's coat has 9000 on the body and 1800 on each hand, wasted at this size. */
 export const COAT = { body: { count: 1700, width: 0.062 }, hand: { count: 150, width: 0.034 } };
 
@@ -24,9 +24,11 @@ export function bobbyOff(search: string): boolean {
   }
 }
 
-/** A tap near his edge still counts: it is pulled towards his middle (units from his centre). */
-export function forgive(dx: number, dy: number): [number, number] {
-  const k = Math.hypot(dx, dy) < 1.25 ? 0.7 : 1;
+/** A touch near his edge still counts: it is pulled onto him (units from his centre). A stroke counts
+ * wherever the finger goes (`stroking`), so petting never stops halfway. */
+export function forgive(dx: number, dy: number, stroking = false): [number, number] {
+  const d = Math.hypot(dx, dy);
+  const k = d > 0.75 && (stroking || d < 1.4) ? 0.75 / d : 1;
   return [dx * k, dy * k];
 }
 

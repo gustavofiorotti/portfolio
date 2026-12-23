@@ -28,8 +28,9 @@ export type Layout = {
   headX: number; headY: number;
   /** phones only: the box he moves in and the size of the screen he can be thrown around (px) */
   phone?: { box: HTMLElement; w: number; h: number };
-  /** phones only: when he went out of the footer's way (ms), 0 when he is not; the last touch on him */
-  tuckedAt?: number; touchedAt?: number;
+  /** phones only: when he went out of the footer's way (ms), 0 when he is not; the last touch on him;
+   * a finger is petting him */
+  tuckedAt?: number; touchedAt?: number; stroking?: boolean;
 };
 
 export function toOffset(layout: Layout, clientX: number, clientY: number): [number, number] {

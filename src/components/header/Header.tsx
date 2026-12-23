@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
-import { lerpPath, smoothScrollTo } from "@/lib/motion-utils";
+import { JUMP_END, jumpTarget, lerpPath, smoothScrollTo } from "@/lib/motion-utils";
 import { useTween } from "@/lib/use-tween";
 import { ButtonLight } from "@/components/ui/ButtonLight";
 import { BrandLogo } from "./BrandLogo";
@@ -11,7 +11,7 @@ import { headerBox } from "./header-box";
 import { CommandMenu } from "./CommandMenu";
 import { LocaleSwitch } from "./LocaleSwitch";
 import { MobileNav } from "./MobileNav";
-import { activeSection, SECTION_IDS, type SectionId } from "./sections";
+import { activeSection, isSection, SECTION_IDS, type SectionId } from "./sections";
 
 const ARROW_HIDDEN = "M12 12 L12 12 M12 12 L12 12 L12 12";
 const ARROW_UP = "M12 19 L12 5 M6 11 L12 5 L18 11";
@@ -23,8 +23,7 @@ export function Header() {
   const locale = useLocale() as Locale;
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState<SectionId>("topo");
-  const [hover, setHover] = useState<Pill>(null);
-  const [activePill, setActivePill] = useState<Pill>(null);
+  const [pill, setPill] = useState<Pill>(null);
   const navRef = useRef<HTMLElement>(null);
   const arrowK = useTween(active === "topo" ? 0 : 1);
 
@@ -35,6 +34,10 @@ export function Header() {
       frame = 0;
       const y = window.scrollY;
       setScrolled(y > 40);
+      // on the way to a topic it already points there, whatever sections go by; a visitor who takes
+      // the page back ends the jump, and it follows the page again
+      const target = jumpTarget();
+      if (isSection(target)) return setActive(target);
       const tops: Record<string, number> = {};
       for (const id of SECTION_IDS) {
         const el = document.getElementById(id);
@@ -49,18 +52,20 @@ export function Header() {
     measure();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    window.addEventListener(JUMP_END, onScroll);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      window.removeEventListener(JUMP_END, onScroll);
     };
   }, []);
 
-  // the glass pill rests on the current section when the mouse is not over the menu
+  // the glass pill shows the current section and nothing else: the mouse only darkens a topic's text
   useEffect(() => {
     const place = () => {
       const el = navRef.current?.querySelector<HTMLElement>(`[data-nav="${active}"]`);
-      setActivePill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
+      setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
     };
     place();
     // fonts and resizes change the menu widths, so the pill is placed again
@@ -69,10 +74,10 @@ export function Header() {
     return () => window.removeEventListener("resize", place);
   }, [active, scrolled]);
 
-  const pill = hover ?? activePill;
   const go = (id: SectionId) => (e: React.MouseEvent) => {
     e.preventDefault();
     smoothScrollTo(id, 72);
+    setActive(id);
     history.replaceState(null, "", id === "topo" ? location.pathname : `#${id}`);
   };
 
@@ -121,7 +126,7 @@ export function Header() {
 
         <MobileNav label={t("sections")} active={active} names={{ projetos: t("projetos"), experiencia: t("experiencia"), sobre: t("sobre"), contato: t("contato") }} onGo={go} />
 
-        <nav ref={navRef} aria-label={t("sections")} onMouseLeave={() => setHover(null)} className="relative hidden gap-0.5 text-sm lg:flex">
+        <nav ref={navRef} aria-label={t("sections")} className="relative hidden gap-0.5 text-sm lg:flex">
           <span
             aria-hidden="true"
             className="nav-pill absolute inset-y-0 rounded-full"
@@ -133,11 +138,9 @@ export function Header() {
               href={`#${id}`}
               data-nav={id}
               onClick={go(id)}
-              onMouseEnter={(e) => setHover({ left: e.currentTarget.offsetLeft, width: e.currentTarget.offsetWidth })}
               aria-current={active === id ? "location" : undefined}
               className={`relative z-[1] rounded-full px-4 py-2 transition-colors duration-200 ${active === id ? "font-semibold text-fg" : "font-medium text-muted hover:text-fg"}`}
             >
-              <ButtonLight click />
               {t(id)}
             </a>
           ))}

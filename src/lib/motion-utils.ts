@@ -51,6 +51,13 @@ export function glideAt(from: number, to: number, elapsed: number, duration: num
 let scrollCall = 0; // only the latest jump may move focus
 let smoothScrolling = 0; // jumps still on their way
 let cancelGlide: (() => void) | null = null;
+let headingTo: string | null = null; // the section the jump under way goes to
+
+/** On window when a jump ends, arrived or interrupted. */
+export const JUMP_END = "jump-end";
+
+/** The section the jump under way goes to ("topo" for the top of the page), or null. */
+export const jumpTarget = () => headingTo;
 
 /**
  * Whether the page is in a jump started by smoothScrollTo or jumpToEdge (a tapped topic). In
@@ -72,7 +79,7 @@ export function isSmoothScrolling(): boolean {
  * fonts can move it). The wheel, a touch, a key or a press on the scrollbar hands the page back
  * to the visitor at once.
  */
-function glideTo(destination: () => number, onArrive: () => void) {
+function glideTo(section: string | null, destination: () => number, onArrive: () => void) {
   cancelGlide?.();
   stopWheelGlide(); // the wheel's own easing would pull the page against this one
   const from = window.scrollY;
@@ -83,6 +90,7 @@ function glideTo(destination: () => number, onArrive: () => void) {
   let raf = 0;
   let done = false;
   smoothScrolling++;
+  headingTo = section;
   const stop = (arrived: boolean) => {
     if (done) return;
     done = true;
@@ -91,7 +99,9 @@ function glideTo(destination: () => number, onArrive: () => void) {
     clearTimeout(timer);
     for (const type of INTERRUPTS) window.removeEventListener(type, interrupt);
     if (cancelGlide === cancel) cancelGlide = null;
+    headingTo = null;
     if (arrived) onArrive();
+    window.dispatchEvent(new Event(JUMP_END));
   };
   const cancel = () => stop(false);
   // the event that started the jump (⌘K's Enter is still on its way to window) never stops it;
@@ -132,7 +142,7 @@ export function jumpToEdge(edge: "top" | "bottom") {
   const destination = () => (edge === "top" ? 0 : maxScroll());
   ++scrollCall;
   if (prefersReducedMotion()) return window.scrollTo({ top: destination(), behavior: "instant" });
-  glideTo(destination, () => {});
+  glideTo(edge === "top" ? "topo" : (document.querySelector("[data-scroll-end]")?.id ?? null), destination, () => {});
 }
 
 /** Whether a key press belongs to a field or a widget (its own Home/End), not to the page. */
@@ -191,7 +201,7 @@ export function smoothScrollTo(id: string | null, offset = 0) {
     return;
   }
   // focus once it arrives; a newer jump takes over and leaves focus to it
-  glideTo(destination, () => {
+  glideTo(target ? id : "topo", destination, () => {
     if (call === scrollCall) focusSection(target);
   });
 }

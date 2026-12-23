@@ -1,13 +1,13 @@
 /* The light of the buttons (ButtonLight.tsx): a veil, a soft spot under the mouse and a rim that
    fades towards the bottom, all in the color opposite to the button's own, so it always shows:
-   light on a dark button, dark on a light one, in both themes. The click adds the red: a dark bed
-   that covers the button and a brighter wave over it, with the text in light ink meanwhile. */
+   light on a dark button, dark on a light one, in both themes. Only a dark button gets the rim. The click adds the red wave. */
 :where(:has(> .btn-light)) {
   position: relative;
   isolation: isolate;
 }
 .btn-light {
   --light: var(--fg);
+  --rim: 0; /* a lit edge is light: in dark ink, on a light button, it was a black line along the top */
   --spot: 0.26; /* dark on a light button needs less than light on a dark one */
   position: absolute;
   inset: 0;
@@ -20,9 +20,9 @@
 .btn-light[data-border] { inset: -1px; }
 /* filled with the text color: the light takes the background's */
 .bg-fg > .btn-light,
-.btn-solid > .btn-light { --light: var(--bg); --spot: 0.34; }
-[data-theme="dark"] .btn-light { --spot: 0.34; }
-[data-theme="dark"] :is(.bg-fg, .btn-solid) > .btn-light { --spot: 0.26; }
+.btn-solid > .btn-light { --light: var(--bg); --rim: 1; --spot: 0.34; }
+[data-theme="dark"] .btn-light { --rim: 1; --spot: 0.34; }
+[data-theme="dark"] :is(.bg-fg, .btn-solid) > .btn-light { --rim: 0; --spot: 0.26; }
 
 .btn-light::before,
 .btn-light::after {
@@ -55,31 +55,22 @@
   opacity: 0;
   transition: opacity 0.3s ease;
 }
-/* opaque, so the light ink reads the same on a light button and on a dark one, even on a filter that
-   changes from one to the other with the click */
-.btn-light-red {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  background: var(--accent-dark);
-  opacity: 0;
-}
 .btn-light-wave {
   position: absolute;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(circle closest-side, var(--pulse), color-mix(in srgb, var(--pulse) 80%, transparent) 40%, color-mix(in srgb, var(--pulse) 25%, transparent) 75%, transparent);
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--pulse) 80%, transparent), color-mix(in srgb, var(--pulse) 60%, transparent) 35%, color-mix(in srgb, var(--pulse) 15%, transparent) 70%, transparent);
+  opacity: 0;
 }
 /* data-lit comes from the pointer itself (button-light.ts), not from :hover and its media queries:
    those answer for the main pointer of the device, and say "no hover" to a mouse on a touch one */
 [data-lit] > .btn-light:not([data-click])::before { opacity: 0.06; }
 [data-lit] > .btn-light:not([data-click]) > .btn-light-spot { opacity: var(--spot); }
-[data-lit]:active > .btn-light:not([data-click]) > .btn-light-spot { opacity: calc(var(--spot) + 0.1); }
-[data-lit] > .btn-light:not([data-click])::after { opacity: 1; }
-[data-lit]:has(> .btn-light) { --lit-text: var(--fg); }
+[data-lit] > .btn-light:not([data-click])::after { opacity: var(--rim); }
+/* the spot steps back while the red is there: on a light button both together would swallow the text */
+[data-pulse] > .btn-light:not([data-click]) > .btn-light-spot { opacity: 0; }
+/* gray text and icons would sink into the red of the click, on the button itself or inside it;
+   data-pulse is there while the wave is (a finger has no hover) */
+:is([data-lit], [data-pulse]):has(> .btn-light) { --lit-text: var(--fg); }
 .text-muted:has(> .btn-light),
 :has(> .btn-light) .text-muted { color: var(--lit-text, var(--muted)); }
-/* while the red is there, texts and icons with a color of their own follow the ink of the button */
-[data-pulse]:has(> .btn-light) { --lit-text: var(--fg); }
-[data-pulse]:has(> .btn-light) :is(.text-muted, .text-fg) { color: inherit; }

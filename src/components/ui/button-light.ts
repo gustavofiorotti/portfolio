@@ -7,12 +7,6 @@ const FADE_EASE = "cubic-bezier(0.25, 1, 0.5, 1)";
 const FADE_MS = 2000; // eases out: three quarters gone in the first half second
 const MIN_LIT_MS = 300; // a quick click still shows the wave
 const BEAT_MS = 400;
-const RED_IN_MS = 90;
-// the text turns light, and back, when the red is about two thirds in: the point where dark and light
-// ink read equally well over it, so it is never lost on a light button
-const INK_IN_MS = 48;
-const INK_OUT_MS = 200;
-const INK = [{ color: "var(--on-accent)" }, { color: "var(--on-accent)" }];
 
 /** Diameter (px) the wave grows to: it always covers the button from any point of it. */
 export const waveSize = (width: number, height: number) => Math.max(width * 2, height * 8.5);
@@ -21,12 +15,10 @@ export const waveMs = (size: number) => (size / 408) * 1400;
 
 type Point = { x: number; y: number };
 
-/** Wires one button. `red` is the red layer inside it, with the wave in it. Returns the clean-up. */
-export function lightButton(button: HTMLElement, red: HTMLElement): () => void {
-  const wave = red.firstElementChild as HTMLElement;
+/** Wires one button. `wave` is the red layer inside it. Returns the clean-up. */
+export function lightButton(button: HTMLElement, wave: HTMLElement): () => void {
   let growing: Animation | undefined;
-  let bed: Animation | undefined;
-  let ink: Animation | undefined;
+  let fading: Animation | undefined;
   let litAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let held = false; // the mouse is down: the wave stays until it is let go
@@ -43,26 +35,29 @@ export function lightButton(button: HTMLElement, red: HTMLElement): () => void {
 
   const light = ({ x, y }: Point) => {
     clearTimeout(timer);
+    fading?.cancel();
     growing?.cancel();
-    bed?.cancel();
-    ink?.cancel();
     litAt = performance.now();
     button.dataset.pulse = "";
     const size = waveSize(button.offsetWidth, button.offsetHeight);
     wave.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
     // less motion: the red comes and goes in place, nothing grows
-    if (!calm()) growing = wave.animate?.([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: waveMs(size), fill: "forwards", easing: WAVE_EASE });
-    bed = red.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: RED_IN_MS, fill: "forwards" });
-    ink = button.animate?.(INK, { delay: INK_IN_MS, duration: 1, fill: "forwards" });
+    const frames = calm()
+      ? [{ transform: "scale(1)", opacity: 0 }, { transform: "scale(1)", opacity: 0.6 }]
+      : [
+          { transform: "scale(0)", opacity: 0.306 },
+          { transform: "scale(0.25)", opacity: 0.774, offset: 0.25 },
+          { transform: "scale(0.6)", opacity: 0.828, offset: 0.6 },
+          { transform: "scale(1)", opacity: 0.9 },
+        ];
+    growing = wave.animate?.(frames, { duration: calm() ? 150 : waveMs(size), fill: "forwards", easing: WAVE_EASE });
   };
 
   const fade = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      bed?.cancel();
-      ink?.cancel();
-      bed = red.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: FADE_EASE });
-      ink = button.animate?.(INK, { duration: INK_OUT_MS });
+      const opacity = getComputedStyle(wave).opacity;
+      fading = wave.animate?.([{ opacity }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards", easing: FADE_EASE });
       timer = setTimeout(() => delete button.dataset.pulse, FADE_MS / 2); // the red is gone by then
     }, Math.max(0, MIN_LIT_MS - (performance.now() - litAt)));
   };
@@ -124,7 +119,6 @@ export function lightButton(button: HTMLElement, red: HTMLElement): () => void {
   window.addEventListener("pointerup", up);
   return () => {
     clearTimeout(timer);
-    for (const a of [growing, bed, ink]) a?.cancel();
     delete button.dataset.pulse;
     delete button.dataset.lit;
     button.removeEventListener("pointerover", follow);

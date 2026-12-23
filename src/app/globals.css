@@ -113,7 +113,6 @@
   --sw-down-shadow: inset 0 3px 6px rgb(0 0 0 / 0.75);
   /* the logo red reads too dark on graphite: a lighter step of it, for the band */
   --sw-band: #e0302a;
-  --pulse: #96150f;
 }
 
 @theme inline {

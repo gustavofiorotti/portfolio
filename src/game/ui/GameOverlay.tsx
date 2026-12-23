@@ -45,12 +45,19 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
-  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, running, ready, onPlace, onMove, onLand, onStatus: setStatus, onFail: onExit });
+  // on a slow machine the picture takes a while: no controls over plain black
+  const [drawn, setDrawn] = useState(false);
+  const place = () => {
+    setDrawn(true);
+    onPlace();
+  };
+  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, running, ready, onPlace: place, onMove, onLand, onStatus: setStatus, onFail: onExit });
 
   const upright = useUpright();
   const [stay, setStay] = useState(false);
-  const turning = running && ready && upright && !stay && !status.ended;
-  const pausable = running && ready && !status.ended && !turning;
+  const live = running && ready && drawn;
+  const turning = live && upright && !stay && !status.ended;
+  const pausable = live && !status.ended && !turning;
 
   useEffect(() => {
     if (!running) return;
@@ -126,9 +133,9 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
             </svg>
           </button>
         )}
-        {/* while he is still flying in, or the phone is upright, there is no pause to leave from */}
-        {(!ready || turning) && <button type="button" className="game-button" onClick={onExit}>{t("exit")}</button>}
-        {ready && <SoundButton />}
+        {/* while it loads, he is still flying in or the phone is upright, there is no pause to leave from */}
+        {(!live || turning) && <button type="button" className="game-button" onClick={onExit}>{t("exit")}</button>}
+        {live && <SoundButton />}
       </div>
     </div>
   );

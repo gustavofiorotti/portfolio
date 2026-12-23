@@ -6,8 +6,12 @@ import { waveMs, waveSize } from "./button-light";
 const animate = vi.fn<(this: HTMLElement, frames: Keyframe[], o: KeyframeAnimationOptions) => { cancel: () => void }>(() => ({ cancel: () => {} }));
 let calm = false;
 
-/** Which layer was animated in each call: the red wave or the button itself (the beat). */
-const targets = () => animate.mock.contexts.map((el) => ((el as HTMLElement).tagName === "BUTTON" ? "beat" : "wave"));
+/** Which layer was animated in each call: the red, its wave, the ink of the text or the beat. */
+const targets = () =>
+  animate.mock.contexts.map((el, i) => {
+    if ((el as HTMLElement).tagName === "BUTTON") return "color" in animate.mock.calls[i][0][0] ? "ink" : "beat";
+    return (el as HTMLElement).className === "btn-light-red" ? "red" : "wave";
+  });
 
 function setup() {
   const { container } = render(
@@ -57,9 +61,9 @@ describe("ButtonLight", () => {
     expect(wave.style.left).toBe("20px");
     fireEvent.pointerUp(window, { pointerType: "mouse" });
     fireEvent.click(button, { detail: 1, clientX: 120, clientY: 70 });
-    expect(targets()).toEqual(["wave", "beat"]);
+    expect(targets()).toEqual(["wave", "red", "ink", "beat"]);
     vi.advanceTimersByTime(400);
-    expect(targets()).toEqual(["wave", "beat", "wave"]);
+    expect(targets()).toEqual(["wave", "red", "ink", "beat", "red", "ink"]);
   });
 
   it("a finger lights only on the tap, so scrolling over a button does nothing", () => {
@@ -67,7 +71,25 @@ describe("ButtonLight", () => {
     fireEvent.pointerDown(button, { pointerType: "touch", button: 0, clientX: 120, clientY: 70 });
     expect(animate).not.toHaveBeenCalled();
     fireEvent.click(button, { detail: 1, clientX: 120, clientY: 70 });
-    expect(targets()).toEqual(["wave", "beat"]);
+    expect(targets()).toEqual(["wave", "red", "ink", "beat"]);
+  });
+
+  it("lights under a mouse whatever the device says about hover, and goes out when it leaves", () => {
+    const { button } = setup();
+    fireEvent.pointerMove(button, { pointerType: "mouse", clientX: 130, clientY: 60 });
+    expect(button.dataset.lit).toBe("");
+    fireEvent.pointerLeave(button, { pointerType: "mouse" });
+    expect(button.dataset.lit).toBeUndefined();
+  });
+
+  it("lights with mouse events alone, but not with the ones a tap sends", () => {
+    const { button } = setup();
+    fireEvent.mouseMove(button, { clientX: 130, clientY: 60 });
+    expect(button.dataset.lit).toBe("");
+    fireEvent.mouseLeave(button);
+    fireEvent.pointerOver(button, { pointerType: "touch" });
+    fireEvent.mouseMove(button, { clientX: 130, clientY: 60 });
+    expect(button.dataset.lit).toBeUndefined();
   });
 
   it("marks the button while the red is there, so its gray text can stand out", () => {
@@ -89,7 +111,6 @@ describe("ButtonLight", () => {
     calm = true;
     const { button } = setup();
     fireEvent.click(button, { detail: 1, clientX: 120, clientY: 70 });
-    expect(targets()).toEqual(["wave"]);
-    expect(animate.mock.calls[0][0].every((f) => f.transform === "scale(1)")).toBe(true);
+    expect(targets()).toEqual(["red", "ink"]);
   });
 });

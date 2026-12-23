@@ -10,15 +10,17 @@ import "./button-light.css";
  */
 export function ButtonLight({ border, click }: { border?: boolean; click?: boolean }) {
   const root = useRef<HTMLSpanElement>(null);
-  const wave = useRef<HTMLSpanElement>(null);
+  const red = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const button = root.current?.parentElement;
-    if (button && wave.current) return lightButton(button, wave.current);
+    if (button && red.current) return lightButton(button, red.current);
   }, []);
   return (
     <span ref={root} className="btn-light" data-border={border || undefined} data-click={click || undefined} aria-hidden="true">
       <span className="btn-light-spot" />
-      <span ref={wave} className="btn-light-wave" />
+      <span ref={red} className="btn-light-red">
+        <span className="btn-light-wave" />
+      </span>
     </span>
   );
 }

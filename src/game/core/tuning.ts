@@ -39,3 +39,8 @@ export const FUR = 0.1;
 export const ROLLER_GRACE = 0.08;
 /** The dark this close behind scares him. */
 export const DARK_NEAR = 6;
+/** Warm air: how hard it pushes him up, and the speed he settles at. */
+export const FAN_PUSH = 40;
+export const FAN_RISE = 5;
+/** A checkpoint counts only this near it, in x past it and in y. */
+export const CHECKPOINT_REACH = 4;

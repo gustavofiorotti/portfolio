@@ -26,12 +26,50 @@ function crate(w: number, h: number): THREE.BufferGeometry {
   return b.build();
 }
 
+const KEY = { color: "#7d8288", shine: 0.35, wear: 0.6 };
+const KEY_TOP = { color: "#9ba0a5", shine: 0.45, wear: 0.4 };
+const INK = { color: "#22252a", wear: 0.3 };
+
+/** A key lost from some giant keyboard: a wide skirt, a dished top and an arrow on the front. */
+function keycap(w: number, h: number): THREE.BufferGeometry {
+  const b = new Builder();
+  const d = Math.min(w, 1.3);
+  b.slab(w, h * 0.42, d, 0.05, KEY, { x: w / 2, y: h * 0.21 });
+  b.slab(w * 0.94, h * 0.4, d * 0.94, 0.06, KEY, { x: w / 2, y: h * 0.58 });
+  b.slab(w * 0.88, h * 0.24, d * 0.88, 0.07, KEY_TOP, { x: w / 2, y: h * 0.88 });
+  const arrow = new THREE.Shape();
+  const u = w * 0.17;
+  arrow.moveTo(-u * 1.2, -u * 0.32).lineTo(0, -u * 0.32).lineTo(0, -u).lineTo(u * 1.25, 0).lineTo(0, u).lineTo(0, u * 0.32).lineTo(-u * 1.2, u * 0.32);
+  b.extrude(arrow, 0.014, INK, { x: w / 2, y: h * 0.5, z: d * 0.47 + 0.012 });
+  return b.build();
+}
+
+const FRAME = { color: "#5b646c", shine: 0.4, wear: 0.8 };
+const PANE = { color: "#39434b", shine: 0.6, wear: 0.4 };
+const LINE = { color: "#8d979e", wear: 0.5 };
+
+/** A project card folded into a box: a picture, two lines of text and a button. */
+function cardBox(w: number, h: number): THREE.BufferGeometry {
+  const b = new Builder();
+  const d = Math.min(w, 1.3);
+  b.slab(w, h, d, 0.07, FRAME, { x: w / 2, y: h / 2 });
+  const z = d / 2 + 0.008;
+  b.slab(w * 0.8, h * 0.42, 0.02, 0.04, PANE, { x: w / 2, y: h * 0.68, z });
+  b.slab(w * 0.62, h * 0.05, 0.016, 0.02, LINE, { x: w * 0.41, y: h * 0.37, z });
+  b.slab(w * 0.44, h * 0.05, 0.016, 0.02, LINE, { x: w * 0.32, y: h * 0.27, z });
+  b.slab(w * 0.28, h * 0.1, 0.024, h * 0.045, { color: "#a8372f", wear: 0.5 }, { x: w * 0.24, y: h * 0.13, z });
+  return b.build();
+}
+
+/** No two crates in a row look the same. */
+const KINDS = [crate, keycap, cardBox];
+
 export class Boxes {
   readonly group = new THREE.Group();
   private readonly meshes: THREE.Mesh[] = [];
   constructor(level: LevelData, material: THREE.Material) {
-    for (const s of level.boxes) {
-      const m = new THREE.Mesh(crate(s.w, s.h), material);
+    for (const [i, s] of level.boxes.entries()) {
+      const m = new THREE.Mesh(KINDS[i % KINDS.length](s.w, s.h), material);
       m.layers.enable(CASTS);
       this.meshes.push(m);
       this.group.add(m);
@@ -86,19 +124,24 @@ export function halo(air: AirUniforms, color: string, size: number): THREE.Mesh<
   return mesh;
 }
 
-/** A grain of kibble: a fat ring with a nibbled edge, glowing like something kept warm. */
+const BISCUIT = { color: "#d9812f", glow: 0.42, wear: 0.5 };
+const CRUST = { color: "#8a4a17", glow: 0.12, wear: 0.4 };
+
+/** A dog biscuit: a bone with two knobs at each end and three holes, glowing like something kept warm. */
 function kibble(): THREE.BufferGeometry {
   const shape = new THREE.Shape();
-  for (let i = 0; i <= 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    const r = 0.17 + Math.cos(a * 9) * 0.007;
-    if (i) shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    else shape.moveTo(r, 0);
-  }
-  const hole = new THREE.Path();
-  hole.absarc(0, 0, 0.068, 0, Math.PI * 2, true);
-  shape.holes.push(hole);
-  return new Builder().extrude(shape, 0.08, { color: "#d9812f", glow: 0.42, wear: 0.5 }, {}).build();
+  const x = 0.17, r = 0.1, neck = 0.062;
+  const a = Math.asin(neck / r) * 0.55;
+  shape.moveTo(-x + r * 0.8, -neck);
+  shape.lineTo(x - r * 0.8, -neck);
+  shape.absarc(x, -r * 0.8, r, Math.PI - a, Math.PI * 2 + 0.75, false);
+  shape.absarc(x, r * 0.8, r, -0.75, Math.PI + a, false);
+  shape.lineTo(-x + r * 0.8, neck);
+  shape.absarc(-x, r * 0.8, r, -a, Math.PI + 0.75, false);
+  shape.absarc(-x, -r * 0.8, r, Math.PI - 0.75, Math.PI * 2 + a, false);
+  const b = new Builder().extrude(shape, 0.1, BISCUIT, {});
+  for (const i of [-1, 0, 1]) b.add(new THREE.CylinderGeometry(0.017, 0.017, 0.15, 10), CRUST, { x: i * 0.085, rx: Math.PI / 2 });
+  return b.build();
 }
 
 const TAKE = 0.55; // seconds a taken token flies to Gufi
@@ -114,6 +157,7 @@ export class Meal {
       const a = i * 2.4;
       m.position.set(Math.cos(a) * 0.17, 0.13 + (i % 3) * 0.055, Math.sin(a) * 0.13);
       m.rotation.set(-1.1 + (i % 2) * 0.5, a, 0);
+      m.scale.setScalar(0.62);
       m.visible = false;
       this.group.add(m);
     }
@@ -135,7 +179,7 @@ export class Tokens {
   constructor(level: LevelData, material: THREE.Material, air: AirUniforms) {
     this.items = level.tokens.map((t) => {
       const mesh = new THREE.Mesh(this.geometry, material);
-      const glow = halo(air, "#ff9d45", 0.85);
+      const glow = halo(air, "#ff9d45", 1.25);
       this.group.add(mesh, glow);
       return { x: t.x, y: t.y, mesh, glow, taken: false, since: 0 };
     });
@@ -157,8 +201,8 @@ export class Tokens {
       // a little hop up, then into his fur
       const pull = k * k * k;
       it.mesh.position.set(it.x + (to.x - it.x) * pull, it.y + bob + Math.sin(k * Math.PI) * 0.45 + (to.y - it.y) * pull, 0);
-      it.mesh.rotation.set(0.25, still ? 0.5 : Math.sin(time * 1.1 + i * 1.7) * 0.75 + k * 9, 0.2);
-      it.mesh.scale.setScalar(1 - k * k * 0.85);
+      it.mesh.rotation.set(0.25, still ? 0.5 : Math.sin(time * 1.1 + i * 1.7) * 0.6 + k * 9, 0.38);
+      it.mesh.scale.setScalar((1 + Math.sin(k * Math.PI) * 0.25) * (1 - k * k * 0.85));
       it.glow.position.copy(it.mesh.position);
       it.glow.material.uniforms.uGain.value = (0.75 + (still ? 0 : Math.sin(time * 2.3 + i) * 0.12)) * (1 + Math.sin(k * Math.PI) * 1.4) * (1 - k);
     });

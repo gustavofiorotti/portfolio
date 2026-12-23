@@ -29,6 +29,8 @@ export function airUniforms(cookie: Cookie, noise: THREE.Texture, shadow: THREE.
     uLampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Color(0, 0, 0)) },
     /** Gufi's ball (center, radius): the soft dark he leaves on what he touches. */
     uBall: { value: new THREE.Vector4(0, 0, 0, 0.5) },
+    /** The dark that hunts him: where its front is across the screen (0..1), meters per screen width, how much of it there is, and the world x of the screen's left edge. */
+    uDark: { value: new THREE.Vector4(0, 1, 0, 0) },
   };
 }
 
@@ -117,7 +119,24 @@ export const AIR = /* glsl */ `
     return mix(col, haze(screen), fog) + shafts(p);
   }
 
+  uniform vec4 uDark;
+  // what is left of the light at this pixel: nothing behind the front, a torn, crawling edge, and a
+  // stretch ahead of it where the light already falters
+  float spared(vec2 screen) {
+    if (uDark.z <= 0.0) return 1.0;
+    float d = (screen.x - uDark.x) * uDark.y;
+    vec2 q = vec2(uDark.w + screen.x * uDark.y, screen.y * 6.0);
+    float slow = texture2D(uNoise, q * vec2(0.05, 0.07) + vec2(uTime * 0.03, uTime * 0.05)).g;
+    float fine = texture2D(uNoise, q * vec2(0.16, 0.05) + vec2(uTime * 0.16, -uTime * 0.04)).r;
+    // it reaches further along the ceiling and the floor than through the middle
+    float reach = (slow - 0.5) * 5.0 + (fine - 0.5) * 2.6 + pow(abs(screen.y - 0.5) * 2.0, 2.0) * 1.5;
+    float k = smoothstep(-0.9, 2.2, d - reach);
+    float falter = 1.0 - 0.38 * exp(-max(d, 0.0) * 0.4) * step(0.5, fract(sin(floor(uTime * 13.0) * 12.9898) * 43758.5453));
+    return mix(1.0, mix(0.012, 1.0, k * k) * falter, uDark.z);
+  }
+
   vec4 finishAt(vec3 col, float alpha, float power) {
+    col *= spared(gl_FragCoord.xy / uView);
     vec2 v = gl_FragCoord.xy / uView - 0.5;
     col *= power * (1.0 - dot(v, v) * 0.85);
     // gentle shoulder, so the shafts never clip to a flat white

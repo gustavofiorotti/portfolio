@@ -3,7 +3,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { createClock } from "../core/loop";
 import { createSim, NO_INPUT, respawn, snapshot, step, tokensTaken, type Input } from "../core/sim";
 import { bindKeyboard } from "../input/keyboard";
-import { FIRST_LEVEL } from "../levels/first";
+import { JOURNEY } from "../levels/journey";
 import { createRenderer } from "../render";
 
 const MAX_DPR = 1.5;
@@ -33,12 +33,12 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     if (!el) return;
     const keys: Input = { ...NO_INPUT };
     const fingers = touch.current;
-    const sim = createSim(FIRST_LEVEL, { dark });
+    const sim = createSim(JOURNEY, { dark });
     if (checkpoint > 0) {
-      sim.checkpoint = Math.min(checkpoint, FIRST_LEVEL.checkpoints.length - 1);
+      sim.checkpoint = Math.min(checkpoint, JOURNEY.checkpoints.length - 1);
       respawn(sim);
     }
-    const renderer = createRenderer(el, FIRST_LEVEL, {
+    const renderer = createRenderer(el, JOURNEY, {
       quality: window.matchMedia("(pointer: coarse)").matches ? "low" : "high",
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });

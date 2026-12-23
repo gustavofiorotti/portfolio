@@ -1,6 +1,7 @@
+import { createLifts, liftRect, stepLifts, type LiftState, type Ride } from "./lifts";
 import { overlaps } from "./physics";
 import * as T from "./tuning";
-import type { Door, GameView, LevelData, Rect, Roller } from "./types";
+import type { Door, Fan, GameView, LevelData, Rect, Roller } from "./types";
 
 /** What the level does by itself: floors that give way, doors on plates, rolling things, the dark. */
 export type Machines = {
@@ -8,19 +9,32 @@ export type Machines = {
   crumbles: { since: number | null; y: number; vy: number }[];
   doors: number[];
   plates: boolean[];
+  lifts: LiftState[];
+  /** Circuits that are on. */
+  circuits: Set<string>;
+  /** Switches Gufi is touching: each touch flips once. */
+  touched: boolean[];
+  phantoms: boolean[];
   /** The chase that is on, and where its front is. */
   chase: { index: number; x: number } | null;
   /** Chases already outrun. */
   outrun: Set<number>;
 };
 
-export const createMachines = (level: LevelData): Machines => ({
+export const createMachines = (level: LevelData, circuits: Iterable<string> = []): Machines => {
+  const on = new Set(circuits);
+  return {
   crumbles: level.crumbles.map((c) => ({ since: null, y: c.y, vy: 0 })),
   doors: level.doors.map(() => 0),
   plates: level.plates.map(() => false),
+  lifts: createLifts(level),
+  circuits: on,
+  touched: level.switches.map(() => false),
+  phantoms: level.phantoms.map((p) => on.has(p.circuit) === p.when),
   chase: null,
   outrun: new Set(),
-});
+  };
+};
 
 const doorRect = (d: Door, open: number): Rect => ({ x: d.x, y: d.y + open * d.h, w: d.w, h: d.h });
 const firm = (c: Machines["crumbles"][number]) => c.since === null || c.since < T.CRUMBLE_SHAKE;
@@ -30,14 +44,19 @@ export function machineSolids(level: LevelData, m: Machines): Rect[] {
   return [
     ...level.crumbles.filter((_, i) => firm(m.crumbles[i])),
     ...level.doors.map((d, i) => doorRect(d, m.doors[i])),
+    ...level.lifts.map((l, i) => liftRect(l, m.lifts[i])),
+    ...level.phantoms.filter((_, i) => m.phantoms[i]),
   ];
 }
 
 const standsOn = (r: Rect, top: number, x: number, w: number, margin: number) =>
   Math.abs(r.y - top) < 0.02 && r.x + r.w > x + margin && r.x < x + w - margin;
 
-/** One step. `movers`: Gufi and the boxes, whoever can weigh on a plate or be under a door. */
-export function stepMachines(level: LevelData, m: Machines, movers: readonly Rect[]) {
+/**
+ * One step. `movers`: Gufi first, then the boxes: whoever can weigh on a plate or be under a door.
+ * Returns how far each lift moved, for whoever rides it.
+ */
+export function stepMachines(level: LevelData, m: Machines, movers: readonly Rect[]): Ride[] {
   level.crumbles.forEach((c, i) => {
     const s = m.crumbles[i];
     if (s.since === null) {
@@ -64,7 +83,27 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
     if (next < m.doors[i] && movers.some((r) => overlaps(r, doorRect(d, next)))) return;
     m.doors[i] = next;
   });
+
+  level.switches.forEach((w, i) => {
+    const touching = overlaps(movers[0], w);
+    if (touching && !m.touched[i] && !m.circuits.delete(w.circuit)) m.circuits.add(w.circuit);
+    m.touched[i] = touching;
+  });
+  level.phantoms.forEach((p, i) => {
+    const wanted = m.circuits.has(p.circuit) === p.when;
+    // never appears around someone: it waits until they are out
+    if (wanted && !m.phantoms[i] && movers.some((r) => overlaps(r, p))) return;
+    m.phantoms[i] = wanted;
+  });
+
+  return stepLifts(level, m.lifts, (id) => level.plates.some((p, k) => p.id === id && m.plates[k]), movers);
 }
+
+export const fanOn = (f: Fan, time: number) =>
+  f.period === undefined || (time + (f.phase ?? 0)) % f.period < (f.onFor ?? f.period / 2);
+
+export const inFan = (level: LevelData, time: number, body: Rect) =>
+  level.fans.some((f) => fanOn(f, time) && overlaps(body, f));
 
 /** Where a roller is at `time`: a pure function of the clock, the same on every run. */
 export function rollerAt(r: Roller, time: number): { x: number; y: number; active: boolean } {
@@ -104,7 +143,7 @@ export function stepChase(level: LevelData, m: Machines, x: number): boolean {
   return m.chase.x > x;
 }
 
-export function publishMachines(level: LevelData, m: Machines, view: GameView) {
+export function publishMachines(level: LevelData, m: Machines, view: GameView, body: Rect) {
   view.crumbles = level.crumbles.map((c, i) => {
     const s = m.crumbles[i];
     return { id: c.id, y: s.y, shaking: s.since !== null && firm(s) };
@@ -112,5 +151,13 @@ export function publishMachines(level: LevelData, m: Machines, view: GameView) {
   view.doors = level.doors.map((d, i) => ({ id: d.id, open: m.doors[i] }));
   view.plates = level.plates.map((p, i) => ({ id: p.id, down: m.plates[i] }));
   view.rollers = level.rollers.map((r) => ({ id: r.id, ...rollerAt(r, view.time) }));
+  view.fans = level.fans.map((f) => ({ id: f.id, active: fanOn(f, view.time) }));
+  view.lifts = level.lifts.map((l, i) => {
+    const { x, y } = liftRect(l, m.lifts[i]);
+    return { id: l.id, x, y };
+  });
+  view.switches = level.switches.map((w) => ({ id: w.id, on: m.circuits.has(w.circuit) }));
+  view.phantoms = level.phantoms.map((p, i) => ({ id: p.id, solid: m.phantoms[i] }));
+  view.veils = level.veils.map((v) => ({ id: v.id, open: overlaps(body, v) }));
   view.dark = m.chase && { x: m.chase.x };
 }

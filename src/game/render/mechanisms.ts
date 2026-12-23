@@ -1,0 +1,278 @@
+import * as THREE from "three";
+import type { GameView, LevelData } from "../core/types";
+import { AIR, type AirUniforms } from "./air";
+import { Builder, type Paint } from "./builder";
+import type { Puffs } from "./particles";
+import { halo } from "./props";
+import { random } from "./random";
+import { CASTS } from "./shadow";
+import { ease, pull, spring } from "./spring";
+
+const STEEL: Paint = { color: "#34383c", shine: 0.6, wear: 0.8 };
+const DARK: Paint = { color: "#15171a", wear: 0.5 };
+const BRASS: Paint = { color: "#8a6a3a", shine: 0.9, wear: 0.7 };
+
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** A floor tile cracked through and held by nothing: it trembles, sheds dust, and drops. */
+export class Crumbles {
+  readonly group = new THREE.Group();
+  private readonly items;
+  constructor(level: LevelData, world: THREE.Material) {
+    this.items = level.crumbles.map((c, n) => {
+      const rnd = random(300 + n * 17);
+      const b = new Builder();
+      // shards of one plate, with the gaps between them showing from the front and from above
+      const count = Math.max(3, Math.round(c.w / 0.42));
+      let x = 0;
+      for (let i = 0; i < count; i++) {
+        const w = i === count - 1 ? c.w - x : (c.w / count) * rnd.range(0.78, 1.18);
+        const deep = Math.max(c.h, 0.16) * rnd.range(0.7, 1.25);
+        b.block(x + 0.018, c.h - deep, rnd.range(-0.5, -0.3), w - 0.036, deep, rnd.range(1.9, 2.5), { color: rnd.pick(["#8b8174", "#9a8f80", "#7c7469"]), wear: 1 }, );
+        x += w;
+      }
+      // two bent rods are all that holds it
+      for (const e of [0.12, c.w - 0.12]) b.cable([e, c.h - 0.1, -1.1], [e + (e < 1 ? -0.5 : 0.5), c.h - 0.02, -1.5], 0.1, 0.025, DARK, 6);
+      const mesh = new THREE.Mesh(b.build(), world);
+      mesh.layers.enable(CASTS);
+      this.group.add(mesh);
+      return { mesh, x: c.x, y: c.y, w: c.w, h: c.h, dust: 0, tilt: rnd.range(0.12, 0.3) * (rnd() > 0.5 ? 1 : -1) };
+    });
+  }
+  draw(prev: GameView, next: GameView, alpha: number, cut: boolean, time: number, puffs: Puffs, still: boolean) {
+    this.items.forEach((it, i) => {
+      const b = next.crumbles[i];
+      if (!b) return;
+      const a = cut ? b : (prev.crumbles[i] ?? b);
+      // back in its place it does not travel up: it is simply there again
+      const y = b.y > a.y ? b.y : lerp(a.y, b.y, alpha);
+      const fallen = Math.max(0, it.y - y);
+      const shake = b.shaking && !still ? Math.sin(time * 71) * 0.022 : 0;
+      it.mesh.position.set(it.x + shake, y + (b.shaking ? -0.03 + shake * 0.5 : 0), 0);
+      it.mesh.rotation.z = Math.min(1, fallen * 0.3) * it.tilt + shake * 0.35;
+      if (b.shaking && time > it.dust) {
+        it.dust = time + 0.07;
+        puffs.dust(time, it.x + ((time * 7.3) % 1) * it.w, it.y - 0.15, 0.12);
+      }
+    });
+  }
+  dispose() {
+    for (const it of this.items) it.mesh.geometry.dispose();
+  }
+}
+
+const wireVertex = /* glsl */ `
+  attribute float aAlong; // 0 at the plate, 1 at the door
+  varying float vAlong;
+  varying vec3 vN;
+  void main() {
+    vAlong = aAlong;
+    vN = mat3(modelMatrix) * normal;
+    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+  }`;
+const wireFragment = /* glsl */ `
+  #define STEPS 1
+  ${AIR}
+  uniform float uCharge;
+  varying float vAlong;
+  varying vec3 vN;
+  void main() {
+    // the current runs from the plate to the door, one bulb after another
+    float on = step(vAlong, uCharge - 0.001);
+    float head = exp(-abs(vAlong - uCharge) * 26.0) * step(0.01, uCharge) * step(uCharge, 0.99);
+    vec3 cold = vec3(0.16, 0.12, 0.09) * (0.6 + 0.4 * vN.y);
+    gl_FragColor = finish(mix(cold, vec3(2.6, 1.35, 0.42), on) + vec3(1.6, 1.2, 0.8) * head, 1.0);
+  }`;
+
+const BULB = 0.7; // meters between bulbs
+
+/**
+ * A plate on the floor and the shutter it lifts. A string of bulbs goes up from the plate and along
+ * to the door: standing on the plate lights them one by one until the door moves, so the link needs
+ * no words.
+ */
+export class Doors {
+  readonly group = new THREE.Group();
+  readonly lamps: { position: THREE.Vector3; power: number }[] = [];
+  private readonly doors;
+  private readonly plates;
+  private readonly junk: { dispose(): void }[] = [];
+
+  constructor(level: LevelData, world: THREE.Material, air: AirUniforms) {
+    this.doors = level.doors.map((d) => {
+      const b = new Builder();
+      const slats = Math.max(4, Math.round(d.h / 0.32));
+      for (let i = 0; i < slats; i++) b.slab(d.w, d.h / slats - 0.025, 2.5, 0.04, { color: i % 2 ? "#6b7276" : "#5c6367", shine: 0.6, wear: 0.9 }, { x: d.w / 2, y: (i + 0.5) * (d.h / slats), z: -0.35 });
+      b.block(-0.03, 0, -0.35, d.w + 0.06, 0.12, 2.6, BRASS);
+      const leaf = new THREE.Mesh(b.build(), world);
+      leaf.layers.enable(CASTS);
+      leaf.position.set(d.x, d.y, 0);
+
+      // the frame it slides into: posts behind the path, a housing above
+      const top = d.y + d.h;
+      const f = new Builder();
+      f.block(d.x - 0.22, d.y, -1.85, d.w + 0.44, d.h * 2 + 0.3, 0.3, STEEL);
+      f.block(d.x - 0.16, top + 0.02, 1.02, d.w + 0.32, d.h + 0.28, 0.12, STEEL);
+      f.block(d.x - 0.3, top, -0.4, d.w + 0.6, 0.2, 3.1, STEEL);
+      const frame = new THREE.Mesh(f.build(), world);
+      frame.layers.enable(CASTS);
+      this.group.add(leaf, frame);
+      this.junk.push(leaf.geometry, frame.geometry);
+      return { leaf, y: d.y, h: d.h, knock: spring(0), was: 0 };
+    });
+
+    this.plates = level.plates.map((p) => {
+      const at = level.doors.findIndex((d) => d.id === p.door);
+      const d = level.doors[at];
+      const b = new Builder();
+      b.slab(p.w, 1.9, 0.1, 0.12, { color: "#b98b45", shine: 0.7, wear: 0.6 }, { x: 0, y: 0.05, z: -0.1, rx: -Math.PI / 2 });
+      for (let i = -1; i <= 1; i++) b.block(-p.w * 0.36, 0.1, i * 0.5 - 0.1, p.w * 0.72, 0.015, 0.09, DARK);
+      const plate = new THREE.Mesh(b.build(), world);
+      plate.position.set(p.x + p.w / 2, p.y, 0);
+      const rim = new Builder();
+      rim.slab(p.w + 0.22, 2.15, 0.05, 0.14, DARK, { x: p.x + p.w / 2, y: p.y + 0.02, z: -0.1, rx: -Math.PI / 2 });
+      const well = new THREE.Mesh(rim.build(), world);
+      this.group.add(plate, well);
+      this.junk.push(plate.geometry, well.geometry);
+      if (!d) return { plate, y: p.y, sink: 0, door: -1, charge: 0, wire: null, glow: null };
+
+      const wire = this.string(p.x + p.w / 2, p.y, d.x + d.w / 2, d.y + d.h + 0.4, air);
+      const glow = halo(air, "#ffb050", 0.9);
+      glow.position.set(d.x + d.w / 2, d.y + d.h + 0.55, 1.2);
+      this.group.add(wire, glow);
+      this.junk.push(glow.geometry, glow.material);
+      this.lamps.push({ position: new THREE.Vector3(d.x + d.w / 2, d.y + d.h + 0.4, 1.5), power: 0 });
+      return { plate, y: p.y, sink: 0, door: at, charge: 0, wire, glow };
+    });
+  }
+
+  /** Bulbs on a cable: up a post beside the plate, then across to the top of the door. */
+  private string(x0: number, y0: number, x1: number, y1: number, air: AirUniforms) {
+    const z = -1.45;
+    const high = Math.max(y0 + 2.9, y1);
+    const path: [number, number][] = [[x0, y0 + 0.12], [x0, high], [x1, high], [x1, y1]];
+    const spans = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+    const total = spans.reduce((a, b) => a + b, 0);
+    const at = (s: number): [number, number] => {
+      let i = 0;
+      while (i < spans.length - 1 && s > spans[i]) s -= spans[i++];
+      const k = spans[i] ? Math.min(1, s / spans[i]) : 0;
+      return [lerp(path[i][0], path[i + 1][0], k), lerp(path[i][1], path[i + 1][1], k)];
+    };
+    const parts: THREE.BufferGeometry[] = [];
+    const tag = (g: THREE.BufferGeometry, x: number, y: number, along: number) => {
+      g.translate(x, y, z);
+      g.deleteAttribute("uv");
+      g.setAttribute("aAlong", new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(along), 1));
+      parts.push(g.index ? g.toNonIndexed() : g);
+    };
+    const n = Math.max(3, Math.round(total / BULB));
+    for (let i = 0; i <= n; i++) {
+      const [x, y] = at((i / n) * total);
+      tag(new THREE.SphereGeometry(i === n ? 0.15 : 0.075, 10, 8), x, y, i / n);
+    }
+    // the cable itself never lights: "along" past the end
+    for (let i = 0; i < path.length - 1; i++) {
+      const vertical = path[i][0] === path[i + 1][0];
+      if (spans[i] < 0.01) continue;
+      tag(new THREE.BoxGeometry(vertical ? 0.04 : spans[i], vertical ? spans[i] : 0.04, 0.04), (path[i][0] + path[i + 1][0]) / 2, (path[i][1] + path[i + 1][1]) / 2, 9);
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [name, size] of [["position", 3], ["normal", 3], ["aAlong", 1]] as const) {
+      g.setAttribute(name, new THREE.Float32BufferAttribute(parts.flatMap((p) => Array.from(p.attributes[name].array)), size));
+    }
+    for (const p of parts) p.dispose();
+    const m = new THREE.ShaderMaterial({ vertexShader: wireVertex, fragmentShader: wireFragment, uniforms: { ...air, uCharge: { value: 0 } } });
+    this.junk.push(g, m);
+    return new THREE.Mesh(g, m);
+  }
+
+  draw(prev: GameView, next: GameView, alpha: number, cut: boolean, time: number, dt: number, puffs: Puffs, still: boolean) {
+    this.doors.forEach((d, i) => {
+      const b = next.doors[i];
+      if (!b) return;
+      const open = lerp(cut ? b.open : (prev.doors[i]?.open ?? b.open), b.open, alpha);
+      // a heavy thing: it rattles as it starts and thuds when it is home
+      if ((open <= 0 && d.was > 0) || (open >= 1 && d.was < 1)) {
+        d.knock.velocity += open <= 0 ? -1.1 : 0.7;
+        if (open <= 0 && !cut && !still) puffs.dust(time, d.leaf.position.x + 0.2, d.y, 0.7);
+      }
+      const moving = open !== d.was && !still;
+      d.was = open;
+      pull(d.knock, 0, 300, 14, dt);
+      d.leaf.position.y = d.y + open * d.h + Math.max(0, d.knock.value) + (moving ? Math.sin(time * 90) * 0.006 : 0);
+    });
+    let lamp = 0;
+    for (const [i, p] of this.plates.entries()) {
+      const down = next.plates[i]?.down ?? false;
+      p.sink = ease(p.sink, down ? 0.075 : 0, 22, dt);
+      p.plate.position.y = p.y - p.sink;
+      if (p.door < 0) continue;
+      p.charge = cut && !down ? 0 : Math.max(0, Math.min(1, p.charge + (down ? dt * 4 : -dt * 3)));
+      p.wire!.material.uniforms.uCharge.value = p.charge;
+      const lit = p.charge >= 1 ? 1 : 0;
+      p.glow!.material.uniforms.uGain.value = ease(p.glow!.material.uniforms.uGain.value, lit * 1.3, 14, dt);
+      this.lamps[lamp++].power = p.charge * p.charge;
+    }
+  }
+
+  dispose() {
+    for (const j of this.junk) j.dispose();
+  }
+}
+
+/** An empty cable reel, as tall as the trouble it means: two flanges, a drum, spokes that show it roll. */
+function reel(r: number): THREE.BufferGeometry {
+  const b = new Builder();
+  const wood: Paint = { color: "#8a6748", wear: 1 };
+  const dim: Paint = { color: "#4d3826", wear: 0.9 };
+  for (const z of [-0.62, 0.62]) {
+    const ring = new THREE.Shape().absarc(0, 0, r - 0.03, 0, Math.PI * 2, false);
+    const holes = Math.max(3, Math.round(r * 6));
+    for (let i = 0; i < holes; i++) {
+      const a = (i / holes) * Math.PI * 2;
+      ring.holes.push(new THREE.Path().absarc(Math.cos(a) * r * 0.64, Math.sin(a) * r * 0.64, r * 0.17, 0, Math.PI * 2, true));
+    }
+    b.extrude(ring, 0.1, wood, { z });
+    b.add(new THREE.TorusGeometry(r - 0.035, 0.035, 8, 40), { color: "#23272a", shine: 0.6, wear: 0.6 }, { z });
+    b.slab(r * 1.5, r * 0.13, 0.05, 0.02, dim, { z: z + Math.sign(z) * 0.1 });
+  }
+  b.add(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 1.2, 24), { color: "#1c2023", wear: 0.5 }, { rx: Math.PI / 2 });
+  for (let i = 0; i < 5; i++) b.add(new THREE.TorusGeometry(r * 0.53, 0.05, 6, 28), { color: "#101214", shine: 0.5, wear: 0.3 }, { z: -0.42 + i * 0.21 });
+  return b.build();
+}
+
+export class Rollers {
+  readonly group = new THREE.Group();
+  private readonly items;
+  constructor(level: LevelData, world: THREE.Material) {
+    this.items = level.rollers.map((r) => {
+      const mesh = new THREE.Mesh(reel(r.r), world);
+      mesh.layers.enable(CASTS);
+      this.group.add(mesh);
+      return { mesh, r: r.r, dust: 0 };
+    });
+  }
+  draw(prev: GameView, next: GameView, alpha: number, cut: boolean, time: number, puffs: Puffs, still: boolean) {
+    this.items.forEach((it, i) => {
+      const b = next.rollers[i];
+      it.mesh.visible = b?.active ?? false;
+      if (!b?.active) return;
+      const a = prev.rollers[i];
+      const jump = cut || !a?.active || Math.abs(a.x - b.x) > 1;
+      const x = jump ? b.x : lerp(a.x, b.x, alpha);
+      const y = jump ? b.y : lerp(a.y, b.y, alpha);
+      // wood on uneven plates: it knocks a little, in step with its own turning
+      const turn = -x / it.r;
+      it.mesh.position.set(x, y + (still ? 0 : Math.abs(Math.sin(turn * 1.5)) * 0.018), -0.05);
+      it.mesh.rotation.z = turn;
+      if (!still && time > it.dust) {
+        it.dust = time + 0.11;
+        puffs.dust(time, x - Math.sign(b.x - (a?.x ?? b.x)) * it.r * 0.4, y - it.r, 0.1);
+      }
+    });
+  }
+  dispose() {
+    for (const it of this.items) it.mesh.geometry.dispose();
+  }
+}

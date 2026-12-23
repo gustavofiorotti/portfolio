@@ -1,4 +1,3 @@
-import type { Joy } from "../core/types";
 import { hiss, tone, vary, type Stage } from "./synth";
 
 type Syllable = { at: number; from: number; top: number; to: number; len: number; gain: number; mouth: number; open?: number };
@@ -75,8 +74,8 @@ export function sigh(s: Stage, out: AudioNode, at: number, gain = 0.16) {
 }
 
 /** Bobby eats for as long as the scene lasts: crunch, crunch, gulp, and one happy noise. */
-export function munch(s: Stage, out: AudioNode, at: number, joy: Joy, lasts: number) {
-  const bites = 3 + joy * 2;
+export function munch(s: Stage, out: AudioNode, at: number, joy: number, lasts: number) {
+  const bites = 3 + Math.round(joy * 6);
   const gap = (lasts - 0.55) / bites;
   for (let i = 0; i < bites; i++) {
     const t = at + 0.15 + i * gap + vary(0, 0.03);
@@ -84,7 +83,7 @@ export function munch(s: Stage, out: AudioNode, at: number, joy: Joy, lasts: num
       hiss(s, out, { at: t + k * vary(0.025, 0.04), color: "crackle", freq: vary(1300, 2700), q: 1, gain: 1.5 - k * 0.3, attack: 0.004, decay: 0.05 });
     }
     tone(s, out, { at: t, freq: 190, to: 120, glide: 0.05, gain: 0.14, decay: 0.07 });
-    if (i % 3 === 2) coo(s, out, t + gap * 0.45, 1.1 + joy * 0.05, 0.12);
+    if (i % 3 === 2) coo(s, out, t + gap * 0.45, 1.1 + joy * 0.15, 0.12);
   }
   tone(s, out, { at: at + lasts - 0.3, freq: 170, to: 340, glide: 0.09, gain: 0.28, attack: 0.012, decay: 0.12 });
 }

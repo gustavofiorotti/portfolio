@@ -72,7 +72,9 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
   const roll = loop(s, out, { color: "brown", filter: "lowpass", freq: 420, q: 0.9, room: 0.2, grit: true, quiver: 4 });
   const dark = loop(s, out, { color: "brown", filter: "lowpass", freq: 160, q: 1.4, room: 0.3, grit: true, quiver: 5.5 });
   const wind = loop(s, out, { color: "pink", filter: "bandpass", freq: 500, q: 2.2, room: 0.4 });
-  const all = [drag, scrape, sparks, arc, slab, door, roll, dark, wind];
+  const fan = loop(s, out, { color: "pink", filter: "bandpass", freq: 620, q: 0.6, room: 0.25, quiver: 11 });
+  const lift = loop(s, out, { color: "brown", filter: "bandpass", freq: 210, q: 4, room: 0.2, grit: true, quiver: 21 });
+  const all = [drag, scrape, sparks, arc, slab, door, roll, dark, wind, fan, lift];
 
   return {
     /** Returns how close the dark is: 0 when it is not after him, 1 when it touches him. */
@@ -135,6 +137,29 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
       roll.bend.to(240 + rolling * 520, now);
       roll.pan.to(sideOf(rollDx), now);
       roll.quiver?.to(clamp(turns * 2, 1.5, 9), now);
+
+      let blow = 0, blowDx = 0, inside = false;
+      level.fans?.forEach((f, i) => {
+        if (!view.fans[i]?.active) return;
+        const dx = f.x + f.w / 2 - g.x;
+        const v = near(dx, 12) * near(g.y - clamp(g.y, f.y, f.y + f.h), 8);
+        if (v <= blow) return;
+        [blow, blowDx] = [v, dx];
+        inside = Math.abs(dx) < f.w / 2 && g.y >= f.y - 0.5 && g.y <= f.y + f.h;
+      });
+      fan.level.to(blow * (inside ? 0.5 : 0.3), now, 0.14);
+      fan.bend.to(inside ? 900 + clamp(g.vy, -4, 8) * 45 : 560, now, 0.15);
+      fan.pan.to(sideOf(blowDx), now);
+
+      let motor = 0, motorDx = 0;
+      level.lifts?.forEach((l, i) => {
+        const at = view.lifts[i], before = was.lifts[i];
+        if (!at || !before || Math.hypot(at.x - before.x, at.y - before.y) < 1e-4) return;
+        const v = near(Math.hypot(at.x + l.w / 2 - g.x, at.y - g.y), 12);
+        if (v > motor) [motor, motorDx] = [v, at.x + l.w / 2 - g.x];
+      });
+      lift.level.to(motor * 0.2, now, 0.1);
+      lift.pan.to(sideOf(motorDx), now);
 
       const gap = view.dark && !g.dead ? Math.max(0, g.x - view.dark.x) : null;
       const dread = gap === null ? 0 : clamp(1 - gap / 16, 0.12, 1);

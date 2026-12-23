@@ -5,6 +5,8 @@ import { bell, clamp, Dial, hiss, hz, METAL, spot, tone, vary, WOOD, type Stage 
 type Bed = {
   /** Drone: note, volume, wave. Two slightly different voices each. */
   drone: [note: number, gain: number, type?: OscillatorType][];
+  /** The same voices on another chord. It changes only while the drone sleeps. */
+  other: number[];
   /** Lid over the drone: how bright the place is, Hz. */
   lid: number;
   air: { freq: number; q: number; gain: number };
@@ -29,10 +31,11 @@ const creak = (s: Stage, out: AudioNode, at: number) => {
 const BEDS: Record<Theme | "unknown", Bed> = {
   // the back of the page: hollow, blue, something glints far up
   "under-page": {
-    drone: [[38, 0.12], [45, 0.09, "triangle"], [52, 0.05, "triangle"], [57, 0.03, "triangle"]],
+    drone: [[38, 0.0156], [45, 0.018, "triangle"], [52, 0.02, "triangle"], [57, 0.0186, "triangle"]],
+    other: [35, 47, 54, 61],
     lid: 620,
-    air: { freq: 420, q: 0.7, gain: 0.1 },
-    every: [2.6, 6],
+    air: { freq: 420, q: 0.7, gain: 0.055 },
+    every: [4, 13],
     detail: (s, out, at) => {
       if (Math.random() < 0.7) drip(s, out, at);
       else hiss(s, out, { at, color: "pink", freq: 2600, to: 1500, q: 0.7, gain: 0.04, attack: 0.35, decay: 0.7 }); // a sheet settles
@@ -40,10 +43,11 @@ const BEDS: Record<Theme | "unknown", Bed> = {
   },
   // tall stacks on rails: wood, dust, weight overhead
   "card-depot": {
-    drone: [[35, 0.12], [42, 0.08, "triangle"], [50, 0.055, "triangle"], [57, 0.03, "triangle"]],
+    drone: [[35, 0.0156], [42, 0.0104, "triangle"], [50, 0.022, "triangle"], [57, 0.0186, "triangle"]],
+    other: [43, 47, 54, 59],
     lid: 540,
-    air: { freq: 300, q: 0.8, gain: 0.11 },
-    every: [3, 7],
+    air: { freq: 300, q: 0.8, gain: 0.061 },
+    every: [5, 14],
     detail: (s, out, at) => {
       const r = Math.random();
       if (r < 0.4) creak(s, out, at);
@@ -53,11 +57,12 @@ const BEDS: Record<Theme | "unknown", Bed> = {
   },
   // alive, badly: mains hum with an uneasy fourth, relays ticking
   "fuse-room": {
-    drone: [[38, 0.1], [45, 0.05, "sawtooth"], [52, 0.03, "triangle"], [56, 0.026, "triangle"]],
+    drone: [[38, 0.013], [45, 0.01, "sawtooth"], [52, 0.012, "triangle"], [56, 0.0161, "triangle"]],
+    other: [40, 47, 50, 57],
     lid: 460,
-    air: { freq: 900, q: 0.6, gain: 0.045 },
+    air: { freq: 900, q: 0.6, gain: 0.025 },
     hum: 73.4,
-    every: [1.4, 4.2],
+    every: [2.5, 9],
     detail: (s, out, at) => {
       if (Math.random() < 0.65) {
         const n = 1 + Math.floor(Math.random() * 3);
@@ -67,20 +72,22 @@ const BEDS: Record<Theme | "unknown", Bed> = {
   },
   // warm, small, close: pieces of the tune, as if remembered
   "bobby-corner": {
-    drone: [[50, 0.075, "triangle"], [57, 0.05, "triangle"], [62, 0.03], [66, 0.032, "triangle"], [73, 0.012]],
+    drone: [[50, 0.03, "triangle"], [57, 0.031, "triangle"], [62, 0.0186], [66, 0.0198, "triangle"], [73, 0.0074]],
+    other: [43, 55, 62, 66, 74],
     lid: 950,
-    air: { freq: 260, q: 0.6, gain: 0.05 },
-    every: [2.8, 5],
+    air: { freq: 260, q: 0.6, gain: 0.028 },
+    every: [4, 8],
     detail: (s, out, at) => {
       const from = Math.floor(Math.random() * 4) * 4;
       TUNE.slice(from, from + 2 + Math.floor(Math.random() * 2)).forEach((n, i) => chime(s, out, at + i * 0.46, n - 12, 0.05, 1.7));
     },
   },
   unknown: {
-    drone: [[38, 0.12], [45, 0.08, "triangle"], [52, 0.045, "triangle"]],
+    drone: [[38, 0.0156], [45, 0.016, "triangle"], [52, 0.018, "triangle"]],
+    other: [43, 50, 57],
     lid: 560,
-    air: { freq: 380, q: 0.7, gain: 0.09 },
-    every: [3, 7],
+    air: { freq: 380, q: 0.7, gain: 0.050 },
+    every: [5, 13],
     detail: drip,
   },
 };
@@ -112,6 +119,14 @@ function playBed(s: Stage, out: AudioNode, bed: Bed) {
     run(lfo);
   };
   drift(lid.frequency, bed.lid * 0.3, 0.07);
+  const swell = ctx.createGain();
+  const voices: [osc: OscillatorNode, note: number, other: number][] = [];
+  swell.gain.value = 0.9;
+  lid.disconnect();
+  lid.connect(swell).connect(level);
+  let awake = true;
+  let turn = false;
+  let nextTide = ctx.currentTime + vary(16, 30);
 
   bed.drone.forEach(([note, gain, type = "sine"], i) => {
     const amp = ctx.createGain();
@@ -124,6 +139,7 @@ function playBed(s: Stage, out: AudioNode, bed: Bed) {
       osc.detune.value = detune;
       osc.connect(amp);
       run(osc);
+      voices.push([osc, note, bed.other[i] ?? note]);
     }
     amp.connect(lid);
   });
@@ -158,6 +174,18 @@ function playBed(s: Stage, out: AudioNode, bed: Bed) {
   level.connect(send).connect(s.wet);
   return {
     level: new Dial(level.gain, 0.5),
+    /** The drone comes and goes like a tide: never the same length, silence as long as sound. */
+    tide(now: number) {
+      if (now < nextTide) return;
+      awake = !awake;
+      swell.gain.cancelScheduledValues(now);
+      swell.gain.setTargetAtTime(awake ? vary(0.5, 1) : 0.02, now, awake ? 4.5 : 3);
+      if (awake) {
+        turn = !turn;
+        voices.forEach(([osc, note, other]) => osc.frequency.setValueAtTime(hz(turn ? other : note), now));
+      }
+      nextTide = now + (awake ? vary(18, 38) : vary(14, 34));
+    },
     stop(at: number) {
       running.forEach((n) => n.stop(at));
       send.gain.setTargetAtTime(0, at - 0.3, 0.1);
@@ -197,6 +225,7 @@ export function createAmbience(s: Stage, out: AudioNode, level: LevelData) {
         beds.set(theme, bed);
         bed.silent = 0;
         bed.level.to(Math.sqrt(share), now);
+        bed.tide(now);
       }
       for (const [theme, bed] of beds) {
         if (mix.has(theme)) continue;

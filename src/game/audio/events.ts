@@ -26,6 +26,9 @@ export type GameSound =
   | { kind: "crumbled"; x: number }
   | { kind: "plate"; x: number; down: boolean }
   | { kind: "doorStop"; x: number; open: boolean }
+  | { kind: "switch"; x: number; on: boolean }
+  | { kind: "veil"; open: boolean }
+  | { kind: "dock"; x: number }
   | { kind: "darkWakes" }
   | { kind: "lamp"; x: number }
   | { kind: "darkGone" }
@@ -55,6 +58,7 @@ export function createListener(level: LevelData) {
   let walked = 0;
   let fall: number[] = [];
   let lamp = 0;
+  const going: boolean[] = [];
 
   return (view: GameView): GameSound[] => {
     const was = prev;
@@ -128,6 +132,20 @@ export function createListener(level: LevelData) {
     level.doors?.forEach((d, i) => {
       const now = view.doors[i]?.open, before = was.doors[i]?.open;
       if (now !== before && (now === 0 || now === 1)) out.push({ kind: "doorStop", x: middle(d), open: now === 1 });
+    });
+
+    level.switches?.forEach((w, i) => {
+      const on = view.switches[i]?.on;
+      // one bump flips every switch of the circuit: only the one he touched is heard
+      if (on !== was.switches[i]?.on && Math.abs(middle(w) - g.x) < w.w / 2 + 1.2) out.push({ kind: "switch", x: middle(w), on: !!on });
+    });
+    if (view.veils?.some((v, i) => v.open && !was.veils[i]?.open)) out.push({ kind: "veil", open: true });
+    else if (was.veils?.some((v, i) => v.open && !view.veils[i]?.open)) out.push({ kind: "veil", open: false });
+    view.lifts?.forEach((l, i) => {
+      const before = was.lifts[i];
+      const moves = !!before && Math.hypot(l.x - before.x, l.y - before.y) > 1e-4;
+      if (going[i] && !moves) out.push({ kind: "dock", x: l.x + level.lifts[i].w / 2 });
+      going[i] = moves;
     });
 
     if (view.dark && !was.dark) {

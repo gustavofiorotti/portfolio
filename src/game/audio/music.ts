@@ -1,4 +1,3 @@
-import type { Joy } from "../core/types";
 import { bell, clamp, hiss, hz, tone, WOOD, type Stage } from "./synth";
 import { coo } from "./voices";
 
@@ -37,44 +36,59 @@ function pad(s: Stage, out: AudioNode, at: number, notes: number[], len: number,
   }
 }
 
-/** Bobby is happy, as much as Gufi could make him. Nothing (company only) is a quiet lullaby; everything is a party. */
-export function finale(s: Stage, out: AudioNode, at: number, joy: Joy) {
-  const beat = [0.86, 0.66, 0.56, 0.47][joy];
-  if (joy === 0) {
+/**
+ * Bobby is happy, as much as Gufi could make him. No token (company only): a quiet lullaby. Each
+ * token adds notes to the tune, makes it quicker, and calls in more hands; all of them, a party.
+ */
+export function finale(s: Stage, out: AudioNode, at: number, joy: number) {
+  if (joy <= 0) {
     // the first four notes, low and slow, and home
-    [62, 69, 66, 64, 62].forEach((n, i) => chime(s, out, at + 0.5 + i * beat, n, 0.13, 2.6));
+    [62, 69, 66, 64, 62].forEach((n, i) => chime(s, out, at + 0.5 + i * 0.86, n, 0.13, 2.6));
     pad(s, out, at, [50, 57, 66], 6, 0.03);
-    coo(s, out, at + 0.5 + 5.4 * beat, 0.86, 0.22);
+    coo(s, out, at + 5.2, 0.86, 0.22);
     return;
   }
-  const rounds = joy === 3 ? 2 : 1;
+  const beat = 0.8 - joy * 0.32;
+  const party = joy >= 0.999;
+  const notes = party ? TUNE.length : 4 + Math.round(joy * 11);
   const start = at + 0.15;
-  for (let r = 0; r < rounds; r++) {
-    let beats = r * 16;
-    TUNE.forEach((n, i) => {
+  let beats = 0;
+  for (let r = 0; r < (party ? 2 : 1); r++) {
+    TUNE.slice(0, notes).forEach((n, i) => {
       const t = start + beats * beat;
       chime(s, out, t, n, 0.13, 1.4);
       if (r === 1) chime(s, out, t, n + 12, 0.045, 0.7);
       beats += BEATS[i];
     });
-    CHORDS.forEach((chord, bar) => {
-      const t = start + (r * 16 + bar * 4) * beat;
-      pad(s, out, t, chord, 4 * beat, 0.022 + joy * 0.004);
-      if (joy < 2) return;
-      // a soft wooden walk under the tune
-      [0, 1, 2, 1, 2, 1, 0, 1].forEach((k, i) => bell(s, out, t + i * beat * 0.5, hz(chord[k] + 12), 0.075, 0.28, WOOD));
-      if (joy < 3) return;
-      for (let i = 0; i < 4; i++) {
-        tone(s, out, { at: t + i * beat, freq: 118, to: 52, glide: 0.06, gain: i % 2 ? 0.16 : 0.32, decay: 0.16 });
-        hiss(s, out, { at: t + (i + 0.5) * beat, filter: "highpass", freq: 6000, gain: 0.05, decay: 0.05 });
-        if (i % 2) hiss(s, out, { at: t + i * beat, freq: 1500, q: 0.9, gain: 0.16, attack: 0.002, decay: 0.09 });
-      }
-    });
   }
-  const last = start + rounds * 16 * beat;
-  HOME.slice(0, 3 + joy).forEach((n, i) => chime(s, out, last + i * 0.07, n, 0.12, 3));
+  beats = Math.ceil(beats);
+  for (let b = 0; b < beats; b++) {
+    const t = start + b * beat;
+    const chord = CHORDS[Math.floor(b / 4) % 4];
+    if (b % 4 === 0) pad(s, out, t, chord, Math.min(4, beats - b) * beat, 0.022 + joy * 0.01);
+    // a soft wooden walk under the tune
+    if (joy > 0.3) {
+      const k = [0, 2, 2, 0][b % 4];
+      bell(s, out, t, hz(chord[k] + 12), 0.075, 0.28, WOOD);
+      if (joy > 0.45) bell(s, out, t + beat * 0.5, hz(chord[1] + 12), 0.06, 0.24, WOOD);
+    }
+    if (joy > 0.6) tone(s, out, { at: t, freq: 118, to: 52, glide: 0.06, gain: b % 2 ? 0.14 : 0.28, decay: 0.16 });
+    if (joy > 0.8) {
+      hiss(s, out, { at: t + beat * 0.5, filter: "highpass", freq: 6000, gain: 0.045, decay: 0.05 });
+      if (b % 2) hiss(s, out, { at: t, freq: 1500, q: 0.9, gain: 0.14, attack: 0.002, decay: 0.09 });
+    }
+  }
+  const last = start + beats * beat;
+  HOME.slice(0, 3 + Math.round(joy * 3)).forEach((n, i) => chime(s, out, last + i * 0.07, n, 0.12, 3));
   pad(s, out, last, [50, 57, 66], 4, 0.03);
-  for (let i = 0; i <= joy; i++) coo(s, out, last + 0.7 + i * 0.3, 1 + i * 0.12, 0.3);
+  for (let i = 0; i <= joy * 3; i++) coo(s, out, last + 0.7 + i * 0.3, 1 + i * 0.12, 0.3);
+}
+
+/** A hidden token calls, for whoever is listening: the very note it will play when found, far away. */
+export function call(s: Stage, out: AudioNode, at: number, count: number) {
+  const note = TUNE[count % TUNE.length] + 12;
+  tone(s, out, { at, freq: hz(note), gain: 0.05, attack: 0.02, decay: 1.1 });
+  tone(s, out, { at: at + 0.16, freq: hz(note) * 1.004, gain: 0.03, attack: 0.03, decay: 1.3 });
 }
 
 /** Leaves the header and floats down: air that opens and closes, with a few notes falling along. */

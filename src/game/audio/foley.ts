@@ -22,6 +22,7 @@ export function step(s: Stage, out: AudioNode, at: number, floor: Floor, push: b
   tone(s, out, { at, freq: body * 1.55, to: body * 0.8, glide: 0.05, gain: 0.2 * level, decay: 0.085 });
   hiss(s, out, { at, color: "pink", filter: "lowpass", freq: f.dull * vary(0.85, 1.15), gain: f.grain * 0.42 * level, attack: 0.006, decay: 0.06 });
   hiss(s, out, { at: at + 0.012, freq: 3800, q: 0.6, gain: 0.018 * level, attack: 0.02, decay: 0.07 });
+  hiss(s, out, { at, freq: f.dull * 1.25, q: 1.1, gain: f.grain * 0.16 * level, attack: 0.002, decay: 0.03 });
   if (f.ring === "wood") bell(s, out, at, body * 2.4, 0.03 * level, 0.08, WOOD);
   if (f.ring === "metal") bell(s, out, at, 410 * vary(0.97, 1.03), 0.011 * level, 0.22, METAL);
 }
@@ -77,6 +78,17 @@ export function plate(s: Stage, out: AudioNode, at: number, down: boolean) {
   tone(s, out, { at, freq: f * 2, to: f, glide: 0.05, gain: down ? 0.5 : 0.24, decay: 0.2 });
   hiss(s, out, { at, freq: down ? 700 : 1100, q: 1.6, gain: 0.32, attack: 0.001, decay: 0.045 });
   bell(s, out, at + 0.03, down ? 196 : 247, 0.07, 0.35, METAL);
+}
+
+/** Heavy cloth moved aside. */
+export function veil(s: Stage, out: AudioNode, at: number, open: boolean) {
+  hiss(s, out, { at, color: "pink", freq: open ? 700 : 1100, to: open ? 1500 : 500, q: 0.6, gain: 0.16, attack: 0.12, decay: 0.3 });
+}
+
+/** A lift reaches its stop. */
+export function dock(s: Stage, out: AudioNode, at: number) {
+  tone(s, out, { at, freq: 170, to: 92, glide: 0.06, gain: 0.24, decay: 0.14 });
+  bell(s, out, at, 294, 0.035, 0.3, METAL);
 }
 
 export function doorStop(s: Stage, out: AudioNode, at: number, open: boolean) {

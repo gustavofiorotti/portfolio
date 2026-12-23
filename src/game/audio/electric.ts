@@ -1,4 +1,4 @@
-import { bell, GLASS, hiss, METAL, tone, vary, type Stage } from "./synth";
+import { bell, GLASS, hiss, hz, METAL, tone, vary, type Stage } from "./synth";
 
 /** The air tightens just before the sparks: whoever listens knows when not to go. */
 export function charge(s: Stage, out: AudioNode, at: number, tall: boolean, lasts: number) {
@@ -11,6 +11,17 @@ export function zap(s: Stage, out: AudioNode, at: number, tall: boolean) {
   hiss(s, out, { at, freq: 5200, to: 1300, q: 0.7, gain: 0.32, attack: 0.001, decay: 0.09 });
   tone(s, out, { at, type: "sawtooth", freq: tall ? 1100 : 1600, to: tall ? 90 : 170, glide: 0.07, gain: 0.13, decay: 0.1 });
   if (tall) tone(s, out, { at, freq: 130, to: 48, glide: 0.16, gain: 0.34, decay: 0.24 });
+}
+
+/** The big wall switch: made to be a pleasure to press. On ends higher than off; the circuit answers. */
+export function toggle(s: Stage, out: AudioNode, at: number, on: boolean) {
+  hiss(s, out, { at, freq: 3200, q: 1.8, gain: 0.3, attack: 0.001, decay: 0.014 }); // the spring lets go
+  const t = at + 0.045;
+  hiss(s, out, { at: t, freq: on ? 1900 : 1350, q: 1.1, gain: 0.6, attack: 0.001, decay: 0.03 });
+  tone(s, out, { at: t, freq: on ? 310 : 230, to: on ? 125 : 84, glide: 0.04, gain: 0.55, attack: 0.001, decay: 0.13 });
+  bell(s, out, t, on ? 740 : 494, 0.055, 0.2, METAL);
+  (on ? [62, 69, 74] : [69, 64, 57]).forEach((n, i) =>
+    tone(s, out, { at: t + 0.05 + i * 0.06, type: "triangle", freq: hz(n), gain: 0.06, attack: 0.012, decay: 0.42 }));
 }
 
 /** Thin glass on the floor: each splinter its own note. */

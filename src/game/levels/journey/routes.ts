@@ -27,6 +27,18 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
       .jump(47.7, 50.9).jump(51.5, 55.2).jump(56.1, 59.4).jump(63.7, 67.2)
       .stand(69.7).bump().until(() => p.sim.boxes.find((b) => b.id === "box-circuit")!.y < 0.01).bump().push("box-circuit", 82.8).jump(p.x, 83.4).climb(85.5).run(90)
       .stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(99.3, 102).climb(105).run(113).run(127),
+  ducts: (p) =>
+    p.run(9.6).until(() => p.y > 3.8).drift(12).run(17).run(21).run(25).wind("fan-hole-2").drift(36).stand(43)
+      .lift("lift-past").run(45).stand(45.3).until(() => p.y > 3.6).jump(45.9, 48.8).run(58)
+      .push("box-lift", 66.4).jump(p.x, 67).jump(70, 73).until(() => p.y > 4.19).run(77).run(83.5)
+      .jump(87.4, 91.4).stand(96).lift("lift-across").run(99).stand(99.4)
+      .until(() => p.sim.view.lifts[2].x - p.origin > 103.95).run(106).leap(115).run(121),
+  dark: (p) =>
+    p.jump(15.6, 19.2).jump(21.4, 23).jump(27.6, 30.2).jump(30.7, 32.2).jump(32.5, 34.6).jump(35.95, 38.8).jump(40.6, 44.2).run(54)
+      .run(60).jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.4).run(78).jump(78.95, 81.8).run(85).drift(95).run(103)
+      .jump(116.2, 119).jump(119.5, 122).jump(122.4, 125).jump(125.4, 128).jump(128.7, 132).run(145),
+  quiet: (p) =>
+    p.stand(27.2).bump().push("box-last", 51.78).jump(p.x, 52.2).leap(54).run(69),
   "bobby-corner": (p) => p.run(10.2),
 };
 
@@ -41,4 +53,7 @@ export const SECRETS: Record<string, { from: string; play: (p: Pilot) => unknown
   "t-hollow": { from: "companion", play: (p) => p.push("box-companion", 68.4).jump(p.x, 69).run(81.2).run(78).run(72) },
   "t-wrong-half": { from: "halves", play: (p) => p.stand(21.2).bump().jump(23.6, 27).jump(27.7, 30.2).stand(31.9).jump(32.6, 34.5).jump(34.8, 37.2).stand(37.2).run(40) },
   "t-climb": { from: "climb", play: (p) => p.stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(97.7, 94.8).stand(94.4).jump(95.6, 98.4).jump(99.3, 102) },
+  "t-past-stop": { from: "lift", play: (p) => p.stand(43).lift("lift-past").run(45).stand(45.3).until(() => p.y > 7.3).jump(45.9, 49.2).stand(50).run(53) },
+  "t-breath": { from: "lift-sent", play: (p) => p.push("box-lift", 66.4).jump(p.x, 67).jump(70, 73).until(() => p.y > 4.19).run(77).until(() => !p.sim.view.fans[3].active, {}).run(88.8).until(() => p.y < -2.5).stand(85.2).until(() => !p.sim.view.fans[3].active).stand(89.3).until(() => p.y > 0.6).drift(91.4) },
+  "t-higher": { from: "quiet", play: (p) => p.stand(27.2).bump().push("box-last", 51.78).jump(p.x, 52.2).leap(47.4).run(46.9).run(60) },
 };

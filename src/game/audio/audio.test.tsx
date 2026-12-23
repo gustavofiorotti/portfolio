@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mixAt } from "./ambience";
 import { gameAudio } from "./index";
 import { piece, TUNE } from "./music";
 import { isMuted, setMuted } from "./muted";
+import { mixAt } from "./places";
 import { SoundButton } from "./SoundButton";
 
 const button = () =>
@@ -64,9 +64,9 @@ describe("the place", () => {
     ],
   } as never;
   it("blends at the border and always adds up to one", () => {
-    expect([...mixAt(level, 10)]).toEqual([["under-page", 1]]);
-    expect(mixAt(level, 24).get("under-page")).toBeCloseTo(0.5);
-    for (let x = -3; x < 60; x += 0.7) expect([...mixAt(level, x).values()].reduce((a, b) => a + b)).toBeCloseTo(1);
+    expect([...mixAt(level, 10, 0).themes]).toEqual([["under-page", 1]]);
+    expect(mixAt(level, 24, 0).themes.get("under-page")).toBeCloseTo(0.5);
+    for (let x = -3; x < 60; x += 0.7) expect([...mixAt(level, x, 0).themes.values()].reduce((a, b) => a + b)).toBeCloseTo(1);
   });
 });
 

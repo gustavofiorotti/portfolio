@@ -50,9 +50,9 @@ export const well: Stretch = {
   checkpoints: [
     { id: "well-in", x: 3, y: 0 },
     { id: "well", x: 38, y: 0 },
-    { id: "well-back", x: 41, y: 6.5 },
-    { id: "well-box", x: 20.3, y: 9.6 },
-    { id: "well-lift", x: 6.6, y: 12.2 },
+    { id: "well-back", x: 41, y: 6.5, facing: -1 },
+    { id: "well-box", x: 20.3, y: 9.6, facing: -1 },
+    { id: "well-lift", x: 6.6, y: 12.2, facing: -1 },
     { id: "well-over", x: 8, y: TOP },
     { id: "well-out", x: 44, y: TOP },
   ],

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { FIRST_LEVEL } from "../levels/first";
+import { JOURNEY } from "../levels/journey";
 import "./game.css";
 import { holdPage } from "./hold-page";
 import { TouchPad } from "./TouchPad";
@@ -37,7 +37,7 @@ export default function GameOverlay({ dark, checkpoint, ready, onPlace, onExit }
     };
   }, [onExit]);
 
-  const total = FIRST_LEVEL.tokens.length;
+  const total = JOURNEY.tokens.length;
   return (
     <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-lenis-prevent>
       <canvas ref={canvas} className="game-canvas" data-ready={ready} aria-hidden="true" />

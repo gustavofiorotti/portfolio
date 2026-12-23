@@ -43,7 +43,8 @@ function pits(solids: Solid[]) {
 export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bobby: LevelData["bobby"] }): LevelData {
   const level: LevelData = {
     width: 0, start: ends.start, bobby: ends.bobby, sections: [],
-    solids: [], hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [], tokens: [], checkpoints: [],
+    solids: [], hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [],
+    fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [], checkpoints: [],
   };
   for (const s of stretches) {
     const by = level.width;
@@ -53,6 +54,11 @@ export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bo
     level.crumbles.push(...shift(s.crumbles, by));
     level.doors.push(...shift(s.doors, by));
     level.plates.push(...shift(s.plates, by));
+    level.fans.push(...shift(s.fans, by));
+    level.lifts.push(...shift(s.lifts, by).map((l) => ({ ...l, toX: l.toX + by })));
+    level.switches.push(...shift(s.switches, by));
+    level.phantoms.push(...shift(s.phantoms, by));
+    level.veils.push(...shift(s.veils, by));
     level.tokens.push(...shift(s.tokens, by));
     level.checkpoints.push(...shift(s.checkpoints, by));
     level.rollers.push(...(s.rollers ?? []).map((r) => ({ ...r, fromX: r.fromX + by, toX: r.toX + by })));

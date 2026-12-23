@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { lerpPath } from "@/lib/motion-utils";
 import { useTween } from "@/lib/use-tween";
 import { CROSS, DOT, RESTART } from "@/components/ui/morph-icons";
+import { ButtonLight } from "@/components/ui/ButtonLight";
 
 const APPEAR_DELAY_MS = 60;
 
@@ -34,6 +35,7 @@ export function ClearFiltersButton({ label, onClear }: { label: string; onClear:
       onBlur={() => setHover(false)}
       className="soft-btn flex h-11 sm:h-9 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-line bg-transparent pr-3 pl-3.5 text-sm font-medium text-muted"
     >
+      <ButtonLight border />
       {label}
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={d} />

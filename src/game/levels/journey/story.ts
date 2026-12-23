@@ -22,10 +22,10 @@ const STORY: Record<string, Sign[]> = {
   "bobby-corner": [["lamp", 9.6, 0], ["draft-home", 11.5, 0], ["cursor-home", 11.5, 2, 6]],
 };
 
-/** Puts the story on the level it was written for. `bases`: the height each section starts at. */
-export function tell(level: LevelData, bases: number[]): LevelData {
-  const extras: Extra[] = level.sections.flatMap(({ id, fromX }, i) =>
-    (STORY[id] ?? []).map(([kind, x, y, count], k) => ({ id: `${id}-${kind}-${k + 1}`, kind, x: x + fromX, y: y + bases[i], ...(count ? { count } : {}) })),
+/** Puts the story on the level it was written for. `origins`: where the zero of each act is. */
+export function tell(level: LevelData, origins: { x: number; y: number }[]): LevelData {
+  const extras: Extra[] = level.sections.flatMap(({ id }, i) =>
+    (STORY[id] ?? []).map(([kind, x, y, count], k) => ({ id: `${id}-${kind}-${k + 1}`, kind, x: x + origins[i].x, y: y + origins[i].y, ...(count ? { count } : {}) })),
   );
   return { ...level, extras };
 }

@@ -8,7 +8,7 @@ export type BrokenSpot = { x: number; y: number; glass: boolean };
 export function lightSpot(): BrokenSpot | null {
   for (const [selector, glass] of [[".bobby-bulb", true], [".mascot-switch", false]] as const) {
     const r = document.querySelector(selector)?.getBoundingClientRect();
-    if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2, glass };
+    if (r && r.width > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 + (glass ? 45 : 0), glass }; // the bulb breaks where the hand ends, lower
   }
   return null;
 }

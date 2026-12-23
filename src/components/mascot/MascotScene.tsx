@@ -23,7 +23,8 @@ import { MeterProbe } from "./MeterProbe";
 import { readClicks, writeClicks } from "./egg-clicks";
 import { walkOffsetPx } from "./walk";
 import { bringHome } from "./lost";
-import { bulbHand, handPose } from "./hands";
+import { bulbHand, handPose, punch } from "./hands";
+import { BREAK_S, bulbSmash, drawnBack, FIST_S, RIP, ripSeconds } from "@/game/ui/rip";
 import type { Mood } from "./moods";
 import { COAT } from "./phone";
 import { angerAt, calm, createFeel, EGG_EMPTY, eggProgress, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, stroke } from "./feelings";
@@ -124,7 +125,10 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
 
     // walk along the right edge with the scroll (walk.ts); stay at the switch while pressing it
     const L = layout.current;
-    const wantsSwitch = (press.current.pending > 0 && !away) || t < s.holdUntil;
+    const rip = ripSeconds(); // furious, he is breaking the light: the game's opening (rip.ts)
+    const breaking = rip >= 0 && rip < BREAK_S;
+    const punching = breaking && rip < FIST_S;
+    const wantsSwitch = breaking || (press.current.pending > 0 && !away) || t < s.holdUntil;
     // while he is out (held, flying, dizzy, running home) the walk freezes, so scrolling the page
     // does not drag him along; once home he walks on to where the scroll wants him
     const walkTo = phone ? 0 : away ? L.walk : still || wantsSwitch ? 0 : -walkOffsetPx(L.progress, state.size.height) / PPU;
@@ -197,7 +201,8 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     s.petFace = petting;
     const waving = performance.now() < greet.current; // hello when he first shows up
     let mood: Mood = "normal";
-    if (pressing) mood = "normal";
+    if (breaking) mood = "furioso";
+    else if (pressing) mood = "normal";
     else if (f.mode === "held" || f.mode === "flying") mood = "susto";
     else if (f.mode === "dizzy") mood = "dor";
     else if (petting || waving) mood = "feliz"; // a stroke shows at once, even mid-tantrum (it also calms him)
@@ -250,9 +255,11 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     body.current.position.x = Math.sin(t * 55) * 0.04 * s.shake * motion + tremble;
     const rz = mood === "feliz" ? Math.sin(t * 7) * 0.12 * motion : mood === "sono" ? 0.16 : 0;
     const rx = mood === "furioso" ? 0.22 : mood === "bravo" ? 0.14 : mood === "irritado" ? 0.06 : pose ? pose.nod : mood === "sono" ? 0.12 : 0;
-    const lean = pressing && pp < 0.8 && !phone;
+    const lean = (punching || (pressing && pp < 0.8)) && !phone;
+    // his whole body goes back with the fist and into the blow
+    const swing = punching ? (phone ? 0.1 : 0.34) * (drawnBack(rip) - 0.4) : 0;
     const tilt = away ? THREE.MathUtils.clamp(-f.vx * 0.015, -0.5, 0.5) : rz;
-    body.current.rotation.z = damp(body.current.rotation.z, lean ? -0.13 : tilt, 8, delta);
+    body.current.rotation.z = damp(body.current.rotation.z, (lean ? -0.13 : tilt) + swing, punching ? 22 : 8, delta);
     float.current.position.x = damp(float.current.position.x, lean ? 0.22 : 0, 6, delta);
     body.current.rotation.x = damp(body.current.rotation.x, rx, pose?.stage === "jolt" ? 20 : 6, delta);
     // a drop of drool at the corner of the face while he sleeps
@@ -275,12 +282,15 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
         y = 0.46; x = sd * (1.06 + Math.sin(t * 13) * 0.12 * motion); z = 0.3;
         kk = 16;
       }
-      if (phone && sd > 0) [x, y, z] = bulbHand(pressing ? pp : 1, mood === "furioso" ? Math.sin(t * 30) * motion : 0);
-      else if (sd > 0 && pressing && pp < 0.66) {
+      if (phone && sd > 0 && breaking) {
+        [x, y, z] = bulbSmash(rip);
+        kk = 40;
+      } else if (phone && sd > 0) [x, y, z] = bulbHand(pressing ? pp : 1, mood === "furioso" ? Math.sin(t * 30) * motion : 0);
+      else if (sd > 0 && (punching || (pressing && pp < 0.66))) {
         // the raised half when the press began: top in light, bottom in dark. Not `dark`, which
         // flips some frames after the press (the theme swap runs in a view transition), and
         // used to send the hand to the other half right as it pressed
-        const up = s.pressDark ? -PRESS_UP : PRESS_UP;
+        const up = punching ? 0 : s.pressDark ? -PRESS_UP : PRESS_UP;
         tmp.set(SW.x, SW.y + up, SW.z); // the switch is flat on the screen plane (z = 0)
         // SW lives in this scene's space, which the view rig moves around the screen: take it to
         // world space before going into the hand's (treating it as world sent the hand far left)
@@ -293,7 +303,10 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
         tmp.set(cam.x + (tmp.x - cam.x) * k, cam.y + (tmp.y - cam.y) * k, hz);
         h.parent.updateWorldMatrix(true, false);
         h.parent.worldToLocal(tmp);
-        if (pp < 0.28) { x = 0.95; y = -0.28; z = 0.05; }
+        if (punching) {
+          ({ x, y, z } = punch(tmp, drawnBack(rip)));
+          kk = 45;
+        } else if (pp < 0.28) { x = 0.95; y = -0.28; z = 0.05; }
         else if (pp < 0.5) {
           const f = ease((pp - 0.28) / 0.22);
           x = THREE.MathUtils.lerp(0.95, tmp.x, f); y = THREE.MathUtils.lerp(-0.28, tmp.y, f); z = THREE.MathUtils.lerp(0.05, tmp.z, f);
@@ -313,7 +326,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const follow = mood === "sono" || mood === "dor" ? 0.15 : 1;
     const tx = (p.x * 0.42 + s.glance[0] * 0.3 * motion) * follow;
     const ty = (p.y * 0.28 + s.glance[1] * 0.3 * motion) * follow;
-    const look = pressing && pp < 0.75;
+    const look = (pressing && pp < 0.75) || (breaking && rip < RIP + 0.8);
     eyesPivot.current.rotation.y = damp(eyesPivot.current.rotation.y, look ? (phone ? 0.2 : 0.34) : tx, look ? 14 : 8, delta);
     eyesPivot.current.rotation.x = damp(eyesPivot.current.rotation.x, look ? (phone ? -0.3 : 0.02) : -ty, 8, delta);
   });

@@ -32,3 +32,8 @@ export function handPose(mood: Mood, sd: number, t: number, motion: number, yawn
       return { x: sd * 1.02, y: -0.36, z: 0.22 };
   }
 }
+
+/** The fist that breaks the switch at `at`: `back` 1 = drawn back over his shoulder, 0 = on it. */
+export function punch(at: HandPose, back: number): HandPose {
+  return { x: at.x - back * 0.62, y: at.y + back * 0.42, z: at.z + back * 0.5 };
+}

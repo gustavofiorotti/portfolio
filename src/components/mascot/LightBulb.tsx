@@ -2,6 +2,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
+import { RIP, ripSeconds } from "@/game/ui/rip";
 import { bulbLight } from "./bulb-light";
 
 // the 3D bulb in Bobby's hand on phones; the numbers are units from the hand
@@ -42,7 +43,7 @@ export function LightBulb({ lit, still }: { lit: boolean; still: boolean }) {
   useFrame(() => {
     const now = performance.now();
     // furious, he smashed it (the game's opening): only the base and the wire are left in his hand
-    if (whole.current) whole.current.visible = document.documentElement.dataset.light !== "broken";
+    if (whole.current) whole.current.visible = ripSeconds() < RIP;
     if (change.current.lit !== lit) change.current = { lit, at: now };
     const k = bulbLight(lit, still ? Infinity : now - change.current.at);
     if (!glass.current || !wire.current || !halo.current) return;

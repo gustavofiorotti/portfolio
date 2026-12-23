@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mixAt } from "./ambience";
 import { gameAudio } from "./index";
+import { piece, TUNE } from "./music";
 import { isMuted, setMuted } from "./muted";
 import { SoundButton } from "./SoundButton";
 
@@ -66,5 +67,15 @@ describe("the place", () => {
     expect([...mixAt(level, 10)]).toEqual([["under-page", 1]]);
     expect(mixAt(level, 24).get("under-page")).toBeCloseTo(0.5);
     for (let x = -3; x < 60; x += 0.7) expect([...mixAt(level, x).values()].reduce((a, b) => a + b)).toBeCloseTo(1);
+  });
+});
+
+describe("the tune", () => {
+  it("is only heard whole with Bobby: no piece along the way reaches its end", () => {
+    for (let place = 0; place < 20; place++) {
+      const notes = piece(place);
+      expect(notes).toHaveLength(3);
+      expect(TUNE.slice(-4).join(" ")).not.toContain(notes.join(" "));
+    }
   });
 });

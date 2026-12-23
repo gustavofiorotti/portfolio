@@ -82,7 +82,9 @@ export function buildCookie(level: LevelData): Cookie {
     paintSection(s.theme, from, to, paint, random(31 + i * 7));
   });
   const texture = new THREE.DataTexture(data, W, HEIGHT, THREE.RedFormat, THREE.UnsignedByteType);
-  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return { texture, box: new THREE.Vector4(x0, FAR, 1 / width, 1 / (NEAR - FAR)) };
 }

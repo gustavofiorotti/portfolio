@@ -34,6 +34,15 @@ export function follow(rig: Rig, g: GufiView, level: LevelData, aspect: number, 
   rig.offset = snap ? offset : ease(rig.offset, offset, 1.4, dt);
 }
 
+/** Where a ball standing at (x, y) falls on a canvas of this size, in CSS pixels. */
+export function onScreen(camera: THREE.PerspectiveCamera, x: number, y: number, diameter: number, width: number, height: number) {
+  const center = new THREE.Vector3(x, y + diameter / 2, 0);
+  const depth = center.clone().applyMatrix4(camera.matrixWorldInverse).z;
+  center.project(camera);
+  const pixels = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * -depth);
+  return { x: ((center.x + 1) / 2) * width, y: ((1 - center.y) / 2) * height, size: diameter * pixels };
+}
+
 export function newCamera() {
   return new THREE.PerspectiveCamera(FOV, 1, 0.5, 120);
 }

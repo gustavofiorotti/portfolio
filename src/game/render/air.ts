@@ -47,11 +47,13 @@ export const OPENING = /* glsl */ `
   float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
   // how much of the light above reaches p through the gaps in the ceiling
-  float gaps(vec3 p) {
+  // (blur: mip level; the shafts read it soft, so a few steps are enough to look smooth)
+  float gapsAt(vec3 p, float blur) {
     vec2 q = p.xz + uDir.xz * ((${CEILING.toFixed(1)} - p.y) / uDir.y);
     vec2 uv = (q - uCookieBox.xy) * uCookieBox.zw;
-    return textureLod(uCookie, uv, 0.0).r;
+    return textureLod(uCookie, uv, blur).r;
   }
+  float gaps(vec3 p) { return gapsAt(p, 0.0); }
   float unshadowed(vec3 p) {
     vec3 s = (uShadowMat * vec4(p, 1.0)).xyz;
     if (any(lessThan(s, vec3(0.001))) || any(greaterThan(s, vec3(0.999)))) return 1.0;
@@ -91,11 +93,11 @@ export const AIR = /* glsl */ `
     float t1 = min(1.0, (-15.0 - cameraPosition.z) / ray.z);
     if (t1 <= t0) return vec3(0.0);
     float stepT = (t1 - t0) / float(STEPS);
-    float t = t0 + stepT * (0.2 + 0.6 * grain(gl_FragCoord.xy + 17.0));
+    float t = t0 + stepT * (0.28 + 0.44 * grain(gl_FragCoord.xy + 17.0));
     float sum = 0.0;
     for (int i = 0; i < STEPS; i++) {
       vec3 q = cameraPosition + ray * t;
-      sum += gaps(q) * unshadowed(q) * smoothstep(-1.5, 7.0, q.y - uFloor);
+      sum += gapsAt(q, 3.0) * unshadowed(q) * smoothstep(-1.5, 7.0, q.y - uFloor);
       t += stepT;
     }
     return uKey * (sum * stepT * length(ray) * uShaft * 0.021);

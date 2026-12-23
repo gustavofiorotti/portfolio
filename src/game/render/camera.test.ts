@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSim } from "../core/sim";
 import { FIRST_LEVEL } from "../levels/first";
-import { follow, newRig } from "./camera";
+import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { moodAt, newMood, sectionsAt } from "./themes";
 
 const DT = 1 / 60;
@@ -49,5 +49,20 @@ describe("the air of each section", () => {
 
   it("holds the last section past the end of the level", () => {
     expect(sectionsAt(FIRST_LEVEL.sections, 999).b.id).toBe("bobby-corner");
+  });
+});
+
+describe("where Gufi is on screen", () => {
+  it("measures him in CSS pixels, standing on his feet", () => {
+    const camera = newCamera();
+    camera.aspect = 2;
+    camera.updateProjectionMatrix();
+    aim(camera, { ...newRig(), x: 10, y: 0, height: 8, offset: 0.5 }, 0, true);
+    const spot = onScreen(camera, 10, 0, 1, 1600, 800);
+    expect(spot.x).toBeCloseTo(800, 0);
+    expect(spot.y).toBeCloseTo(400, 0);
+    expect(spot.size).toBeCloseTo(100, 0);
+    // half the pixels, half of everything: it does not depend on the device's pixel ratio
+    expect(onScreen(camera, 10, 0, 1, 800, 400).size).toBeCloseTo(spot.size / 2, 5);
   });
 });

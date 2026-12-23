@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import type { CreateRenderer, GufiView } from "../core/types";
+import type { CreateRenderer, GameView, GufiView } from "../core/types";
 import { LAMPS, airUniforms } from "./air";
-import { aim, follow, newCamera, newRig } from "./camera";
+import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { Character } from "./character";
 import { buildCookie, buildNoise } from "./cookie";
 import { blink, moveFace, newFace } from "./face";
@@ -26,6 +26,9 @@ const QUALITY = {
 const EMBER = new THREE.Color("#ff8a3a");
 const ARC = new THREE.Color("#8fc0ff");
 const WARM = new THREE.Color("#ffb066");
+
+/** Gufi's drawn diameter, fur included, in meters. */
+const GUFI_SIZE = 1;
 
 type Lamp = { x: number; y: number; z: number; reach: number; color: THREE.Color; power: number };
 
@@ -52,7 +55,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const dust = motes(air, q.motes);
   const front = foreground(level, air);
   // the same two characters as on the site, colours and eyes included
-  const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: 1, seed: 21, fill: 0.55 });
+  const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
   scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
@@ -124,6 +127,14 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   };
 
   return {
+    // the opening lands the header's Gufi here: same framing as the first frame, on a camera of its own
+    locate(view: GameView) {
+      const settled = newRig();
+      const eye = camera.clone();
+      follow(settled, view.gufi, level, camera.aspect, small ? 0.86 : 1, 0, true);
+      aim(eye, settled, view.time, still);
+      return onScreen(eye, view.gufi.x, view.gufi.y, GUFI_SIZE, size.width, size.height);
+    },
     draw(prev, next, alpha, dt) {
       if (pace(speed, dt)) fit();
       const cut = next.respawns !== respawns;

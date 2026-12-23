@@ -1,0 +1,116 @@
+import { createSim, NO_INPUT, respawn, step, type Input, type Sim } from "../../core/sim";
+import { STEP } from "../../core/tuning";
+import type { LevelData } from "../../core/types";
+
+/**
+ * Plays the level for the tests, through the real simulation, from orders a person would give:
+ * run there, jump here, push that. Any order that cannot be met throws, saying where.
+ */
+export class Pilot {
+  readonly sim: Sim;
+  /** Added to every x: orders are written from the left edge of a stretch, like the levels. */
+  origin = 0;
+  jumps = 0;
+  /** Presses jump number `at` this many seconds early (< 0) or late (> 0): measures how forgiving it is. */
+  slip: { at: number; seconds: number } | null = null;
+
+  constructor(readonly level: LevelData, checkpoint = 0) {
+    this.sim = createSim(level);
+    if (checkpoint > 0) {
+      this.sim.checkpoint = checkpoint;
+      respawn(this.sim);
+      this.sim.view.respawns = 0;
+    }
+  }
+
+  get x() { return this.sim.view.gufi.x - this.origin; }
+  get y() { return this.sim.view.gufi.y; }
+  get time() { return this.sim.view.time; }
+
+  fail(what: string): never {
+    const { dead } = this.sim.view.gufi;
+    throw new Error(`${what}${dead ? " (dead)" : ""} at x=${this.x.toFixed(2)} y=${this.y.toFixed(2)} (level x=${(this.x + this.origin).toFixed(1)}), jump #${this.jumps}`);
+  }
+
+  tick(input: Partial<Input>) {
+    step(this.sim, { ...NO_INPUT, ...input });
+    if (this.sim.view.gufi.dead) this.fail("died");
+  }
+
+  /** Repeats an input until something is true. */
+  until(done: () => boolean, input: Partial<Input> = {}, what = "never happened", limit = 12) {
+    for (let t = 0; !done(); t += STEP) {
+      if (t > limit) this.fail(what);
+      this.tick(input);
+    }
+    return this;
+  }
+
+  private towards = (x: number): Partial<Input> => (x > this.x ? { right: true } : { left: true });
+
+  /** Runs past `x`, without slowing down. */
+  run(x: number) {
+    const right = x > this.x;
+    return this.until(() => (right ? this.x >= x : this.x <= x), this.towards(x), `could not run to ${x}`);
+  }
+
+  wait(seconds: number) {
+    const from = this.time;
+    return this.until(() => this.time >= from + seconds - 1e-6);
+  }
+
+  /** Stops standing still close to `x`. */
+  stand(x: number) {
+    for (let i = 0; i < 900; i++) {
+      const g = this.sim.view.gufi;
+      const off = x - this.x;
+      const slide = (g.vx * Math.abs(g.vx)) / 40;
+      if (Math.abs(off) < 0.12 && Math.abs(g.vx) < 0.3 && g.grounded) return this.until(() => Math.abs(this.sim.view.gufi.vx) < 1e-6);
+      this.tick(Math.abs(off - slide) < 0.06 ? {} : off > slide ? { right: true } : { left: true });
+    }
+    return this.fail(`could not stand at ${x}`);
+  }
+
+  /** Pushes whatever is in the way until a box is at `x` (its left edge) or beyond. */
+  push(id: string, x: number) {
+    const box = () => {
+      const b = this.sim.boxes.find((o) => o.id === id);
+      return (b ?? this.fail(`no box ${id}`)).x - this.origin;
+    };
+    const right = x > box();
+    return this.until(() => (right ? box() >= x - 0.02 : box() <= x + 0.02), right ? { right: true } : { left: true }, `could not push ${id} to ${x}`, 20);
+  }
+
+  /**
+   * Runs to `from` and jumps, holding the direction of `to` until he lands. Lets go of the
+   * direction in the air once over `to`, so he comes down there. `hold`: seconds on the button.
+   */
+  jump(from: number, to: number, hold = 0.5) {
+    const slip = this.slip?.at === this.jumps ? this.slip.seconds : 0;
+    const right = to > from;
+    const past = () => (right ? this.x >= from : this.x <= from);
+    const dir = right ? { right: true } : { left: true };
+    if (!past()) this.run(from);
+    // a slip is a moment, not a place: earlier or later by that long at the speed he is going
+    if (slip > 0) for (let t = 0; t < slip - 1e-6; t += STEP) this.tick(dir);
+    this.jumps += 1;
+    // still down from the jump before: let go first, or this is no new press
+    if (this.sim.jumpHeld) this.tick(dir);
+    this.tick({ ...dir, jump: true });
+    for (let t = 0; !this.sim.view.gufi.grounded || t < 0.1; t += STEP) {
+      if (t > 3) this.fail("never landed");
+      const over = right ? this.x >= to : this.x <= to;
+      this.tick({ ...(over ? {} : dir), jump: t < hold });
+    }
+    return this;
+  }
+
+  /** From a standstill against something: straight up, then onto it. */
+  climb(to: number) {
+    return this.jump(this.x, to);
+  }
+
+  has(token: string) {
+    return this.sim.view.tokens.some((t) => t.id === token && t.taken) || this.fail(`token ${token} not taken`);
+  }
+}

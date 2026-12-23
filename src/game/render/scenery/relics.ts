@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Builder, Paint, Place } from "../builder";
+import { extrasOf } from "../cast";
 import { letter } from "../letters";
 import type { Random } from "../random";
 import type { Stage } from "./shared";
@@ -156,25 +157,14 @@ const retired: Relic = (set, at, rnd, watchers) => {
 /** In this order along the whole way, so nothing comes back before everything has been seen. */
 const RELICS: Relic[] = [browser, cursor, covered, retired, dock, picture, loading, retired, clock, commits, covered, lost];
 
-/** Bobby has been here: bowls licked clean, and switches he tore off long before that one. */
+/** Bobby has been here: switches he tore off long before that one, more of them the nearer he is. */
 function traces({ near, section, level, floorAt, rnd }: Stage) {
-  const bowl = () => new THREE.LatheGeometry([[0.02, 0.05], [0.26, 0.05], [0.36, 0.24], [0.4, 0.24], [0.32, 0], [0.02, 0]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 26);
-  for (let x = section.fromX + rnd.range(9, 14); x < section.toX - 3; ) {
-    const close = Math.min(1, Math.max(0, x / level.width));
-    const y = floorAt(x), beside = floorAt(x + 0.9);
-    if (y !== null && beside === y) {
-      const n = 1 + Math.floor(close * 2.6);
-      for (let i = 0; i < n; i++) {
-        const over = rnd() < 0.4;
-        near.add(bowl(), CLAY, { x: x + i * 0.62, y: y + (over ? 0.24 : 0), z: -2.1 - (i % 2) * 0.5, rx: over ? Math.PI : 0 });
-      }
-      if (rnd() < 0.35 + close * 0.5) {
-        const z = -2.9, sx = x - 0.95;
-        near.slab(0.62, 0.95, 0.09, 0.12, CLAY, { x: sx, y: y + 0.42, z, rz: 0.16, rx: -0.22 }).slab(0.27, 0.42, 0.1, 0.05, DARK, { x: sx, y: y + 0.42, z: z + 0.03, rz: 0.16, rx: -0.22 });
-        near.cable([sx, y + 0.8, z - 0.05], [sx - 0.8, y + 0.05, z + 0.3], 0.12, 0.022, RED, 10).cable([sx + 0.1, y + 0.8, z - 0.05], [sx + 0.75, y + 0.05, z + 0.25], 0.1, 0.022, DARK, 10);
-      }
-    }
-    x += rnd.range(26, 34) - close * 14;
+  for (let x = section.fromX + rnd.range(9, 14); x < section.toX - 3; x += rnd.range(26, 34) - (x / level.width) * 14) {
+    const y = floorAt(x);
+    if (y === null || floorAt(x - 1.8) !== y || floorAt(x + 0.9) !== y) continue;
+    const z = -2.9;
+    near.slab(0.62, 0.95, 0.09, 0.12, CLAY, { x, y: y + 0.42, z, rz: 0.16, rx: -0.22 }).slab(0.27, 0.42, 0.1, 0.05, DARK, { x, y: y + 0.42, z: z + 0.03, rz: 0.16, rx: -0.22 });
+    near.cable([x, y + 0.8, z - 0.05], [x - 0.8, y + 0.05, z + 0.3], 0.12, 0.022, RED, 10).cable([x + 0.1, y + 0.8, z - 0.05], [x + 0.75, y + 0.05, z + 0.25], 0.1, 0.022, DARK, 10);
   }
 }
 
@@ -185,6 +175,8 @@ export function relics(stage: Stage, order: { next: number }, watchers: Watcher[
     const y = floorAt(x);
     // only where there is floor under all of it
     if (x < 2 || y === null || floorAt(x - 2.4) !== y || floorAt(x + 2.4) !== y) continue;
+    // the story's own things come first
+    if (extrasOf(stage.level, "trace").some((e) => (e.act === "niche" || e.act === "punch") && Math.abs(e.x - x) < 5)) continue;
     RELICS[order.next++ % RELICS.length](near, { x, y, z: -5.35 }, rnd, watchers);
   }
   traces(stage);

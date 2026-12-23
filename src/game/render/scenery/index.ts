@@ -36,7 +36,7 @@ export function buildScenery(level: LevelData, material: THREE.Material): Scener
     const stage: Stage = { level: wide, section, near: new Builder(), far: new Builder(), rnd: random(100 + i * 13), floorAt: floorOf(wide) };
     pieces.push(
       () => ground(stage),
-      () => bobbySigns(stage),
+      () => void glows.push(...bobbySigns(stage)),
       () => {
         if (section.theme === "under-page") underPage(stage);
         else if (section.theme === "card-depot") cardDepot(stage);

@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
-import { extrasOf } from "./cast";
 import type { Puffs } from "./particles";
 import { random } from "./random";
 
@@ -49,6 +48,7 @@ function pathAt(level: LevelData, x: number, before: number): number {
 
 /** Where it hangs from: a hook every few meters, over everything that stands on the path there. */
 export function hooks(level: LevelData): [number, number][] {
+  if (level.wire?.points.length) return laid(level);
   const rnd = random(8);
   const from = level.start.x, to = level.bobby.x;
   const out: [number, number][] = [[from - 0.6, 7.5]]; // it comes down from the page
@@ -62,6 +62,13 @@ export function hooks(level: LevelData): [number, number][] {
   // and it ends in Bobby's corner, on the floor beside him
   out.push([to - 2.6, level.bobby.y + 1.2], [to - 1.25, level.bobby.y + 0.12]);
   return out;
+}
+
+/** The wire as the levels lay it, from under the page's switch to Bobby's hand. */
+function laid(level: LevelData): [number, number][] {
+  const points = level.wire!.points.map(({ x, y }): [number, number] => [x, y]);
+  const [x] = points[0];
+  return [[x - 1.4, 8], ...points];
 }
 
 function line(points: [number, number][]): THREE.Vector3[] {
@@ -123,12 +130,17 @@ export class Cable {
       i = j;
     }
     // bare spots, where it still sparks
-    for (const [n, e] of extrasOf(level, "cable-spark").entries()) {
-      const at = all.reduce((best, p) => (Math.abs(p.x - e.x) < Math.abs(best.x - e.x) ? p : best)).clone();
+    for (const [n, x] of (level.wire?.sparks ?? []).entries()) {
+      const at = all.reduce((best, p) => (Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best)).clone();
       const lamp = { position: at.clone().setZ(Z + 1.2), power: 0 };
       this.lamps.push(lamp);
       this.breaks.push({ at, seed: n, next: 0, lamp });
     }
+  }
+
+  /** Where its two ends are, as x. */
+  get ends() {
+    return { from: this.points[0].x, to: this.points[this.points.length - 1].x };
   }
 
   draw(time: number, dt: number, x: number, puffs: Puffs, still: boolean) {

@@ -166,7 +166,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let preparing: Promise<void> | null = null;
   /** The same, a few milliseconds at a time, so the page keeps moving meanwhile. */
   const prepare = async () => {
-    const breathe = () => new Promise<void>((next) => setTimeout(next, 0));
+    // a message and not a timer: browsers hold timers back to one a second when they think nobody is looking
+    const { port1, port2 } = new MessageChannel();
+    const breathe = () =>
+      new Promise<void>((next) => {
+        port1.onmessage = () => next();
+        port2.postMessage(0);
+      });
     const spread = async (jobs: (() => void)[]) => {
       let from = performance.now();
       while (jobs.length && !over) {
@@ -211,7 +217,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
   let ride = 0;
   // seen once from afar, long before the end: something orange, going away
-  const glimpse = extrasOf(level, "bobby-far")[0];
+  const glimpse = extrasOf(level, "bobby")[0];
   let since = -1;
   const glimpseBobby = (x: number, dt: number, cut: boolean) => {
     if (!glimpse || still) return;
@@ -346,10 +352,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       veils.draw(next, cut, dt);
       // the last scene: the light runs back along the cable and the view goes with it
       const ending = (next as GameView & { ending?: number }).ending ?? 0;
-      const back = ending > 0 ? lightReturns(ending, level.start.x, level.bobby.x - 1.25) : null;
+      const back = ending > 0 ? lightReturns(ending, cable.ends.from, cable.ends.to) : null;
       const watched = back && !still ? THREE.MathUtils.lerp(g.x, back.front, back.travel) : g.x;
       cable.lit(back ? back.front : null);
-      if (back && back.flash > 0.85 && !still) puffs.sparks(time, level.bobby.x - 1.25, level.bobby.y + 0.3, 3, 2.4);
+      if (back && back.flash > 0.85 && !still) puffs.sparks(time, cable.ends.to, level.bobby.y + 0.5, 3, 2.4);
       cable.draw(time, dt, watched, puffs, still);
       cursors.draw(next, watched, time, dt, cut, still);
       drafts.draw(next, time, dt, cut, still);

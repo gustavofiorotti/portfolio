@@ -17,6 +17,8 @@ type Props = {
   dark: boolean;
   checkpoint: number;
   from: Spot | null;
+  /** False: getting ready behind the page, unseen. */
+  running: boolean;
   /** The opening is over: the keys work. */
   ready: boolean;
   onPlace: () => void;
@@ -37,20 +39,21 @@ function KeyHint({ kind, label }: { kind: "walk" | "jump"; label: string }) {
 }
 
 /** The game, over the whole home page. Esc pauses it; from the pause, or before it starts, one goes back. */
-export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, onMove, onLand, onExit }: Props) {
+export default function GameOverlay({ dark, checkpoint, from, running, ready, onPlace, onMove, onLand, onExit }: Props) {
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
-  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, ready, onPlace, onMove, onLand, onStatus: setStatus });
+  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, running, ready, onPlace, onMove, onLand, onStatus: setStatus, onFail: onExit });
 
   const upright = useUpright();
   const [stay, setStay] = useState(false);
-  const turning = ready && upright && !stay && !status.ended;
-  const pausable = ready && !status.ended && !turning;
+  const turning = running && ready && upright && !stay && !status.ended;
+  const pausable = running && ready && !status.ended && !turning;
 
   useEffect(() => {
+    if (!running) return;
     const before = document.activeElement;
     const release = holdPage(root.current!);
     root.current!.focus();
@@ -58,9 +61,10 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
       release();
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };
-  }, []);
+  }, [running]);
 
   useEffect(() => {
+    if (!running) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "KeyP" ? !pausable || e.metaKey || e.ctrlKey : e.key !== "Escape") return;
       if (e.repeat) return;
@@ -70,7 +74,7 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onExit, pausable, status.paused, controls]);
+  }, [running, onExit, pausable, status.paused, controls]);
 
   // turning the phone is the answer: the game goes on by itself
   useEffect(() => {
@@ -93,7 +97,7 @@ export default function GameOverlay({ dark, checkpoint, from, ready, onPlace, on
   const menu = status.paused && pausable;
   const playing = pausable && !status.paused;
   return (
-    <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-lenis-prevent>
+    <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-waiting={!running || undefined} data-lenis-prevent>
       <canvas ref={canvas} className="game-canvas" aria-hidden="true" />
       {playing && status.hint && <KeyHint kind={status.hint} label={t(status.hint === "walk" ? "walkHint" : "jumpHint")} />}
       {playing && <TouchPad presses={touch} />}

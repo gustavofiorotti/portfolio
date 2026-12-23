@@ -3,12 +3,13 @@ import type { Engine } from "./engine";
 import { isMuted, onMuted } from "./muted";
 
 /**
- * Moments of the opening, before there is a game to listen to. yank: each pull of Bobby on the
- * switch. break: it comes off the wall (and falls, ~0.6 s later). lamp: the same moment on the
+ * Moments outside the simulation: the opening, and the light coming back. yank: each blow of Bobby on the
+ * switch; clink: on the lamp of the phone. break: it comes off the wall (the pieces land 0.5 to 0.9 s later). lamp: the same moment on the
  * phone, all glass. flicker: each dip of the light. dark: the last light goes. startle: Gufi sees
- * it. flight and land: he leaves the header and arrives.
+ * it. flight and land: he leaves the header and arrives. relight, at
+ * the end: the light runs back along the wire, right to left (`lasts`: seconds until it arrives).
  */
-export type GameCue = "yank" | "break" | "lamp" | "flicker" | "dark" | "startle" | "flight" | "land";
+export type GameCue = "yank" | "clink" | "break" | "lamp" | "flicker" | "dark" | "startle" | "flight" | "land" | "relight";
 
 const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
 /** With nothing to play for this long, the audio of the device is let go. */
@@ -25,10 +26,13 @@ function createGameAudio() {
   let loading: Promise<void> | null = null;
   let level: LevelData | null = null;
   let armed = false;
+  let paused = false;
+  /** What the last cue still has to say, so that closing the game does not cut it. */
+  let busyUntil = 0;
   let idle: ReturnType<typeof setTimeout> | undefined;
-  let early: { name: GameCue; at: number }[] = [];
+  let early: { name: GameCue; lasts?: number; at: number }[] = [];
 
-  const quiet = () => isMuted() || document.hidden;
+  const quiet = () => isMuted() || paused || document.hidden;
 
   const rest = (after: number) => {
     clearTimeout(idle);
@@ -64,21 +68,24 @@ function createGameAudio() {
   function build() {
     if (engine || !ctx || !create) return;
     engine = create(ctx);
-    if (isMuted()) engine.master.to(0, ctx.currentTime);
+    if (isMuted() || paused) engine.master.to(0, ctx.currentTime);
     if (level) engine.start(level);
-    for (const { name, at } of early) engine.cue(name, (performance.now() - at) / 1000);
+    for (const { name, lasts, at } of early) engine.cue(name, lasts, (performance.now() - at) / 1000);
     early = [];
   }
   let create: typeof import("./engine").createEngine | null = null;
 
   const hidden = () => (document.hidden ? rest(0) : wake());
 
-  onMuted(() => {
+  /** Volume first, then the device: stopping it freezes every sound where it is, to go on from there. */
+  const settle = () => {
     if (!ctx || !engine) return;
-    engine.master.to(isMuted() ? 0 : 1, ctx.currentTime);
-    if (isMuted()) rest(250);
+    const off = isMuted() || paused;
+    engine.master.to(off ? 0 : 1, ctx.currentTime);
+    if (off) rest(250);
     else wake();
-  });
+  };
+  onMuted(settle);
 
   const arm = () => {
     if (typeof window === "undefined") return;
@@ -110,29 +117,39 @@ function createGameAudio() {
     start(next: LevelData) {
       arm();
       level = next;
+      paused = false;
       engine?.start(next);
-      wake();
+      settle();
     },
     /** Once per drawn frame, with the newest state. */
     frame(view: GameView) {
       if (engine && ctx?.state === "running") engine.frame(view);
     },
-    cue(name: GameCue) {
+    cue(name: GameCue, lasts?: number) {
       if (typeof window === "undefined" || isMuted()) return;
       if (!engine) {
-        early.push({ name, at: performance.now() });
+        early.push({ name, lasts, at: performance.now() });
         return;
       }
       wake();
-      engine.cue(name);
+      busyUntil = performance.now() + (name === "relight" ? (lasts ?? 5) + 4 : 2) * 1000;
+      engine.cue(name, lasts);
+    },
+    /** Silence that keeps its place: the ambience goes on from where it was. */
+    setPaused(on: boolean) {
+      if (on === paused) return;
+      paused = on;
+      settle();
     },
     /** The game closed: fades out and lets the device sleep. */
     stop() {
       level = null;
       early = [];
+      paused = false;
       engine?.stop();
       disarm();
-      rest(1000);
+      settle();
+      if (!isMuted()) rest(Math.max(1000, busyUntil - performance.now()));
     },
   };
 }

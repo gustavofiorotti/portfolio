@@ -21,6 +21,7 @@ import { Sparks } from "./sparks";
 import { ease } from "./spring";
 import { moodAt, newMood } from "./themes";
 import { Veils } from "./veils";
+import { watcherEyes } from "./watchers";
 import { backdrop, worldMaterial } from "./world-material";
 
 const QUALITY = {
@@ -32,6 +33,9 @@ const EMBER = new THREE.Color("#ff8a3a");
 const HIS = new THREE.Color("#ffdcc4");
 const ARC = new THREE.Color("#8fc0ff");
 const WARM = new THREE.Color("#ffb066");
+
+/** Longest stretch of work between two breaths while it prepares. */
+const SLICE_MS = 5;
 
 /** Gufi's drawn diameter, fur included, in meters. */
 const GUFI_SIZE = 1;
@@ -67,6 +71,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const veils = new Veils(level, air);
   const dust = motes(air, q.motes);
   const front = foreground(level, air);
+  let eyes: ReturnType<typeof watcherEyes> | null = null;
+  let over = false;
   // the same two characters as on the site, colours and eyes included
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
@@ -107,22 +113,65 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     puffs.points.material.uniforms.uPixel.value = pixel;
   };
 
-  // every shader and every section goes to the GPU on the first frame, while the screen is still dark:
-  // sent when first seen, each one was a visible hitch in the middle of a run
+  // Everything slow happens before the game shows: building the scenery, painting its light, compiling
+  // the shaders and sending it all to the GPU. Found out as it comes into view, each was a visible hitch
+  const pieces: (() => void)[] = [
+    ...scenery.pieces,
+    () => {
+      eyes = watcherEyes(scenery.watchers, air);
+      scene.add(eyes);
+    },
+    ...cookie.pieces.map((paint) => () => renderer.initTexture(paint())),
+    () => renderer.initTexture(noise),
+  ];
+  /** Draws one thing, in view or not, on a single pixel: enough for the GPU to have it. */
+  const send = (o: THREE.Object3D) => {
+    const { visible, frustumCulled } = o;
+    o.visible = true;
+    o.frustumCulled = false;
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.render(o, camera);
+    renderer.setScissorTest(false);
+    o.visible = visible;
+    o.frustumCulled = frustumCulled;
+  };
+  const drawables = () => {
+    const all: THREE.Object3D[] = [];
+    scene.traverse((o) => void ((o as THREE.Mesh).geometry && all.push(o)));
+    return all;
+  };
+  const castOnce = () => shadow.draw(renderer, scene, 0, 1, moodAt(level.sections, 0, mood).dir, air.uShadowMat.value);
+
+  /** All of it at once: only when the game is asked to draw before `prepare` is through. */
   const warmUp = () => {
     warm = true;
-    const hidden: THREE.Object3D[] = [];
-    const culled: THREE.Object3D[] = [];
-    scene.traverse((o) => {
-      if (!o.visible) hidden.push(o);
-      if (o.frustumCulled) culled.push(o);
-    });
-    for (const o of hidden) o.visible = true;
-    for (const o of culled) o.frustumCulled = false;
-    renderer.render(scene, camera);
-    for (const t of cookie.all()) renderer.initTexture(t);
-    for (const o of hidden) o.visible = false;
-    for (const o of culled) o.frustumCulled = true;
+    while (pieces.length) pieces.shift()!();
+    scene.updateMatrixWorld();
+    drawables().forEach(send);
+  };
+
+  let preparing: Promise<void> | null = null;
+  /** The same, a few milliseconds at a time, so the page keeps moving meanwhile. */
+  const prepare = async () => {
+    const breathe = () => new Promise<void>((next) => setTimeout(next, 0));
+    const spread = async (jobs: (() => void)[]) => {
+      let from = performance.now();
+      while (jobs.length && !over) {
+        jobs.shift()!();
+        if (performance.now() - from < SLICE_MS) continue;
+        await breathe();
+        from = performance.now();
+      }
+    };
+    await breathe();
+    await spread(pieces);
+    if (over || warm) return;
+    await renderer.compileAsync(scene, camera);
+    if (over || warm) return;
+    scene.updateMatrixWorld();
+    await spread([castOnce, ...drawables().map((o) => () => send(o))]);
+    warm = true;
   };
 
   /** `joy` 0..1, by the kibble he got: from a grateful nod to jumping with his arms up. */
@@ -201,12 +250,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   };
 
   return {
+    prepare: () => (preparing ??= prepare()),
     arrive(from: Spot, seconds: number) {
       const over = still || seconds >= ARRIVAL;
       if (over && arriving) touchdown = !still;
       arriving = over ? null : { from, seconds };
       // before the first frame there is no camera yet, and he is still on the logo anyway
-      const to = warm ? onScreen(camera, g.x, g.y, GUFI_SIZE, size.width, size.height) : from;
+      const to = respawns >= 0 ? onScreen(camera, g.x, g.y, GUFI_SIZE, size.width, size.height) : from;
       const { x, y, size: across } = over ? { ...to } : flight(from, to, seconds);
       return { x, y, size: across, landed: over };
     },
@@ -219,6 +269,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       return onScreen(eye, view.gufi.x, view.gufi.y, GUFI_SIZE, size.width, size.height);
     },
     draw(prev, next, alpha, dt) {
+      if (!warm) warmUp();
       if (pace(speed, dt)) fit();
       const cut = next.respawns !== respawns;
       respawns = next.respawns;
@@ -300,7 +351,6 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       lightLamps(next.bobby.mood, joy);
 
       shadow.draw(renderer, scene, rig.x, rig.y + 1, mood.dir, air.uShadowMat.value);
-      if (!warm) warmUp();
       renderer.render(scene, camera);
     },
     resize(width, height, dpr) {
@@ -312,8 +362,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       rig.ready = false;
     },
     dispose() {
+      over = true;
       for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world]) thing.dispose();
-      for (const mesh of [wall, dust, front]) {
+      for (const mesh of [wall, dust, front, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }

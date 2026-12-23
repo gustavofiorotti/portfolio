@@ -15,6 +15,7 @@ import { FrameDriver } from "./FrameDriver";
 import { Overlays } from "./overlays";
 import { DepthShade } from "./DepthShade";
 import { useShadowTexture } from "./shadow-texture";
+import { SmashedSwitch } from "./SmashedSwitch";
 import { Switch3D } from "./Switch3D";
 import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
 import { PhoneRig, phonePointer } from "./PhoneRig";
@@ -474,6 +475,7 @@ export default function MascotScene(scene: SceneProps) {
             <DepthShade th={scene.th} layout={scene.layout} />
             {plush}
             <Switch3D dark={scene.dark} still={scene.still} />
+            <SmashedSwitch dark={scene.dark} />
             <FooterGufi still={scene.still} />
           </Overlays>
         </>

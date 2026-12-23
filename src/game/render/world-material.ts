@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { AIR, type AirUniforms } from "./air";
+import { MAX_GLOW } from "./builder";
 
 /**
  * The only material of the scenery: colour, glow and shine come from vertex attributes
@@ -12,8 +13,9 @@ const vertex = /* glsl */ `
     vec4 w = modelMatrix * vec4(position, 1.0);
     vP = w.xyz;
     vN = mat3(modelMatrix) * normal;
-    vC = color;
-    vS = aSurface;
+    // packed by builder.ts
+    vC = color.rgb * color.rgb;
+    vS = aSurface * vec3(${MAX_GLOW.toFixed(1)}, 1.0, 1.0);
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 

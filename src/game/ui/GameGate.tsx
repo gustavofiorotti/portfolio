@@ -52,8 +52,8 @@ export function GameGate() {
     html.dataset.light = "broken";
     const bulb = lightSpot()?.glass ?? false;
     const timers = [
-      ...BLOWS.map((at, i) => setTimeout(() => gameAudio.cue(i < 2 ? "yank" : bulb ? "lamp" : "break"), at * 1000)),
-      setTimeout(() => gameAudio.cue("startle"), (BLOWS[2] + 0.25) * 1000),
+      ...BLOWS.map((at, i) => setTimeout(() => gameAudio.cue(i < 2 ? (bulb ? "clink" : "yank") : bulb ? "lamp" : "break"), at * 1000)),
+      setTimeout(() => gameAudio.cue("startle"), (BLOWS[2] + 0.05) * 1000),
       setTimeout(() => gameAudio.cue("dark"), 3300),
       setTimeout(() => setGamePhase("open"), BREAK_S * 1000),
     ];
@@ -72,6 +72,7 @@ export function GameGate() {
   const move = useCallback((now: Spot) => { if (start) movePool(pool.current, start, now); }, [start]);
   const exit = useCallback(() => {
     setGamePhase("idle");
+    setCheckpoint(0);
     setCorner(null);
     setDrawn(false);
     setBroken(null);
@@ -90,12 +91,13 @@ export function GameGate() {
   const far = Math.hypot(away.x, away.y) || 1;
   return (
     <>
-      {phase === "breaking" && broken && <BrokenLight {...broken} />}
+      {phase === "breaking" && broken?.plain && <BrokenLight x={broken.x} y={broken.y} glass={broken.glass} />}
       {waiting && <div className="game-blackout" aria-hidden="true" />}
-      {/* the file did not download, or there is no WebGL: back to the page, which must survive it */}
-      {phase === "open" && (
+      {/* it gets ready, unseen, as soon as Bobby blows up. The file did not download, or there is no
+          WebGL: back to the page, which must survive it */}
+      {phase !== "idle" && (
         <SceneBoundary onError={exit}>
-          <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} from={start} ready={landed} onPlace={place} onMove={move} onLand={land} onExit={exit} />
+          <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} from={start} running={phase === "open"} ready={landed && phase === "open"} onPlace={place} onMove={move} onLand={land} onExit={exit} />
         </SceneBoundary>
       )}
       {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={corner} gone={landed} />}

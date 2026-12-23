@@ -5,6 +5,7 @@ import type { GameCue } from "./index";
 import * as electric from "./electric";
 import { CHARGE, createListener, type GameSound } from "./events";
 import * as foley from "./foley";
+import * as folk from "./folk";
 import { createLoops, near, sideOf } from "./loops";
 import * as music from "./music";
 import { clamp, Dial, hiss, hz, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
@@ -25,6 +26,7 @@ const BEHIND_VEIL = 480;
 /** Where each moment of the opening is on the screen: Bobby to the right, Gufi up in the header. */
 const CUES: Record<GameCue, { pan?: number; gain: number; room: number }> = {
   yank: { pan: 0.35, gain: 0.7, room: 0.2 },
+  clink: { gain: 0.7, room: 0.25 },
   break: { pan: 0.35, gain: 0.85, room: 0.35 },
   lamp: { gain: 0.85, room: 0.4 },
   flicker: { gain: 0.7, room: 0.3 },
@@ -32,6 +34,7 @@ const CUES: Record<GameCue, { pan?: number; gain: number; room: number }> = {
   startle: { pan: -0.35, gain: 0.75, room: 0.3 },
   flight: { gain: 0.8, room: 0.6 },
   land: { gain: 0.9, room: 0.4 },
+  relight: { gain: 1, room: 0.5 },
 };
 
 export type Engine = ReturnType<typeof createEngine>;
@@ -61,7 +64,7 @@ export function createEngine(ctx: BaseAudioContext, output: AudioNode = ctx.dest
   };
 
   return {
-    cue(name: GameCue, late = 0) {
+    cue(name: GameCue, lasts?: number, late = 0) {
       const at = ctx.currentTime + 0.01;
       if (late > 0.4) return; // better nothing than out of time
       const out = spot(stage, CUES[name]);
@@ -70,12 +73,17 @@ export function createEngine(ctx: BaseAudioContext, output: AudioNode = ctx.dest
           electric.yank(stage, out, at);
           voices.growl(stage, out, at + 0.03);
           break;
+        case "clink":
+          electric.clink(stage, out, at);
+          voices.growl(stage, out, at + 0.03);
+          break;
         case "break": electric.breakSwitch(stage, out, at); break;
         case "lamp": electric.breakLamp(stage, out, at); break;
         case "flicker": electric.flicker(stage, out, at); break;
         case "dark": electric.goDark(stage, out, at); break;
         case "startle": voices.startle(stage, out, at); break;
-        case "flight": music.flight(stage, out, at); break;
+        case "flight": music.flight(stage, out, at, lasts); break;
+        case "relight": folk.relight(stage, at, lasts ?? 5); break;
         case "land": foley.land(stage, out, at, "under-page", 8); break;
       }
     },

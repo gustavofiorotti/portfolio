@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+import { FIRST_LEVEL } from "../levels/first";
+import { sweep } from "./physics";
+import { createSim, hazardActive, NO_INPUT, respawn, step, tokensTaken, type Input, type Sim } from "./sim";
+import type { LevelData } from "./types";
+
+const RIGHT: Input = { ...NO_INPUT, right: true };
+const JUMP: Input = { ...NO_INPUT, jump: true };
+const run = (sim: Sim, input: Input, seconds: number) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++) step(sim, input);
+};
+const place = (sim: Sim, x: number, y = 0) => Object.assign(sim.view.gufi, { x, y, vx: 0, vy: 0, grounded: true });
+const flat = (over: Partial<LevelData> = {}): LevelData => ({
+  ...FIRST_LEVEL,
+  solids: [{ x: -50, y: -6, w: 100, h: 6, kind: "ground" }],
+  hazards: [], boxes: [], tokens: [], checkpoints: [{ id: "s", x: 0, y: 0 }], start: { x: 0, y: 0 }, ...over,
+});
+
+/** Plays like a person who only looks one step ahead: always right, jumps at walls and edges, waits for sparks. */
+function play(sim: Sim, limit = 120) {
+  const { solids, hazards } = sim.level;
+  let held = 0;
+  for (let i = 0; i < limit * 60 && sim.endingFor === null; i++) {
+    const g = sim.view.gufi;
+    const front = g.x + 0.4;
+    const walls = [...solids, ...sim.boxes];
+    const blocked = walls.some((s) => s.x >= front - 0.05 && s.x - front < 0.06 && s.y < g.y + 0.9 && s.y + s.h > g.y + 0.01);
+    const edge = !walls.some((s) => front - 0.2 >= s.x && front - 0.2 <= s.x + s.w && Math.abs(s.y + s.h - g.y) < 0.05);
+    const sparks = hazards.find((h) => h.kind === "sparks" && h.x > g.x && h.x - front < 0.4);
+    const wait = sparks !== undefined && (hazardActive(sparks, sim.view.time) || sim.view.time % sparks.period! > 1.6);
+    if (held === 0 && g.grounded && !sim.jumpHeld && !g.pushing && (edge || (blocked && Math.abs(g.vx) < 0.01))) held = 30;
+    step(sim, { left: false, right: !wait, jump: held > 0 });
+    held = Math.max(0, held - 1);
+  }
+}
+
+describe("sweep", () => {
+  it("stops at the obstacle and ignores what is not beside the body", () => {
+    const body = { x: 0, y: 0, w: 1, h: 1 };
+    expect(sweep(body, "x", 5, [{ x: 3, y: 0, w: 1, h: 1 }])).toBe(2);
+    expect(sweep(body, "x", 5, [{ x: 3, y: 1, w: 1, h: 1 }])).toBe(5);
+    expect(sweep(body, "y", -5, [{ x: 0, y: -3, w: 1, h: 1 }])).toBe(-2);
+  });
+});
+
+describe("movement", () => {
+  it("jumps about 1.6 m, and lower when the button is released early", () => {
+    const peak = (hold: number) => {
+      const sim = createSim(flat());
+      let top = 0;
+      for (let i = 0; i < 90; i++) {
+        step(sim, i < hold ? JUMP : NO_INPUT);
+        top = Math.max(top, sim.view.gufi.y);
+      }
+      return top;
+    };
+    expect(peak(60)).toBeGreaterThan(1.5);
+    expect(peak(60)).toBeLessThan(1.7);
+    expect(peak(4)).toBeLessThan(1);
+  });
+
+  it("does not jump again while the button is held", () => {
+    const sim = createSim(flat());
+    run(sim, JUMP, 1);
+    run(sim, JUMP, 0.2);
+    expect(sim.view.gufi.y).toBe(0);
+  });
+
+  it("records the landing", () => {
+    const sim = createSim(flat());
+    run(sim, JUMP, 1);
+    expect(sim.view.gufi.landSpeed).toBeGreaterThan(8);
+    expect(sim.view.gufi.sinceLand).toBeLessThan(0.5);
+  });
+});
+
+describe("boxes", () => {
+  it("pushes a box slower than running and stops when it is held by a wall", () => {
+    const sim = createSim(flat({
+      boxes: [{ id: "b", x: 1, y: 0, w: 1.2, h: 1.2 }],
+      solids: [{ x: -50, y: -6, w: 100, h: 6, kind: "ground" }, { x: 4, y: 0, w: 1, h: 3, kind: "wall" }],
+    }));
+    run(sim, RIGHT, 1);
+    expect(sim.view.gufi.pushing).toBe(true);
+    expect(sim.view.gufi.mood).toBe("strain");
+    expect(sim.boxes[0].x).toBeLessThan(3);
+    run(sim, RIGHT, 2);
+    expect(sim.boxes[0].x).toBeCloseTo(2.8);
+    expect(sim.view.gufi.pushing).toBe(false);
+  });
+
+  it("goes back to where it started after falling into a pit", () => {
+    const sim = createSim(flat({
+      boxes: [{ id: "b", x: 1, y: 0, w: 1.2, h: 1.2 }],
+      solids: [{ x: -50, y: -6, w: 53, h: 6, kind: "ground" }],
+    }));
+    sim.boxes[0].x = 5;
+    run(sim, NO_INPUT, 2);
+    expect(sim.boxes[0]).toMatchObject({ x: 1, y: 0 });
+  });
+});
+
+describe("opening", () => {
+  it("lights up on the first press, without jumping or walking in the dark", () => {
+    const sim = createSim(flat(), { dark: true });
+    run(sim, RIGHT, 1);
+    expect(sim.view.gufi.x).toBe(0);
+    expect(sim.view.light).toBe(0);
+    run(sim, JUMP, 2);
+    expect(sim.view.light).toBe(1);
+    expect(sim.view.gufi.y).toBe(0);
+    run(sim, NO_INPUT, 0.1);
+    run(sim, JUMP, 0.2);
+    expect(sim.view.gufi.y).toBeGreaterThan(0.5);
+  });
+});
+
+describe("first level", () => {
+  it("can be finished from start to end without dying", () => {
+    const sim = createSim(FIRST_LEVEL);
+    play(sim);
+    expect(sim.endingFor).not.toBeNull();
+    expect(sim.view.respawns).toBe(0);
+    expect(tokensTaken(sim)).toBeGreaterThan(0);
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.bobby.mood).toBe("eating");
+    run(sim, NO_INPUT, 3);
+    expect(sim.view.bobby.mood).toBe("happy");
+  });
+
+  it.each([[36, 0], [58.5, 0]])("the wall at %s cannot be climbed without the box", (wall) => {
+    const sim = createSim({ ...FIRST_LEVEL, boxes: [] });
+    place(sim, wall - 1);
+    for (let i = 0; i < 600; i++) step(sim, { left: false, right: true, jump: i % 60 < 40 });
+    expect(sim.view.gufi.x).toBeLessThan(wall);
+  });
+
+  it("the side token is reached from the top of the box", () => {
+    const sim = createSim(FIRST_LEVEL);
+    sim.boxes[0].x = 29.6;
+    place(sim, 30.2, 1.2);
+    for (let i = 0; i < 90; i++) step(sim, { left: false, right: i > 12, jump: i < 40 });
+    expect(sim.view.tokens.find((t) => t.id === "t3")?.taken).toBe(true);
+  });
+
+  it("falling sends Gufi to the last checkpoint and keeps the tokens", () => {
+    const sim = createSim(FIRST_LEVEL);
+    place(sim, 12.6, 1);
+    sim.view.tokens[0].taken = true;
+    run(sim, NO_INPUT, 0.1);
+    place(sim, 15.9);
+    run(sim, NO_INPUT, 2.5);
+    expect(sim.view.respawns).toBe(1);
+    expect(sim.view.gufi).toMatchObject({ x: 12.5, y: 1, dead: false });
+    expect(tokensTaken(sim)).toBe(1);
+  });
+
+  it("every checkpoint stands on solid ground, out of any hazard", () => {
+    FIRST_LEVEL.checkpoints.forEach((c, i) => {
+      const sim = createSim(FIRST_LEVEL);
+      sim.checkpoint = i;
+      respawn(sim);
+      run(sim, NO_INPUT, 3);
+      expect(sim.view.gufi).toMatchObject({ x: c.x, y: c.y, dead: false });
+    });
+  });
+});

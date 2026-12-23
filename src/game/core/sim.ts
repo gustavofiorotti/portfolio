@@ -1,0 +1,219 @@
+import { overlaps, sweep } from "./physics";
+import * as T from "./tuning";
+import type { GameView, Hazard, LevelData, Rect } from "./types";
+
+export type Input = { left: boolean; right: boolean; jump: boolean };
+export const NO_INPUT: Input = { left: false, right: false, jump: false };
+
+type Box = Rect & { id: string; vy: number };
+
+export type Sim = {
+  level: LevelData;
+  view: GameView;
+  boxes: Box[];
+  checkpoint: number;
+  coyote: number;
+  buffer: number;
+  jumpHeld: boolean;
+  /** Rising because of a jump whose button is still down. */
+  rising: boolean;
+  deadFor: number;
+  happyFor: number;
+  lighting: boolean;
+  /** Seconds since Gufi reached Bobby; null while he is on his way. */
+  endingFor: number | null;
+};
+
+const spawnBoxes = (level: LevelData): Box[] => level.boxes.map((b) => ({ ...b, vy: 0 }));
+
+export const hazardActive = (h: Hazard, time: number) =>
+  h.period === undefined || time % h.period < (h.onFor ?? h.period / 2);
+
+export function createSim(level: LevelData, { dark = false } = {}): Sim {
+  const sim: Sim = {
+    level,
+    boxes: spawnBoxes(level),
+    checkpoint: 0,
+    coyote: 0,
+    buffer: 0,
+    jumpHeld: false,
+    rising: false,
+    deadFor: 0,
+    happyFor: 0,
+    lighting: !dark,
+    endingFor: null,
+    view: {
+      time: 0,
+      gufi: {
+        ...level.start, vx: 0, vy: 0, facing: 1, grounded: true, landSpeed: 0, sinceLand: 10,
+        pushing: false, mood: dark ? "scared" : "calm", dead: false,
+      },
+      boxes: [],
+      tokens: level.tokens.map((t) => ({ id: t.id, taken: false })),
+      hazards: [],
+      bobby: { mood: "sad" },
+      light: dark ? 0 : 1,
+      respawns: 0,
+    },
+  };
+  publish(sim);
+  return sim;
+}
+
+/** Copy for the renderer: the simulation mutates its own view. */
+export const snapshot = (sim: Sim): GameView => structuredClone(sim.view);
+
+export const tokensTaken = (sim: Sim) => sim.view.tokens.filter((t) => t.taken).length;
+
+/** Back to the last checkpoint, with every box where it started, so no box can block the way for good. */
+export function respawn(sim: Sim) {
+  const at = sim.level.checkpoints[sim.checkpoint] ?? sim.level.start;
+  sim.boxes = spawnBoxes(sim.level);
+  sim.deadFor = sim.coyote = sim.buffer = 0;
+  sim.rising = false;
+  Object.assign(sim.view.gufi, {
+    x: at.x, y: at.y, vx: 0, vy: 0, facing: 1, grounded: true, pushing: false, dead: false, mood: "calm",
+  });
+  sim.view.respawns += 1;
+}
+
+const approach = (v: number, to: number, by: number) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
+
+const bodyOf = (sim: Sim): Rect => {
+  const { x, y } = sim.view.gufi;
+  return { x: x - T.GUFI.w / 2, y, ...T.GUFI };
+};
+
+export function step(sim: Sim, input: Input) {
+  const { view, level } = sim;
+  const g = view.gufi;
+  view.time += T.STEP;
+  g.sinceLand += T.STEP;
+
+  const pressed = input.jump && !sim.jumpHeld;
+  sim.jumpHeld = input.jump;
+
+  // the opening: the first press only turns the light on, and nothing moves until it is up
+  if (view.light < 1) {
+    if (pressed) sim.lighting = true;
+    if (sim.lighting) view.light = Math.min(1, view.light + T.STEP / T.LIGHT_TIME);
+    if (view.light === 1) g.mood = "calm";
+    publish(sim);
+    return;
+  }
+
+  if (g.dead) {
+    sim.deadFor += T.STEP;
+    if (sim.deadFor >= T.DEAD_TIME) respawn(sim);
+    publish(sim);
+    return;
+  }
+
+  const ending = sim.endingFor !== null;
+  moveBoxes(sim);
+  moveGufi(sim, ending ? NO_INPUT : input, pressed && !ending);
+
+  const body = bodyOf(sim);
+  const hit = level.hazards.some((h) => hazardActive(h, view.time) && overlaps(body, h));
+  if (hit || g.y < T.FALL_LIMIT) {
+    Object.assign(g, { dead: true, vx: 0, vy: 0, pushing: false, mood: "scared" });
+    sim.deadFor = 0;
+    publish(sim);
+    return;
+  }
+
+  level.tokens.forEach((t, i) => {
+    if (view.tokens[i].taken || Math.hypot(t.x - g.x, t.y - (g.y + T.GUFI.h / 2)) > T.TOKEN_REACH) return;
+    view.tokens[i].taken = true;
+    sim.happyFor = T.HAPPY_TIME;
+  });
+  level.checkpoints.forEach((c, i) => {
+    if (i > sim.checkpoint && g.grounded && g.x >= c.x) sim.checkpoint = i;
+  });
+
+  finish(sim);
+  sim.happyFor = Math.max(0, sim.happyFor - T.STEP);
+  g.mood =
+    ending || sim.happyFor > 0 ? "happy" : g.pushing ? "strain" : g.vy < -T.MAX_FALL * 0.7 ? "scared" : "calm";
+  publish(sim);
+}
+
+function moveBoxes(sim: Sim) {
+  sim.boxes.forEach((box, i) => {
+    const others = sim.boxes.filter((b) => b !== box);
+    box.vy = Math.max(-T.MAX_FALL, box.vy - T.GRAVITY * T.STEP);
+    const wanted = box.vy * T.STEP;
+    const moved = sweep(box, "y", wanted, [...sim.level.solids, ...others]);
+    box.y += moved;
+    if (moved !== wanted) box.vy = 0;
+    if (box.y < T.FALL_LIMIT) Object.assign(box, sim.level.boxes[i], { vy: 0 });
+  });
+}
+
+function moveGufi(sim: Sim, input: Input, pressed: boolean) {
+  const { solids } = sim.level;
+  const g = sim.view.gufi;
+  const dir = Number(input.right) - Number(input.left);
+  if (dir) g.facing = dir as 1 | -1;
+
+  const accel = !g.grounded ? T.AIR_ACCEL : dir && Math.sign(g.vx) !== -dir ? T.GROUND_ACCEL : T.GROUND_BRAKE;
+  g.vx = approach(g.vx, dir * T.RUN_SPEED, accel * T.STEP);
+
+  sim.coyote = g.grounded ? T.COYOTE : Math.max(0, sim.coyote - T.STEP);
+  sim.buffer = pressed ? T.JUMP_BUFFER : Math.max(0, sim.buffer - T.STEP);
+  if (sim.buffer > 0 && sim.coyote > 0) {
+    g.vy = T.JUMP_SPEED;
+    sim.buffer = sim.coyote = 0;
+    sim.rising = true;
+  }
+  if (sim.rising && !input.jump && g.vy > 0) g.vy *= T.JUMP_CUT;
+  if (!input.jump || g.vy <= 0) sim.rising = false;
+
+  // sideways: a box in the way gives in slowly, unless something holds it
+  const wantedX = g.vx * T.STEP;
+  const wasGrounded = g.grounded;
+  g.pushing = false;
+  let movedX = sweep(bodyOf(sim), "x", wantedX, [...solids, ...sim.boxes]);
+  g.x += movedX;
+  if (movedX !== wantedX && dir && wasGrounded) {
+    const probe = bodyOf(sim);
+    probe.x += dir * 0.01;
+    const box = sim.boxes.find((b) => overlaps(probe, b));
+    if (box && !solids.some((s) => overlaps(probe, s))) {
+      const rest = Math.min(Math.abs(wantedX - movedX), T.PUSH_SPEED * T.STEP) * dir;
+      const pushed = sweep(box, "x", rest, [...solids, ...sim.boxes.filter((b) => b !== box)]);
+      box.x += pushed;
+      g.x += pushed;
+      movedX += pushed;
+      g.pushing = Math.abs(pushed) > 1e-6;
+    }
+  }
+  if (movedX !== wantedX) g.vx = movedX / T.STEP;
+
+  g.vy = Math.max(-T.MAX_FALL, g.vy - T.GRAVITY * T.STEP);
+  const wantedY = g.vy * T.STEP;
+  const movedY = sweep(bodyOf(sim), "y", wantedY, [...solids, ...sim.boxes]);
+  g.y += movedY;
+  const blocked = movedY !== wantedY;
+  g.grounded = blocked && wantedY < 0;
+  if (g.grounded && !wasGrounded) {
+    g.landSpeed = -g.vy;
+    g.sinceLand = 0;
+  }
+  if (blocked) g.vy = 0;
+}
+
+function finish(sim: Sim) {
+  const { gufi, bobby } = sim.view;
+  if (sim.endingFor === null) {
+    if (gufi.grounded && Math.abs(gufi.x - sim.level.bobby.x) < T.BOBBY_REACH) sim.endingFor = 0;
+    return;
+  }
+  sim.endingFor += T.STEP;
+  bobby.mood = tokensTaken(sim) > 0 && sim.endingFor < T.EAT_TIME ? "eating" : "happy";
+}
+
+function publish(sim: Sim) {
+  sim.view.boxes = sim.boxes.map(({ id, x, y }) => ({ id, x, y }));
+  sim.view.hazards = sim.level.hazards.map((h) => ({ id: h.id, active: hazardActive(h, sim.view.time) }));
+}

@@ -40,28 +40,18 @@ function pits(solids: Solid[]) {
   });
 }
 
+const LISTS = ["solids", "hazards", "boxes", "crumbles", "doors", "plates", "fans", "switches", "phantoms", "veils", "tokens", "checkpoints"] as const;
+
 export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bobby: LevelData["bobby"] }): LevelData {
   const level: LevelData = {
-    width: 0, start: ends.start, bobby: ends.bobby, sections: [],
-    solids: [], hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [],
+    width: 0, ...ends, sections: [], solids: [], hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [],
     fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [], checkpoints: [],
   };
   for (const s of stretches) {
     const by = level.width;
-    level.solids.push(...shift(s.solids, by));
-    level.hazards.push(...shift(s.hazards, by));
-    level.boxes.push(...shift(s.boxes, by));
-    level.crumbles.push(...shift(s.crumbles, by));
-    level.doors.push(...shift(s.doors, by));
-    level.plates.push(...shift(s.plates, by));
-    level.fans.push(...shift(s.fans, by));
-    level.lifts.push(...shift(s.lifts, by).map((l) => ({ ...l, toX: l.toX + by })));
-    level.switches.push(...shift(s.switches, by));
-    level.phantoms.push(...shift(s.phantoms, by));
-    level.veils.push(...shift(s.veils, by));
-    level.tokens.push(...shift(s.tokens, by));
-    level.checkpoints.push(...shift(s.checkpoints, by));
+    for (const key of LISTS) (level[key] as { x: number }[]).push(...shift(s[key] as { x: number }[] | undefined, by));
     level.rollers.push(...(s.rollers ?? []).map((r) => ({ ...r, fromX: r.fromX + by, toX: r.toX + by })));
+    level.lifts.push(...(s.lifts ?? []).map((l) => ({ ...l, x: l.x + by, toX: l.toX + by })));
     level.chases.push(...(s.chases ?? []).map((c) => ({ ...c, triggerX: c.triggerX + by, startX: c.startX + by, endX: c.endX + by })));
     level.width += s.width;
     level.sections.push({ ...s.section, fromX: by, toX: level.width });

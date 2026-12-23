@@ -2,10 +2,21 @@ import type { Pilot } from "./pilot";
 
 /** How each stretch is played, in its own x. Every route starts where the one before it ends. */
 export const ROUTES: Record<string, (p: Pilot) => unknown> = {
-  "under-page": (p) => p.run(12).jump(12.3, 14).jump(15.2, 17).jump(20.5, 24.3).jump(31.6, 35).jump(38.1, 41.7).jump(42.7, 46.3).run(51),
+  "under-page": (p) => p.run(12).jump(12.3, 14).jump(15.2, 17).jump(20.5, 24.3).jump(31.6, 35).jump(38.1, 41.7).jump(42.7, 46.3)
+      .jump(48.2, 50).jump(51.2, 53).jump(54.2, 56).jump(56.8, 60.5).run(63).jump(67.6, 69.8).run(74)
+      .push("box-first", 80).run(82.3).jump(82.3, 84).run(87),
   "card-depot": (p) =>
     p.push("box-step", 15.8).jump(p.x, 16.3).climb(18).run(20.6).jump(24.6, 28.3)
-      .push("box-weight", 36.6).jump(p.x, 37).run(41).run(46).run(53),
+      .jump(29.9, 31.2).jump(31.9, 33).jump(33.4, 35).push("box-shelf", 40).run(42.1).until(() => p.y === 0).stand(42.4).jump(42.1, 40.7).run(39.2).stand(38.4).push("box-shelf", 43.8).jump(p.x, 44.4).climb(46).run(49)
+      .jump(51.6, 55.2).jump(59.6, 62.6, 0.5).push("box-filler", 67).jump(p.x - 3, 60).stand(59.4)
+      .push("box-crosser", 70.3).jump(p.x, 70.9).climb(73).run(76)
+      .jump(78.6, 82.2).push("box-weight", 90.6).jump(p.x, 91).run(105),
+  narrow: (p) =>
+    p.jump(4.6, 6).jump(6.9, 8.6).jump(9.3, 11).run(12).jump(13.7, 16).jump(16.7, 19).jump(19.7, 22).jump(22.5, 25)
+      .jump(29.7, 32).jump(32.9, 35).jump(35.8, 38.2).jump(39.3, 42).jump(42.5, 44.5).jump(44.9, 47).run(50)
+      .stand(57.2).until(() => p.y < -2.9).jump(64.2, 66).jump(66.4, 67.6).stand(67.5).jump(67.5, 69)
+      .jump(75.7, 78.2).jump(78.9, 81).jump(81.7, 84).jump(84.5, 87).run(93),
+  "bobby-corner": (p) => p.run(10.2),
 };
 
 /** The hidden ways: from which checkpoint, the token there, and how he is back on the way afterwards. */
@@ -14,4 +25,5 @@ export const SECRETS: Record<string, { from: string; play: (p: Pilot) => unknown
   "t-under-floor": { from: "start", play: (p) => p.run(12).jump(12.3, 14).jump(15.2, 17).stand(20).run(27).stand(24.6).run(22.2).stand(22).jump(22.2, 24.2).run(30) },
   "t-box-back": { from: "depot", play: (p) => p.jump(9.2, 10.6).run(12).push("box-step", 5.6).jump(p.x, 6.2).jump(6, 4.4).run(3.6).stand(3.6).run(2).push("box-step", 8) },
   "t-over-way": { from: "depot", play: (p) => p.push("box-step", 15.8).jump(p.x, 16.3).climb(18).jump(19.6, 22.4).jump(23, 26.4).run(27.6).run(30) },
+  "t-under-card": { from: "cards-last", play: (p) => p.jump(75.7, 78.2).jump(78.9, 81).until(() => p.y < -2.5).run(78.2).jump(81.6, 84.2).jump(84.8, 87).run(90) },
 };

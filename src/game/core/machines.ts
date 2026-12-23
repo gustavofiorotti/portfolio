@@ -1,0 +1,122 @@
+import { overlaps } from "./physics";
+import * as T from "./tuning";
+import type { Door, GameView, Joy, LevelData, Rect, Roller } from "./types";
+
+/** What the level does by itself: floors that give way, doors on plates, rolling things, the dark. */
+export type Machines = {
+  /** Seconds since something stepped on it; null while it is at rest. */
+  crumbles: { since: number | null; y: number; vy: number }[];
+  doors: number[];
+  plates: boolean[];
+  /** The chase that is on, and where its front is. */
+  chase: { index: number; x: number } | null;
+  /** Chases already outrun. */
+  outrun: Set<number>;
+};
+
+export const createMachines = (level: LevelData): Machines => ({
+  crumbles: level.crumbles.map((c) => ({ since: null, y: c.y, vy: 0 })),
+  doors: level.doors.map(() => 0),
+  plates: level.plates.map(() => false),
+  chase: null,
+  outrun: new Set(),
+});
+
+const doorRect = (d: Door, open: number): Rect => ({ x: d.x, y: d.y + open * d.h, w: d.w, h: d.h });
+const firm = (c: Machines["crumbles"][number]) => c.since === null || c.since < T.CRUMBLE_SHAKE;
+
+/** Everything the machines put in the way right now. */
+export function machineSolids(level: LevelData, m: Machines): Rect[] {
+  return [
+    ...level.crumbles.filter((_, i) => firm(m.crumbles[i])),
+    ...level.doors.map((d, i) => doorRect(d, m.doors[i])),
+  ];
+}
+
+const standsOn = (r: Rect, top: number, x: number, w: number, margin: number) =>
+  Math.abs(r.y - top) < 0.02 && r.x + r.w > x + margin && r.x < x + w - margin;
+
+/** One step. `movers`: Gufi and the boxes, whoever can weigh on a plate or be under a door. */
+export function stepMachines(level: LevelData, m: Machines, movers: readonly Rect[]) {
+  level.crumbles.forEach((c, i) => {
+    const s = m.crumbles[i];
+    if (s.since === null) {
+      if (movers.some((r) => standsOn(r, c.y + c.h, c.x, c.w, 0))) s.since = 0;
+      return;
+    }
+    s.since += T.STEP;
+    if (firm(s)) return;
+    s.vy -= T.GRAVITY * T.STEP;
+    s.y += s.vy * T.STEP;
+    if (s.since > T.CRUMBLE_SHAKE + T.CRUMBLE_BACK && !movers.some((r) => overlaps(r, c))) {
+      Object.assign(s, { since: null, y: c.y, vy: 0 });
+    }
+  });
+
+  level.plates.forEach((p, i) => {
+    m.plates[i] = movers.some((r) => standsOn(r, p.y, p.x, p.w, T.PLATE_BITE));
+  });
+
+  level.doors.forEach((d, i) => {
+    const held = level.plates.some((p, k) => p.door === d.id && m.plates[k]);
+    const next = Math.max(0, Math.min(1, m.doors[i] + ((held ? 1 : -1) * T.STEP) / T.DOOR_TIME));
+    // coming down, it waits for whoever is under it
+    if (next < m.doors[i] && movers.some((r) => overlaps(r, doorRect(d, next)))) return;
+    m.doors[i] = next;
+  });
+}
+
+/** Where a roller is at `time`: a pure function of the clock, the same on every run. */
+export function rollerAt(r: Roller, time: number): { x: number; y: number; active: boolean } {
+  const y = r.y + r.r;
+  const since = time - (r.delay ?? 0);
+  const way = Math.abs(r.toX - r.fromX);
+  const gone = since < 0 ? Infinity : (since % r.every) * r.speed;
+  if (gone > way) return { x: r.fromX, y, active: false };
+  return { x: r.fromX + Math.sign(r.toX - r.fromX) * gone, y, active: true };
+}
+
+/** A little kinder than the drawing: brushing the rim is forgiven. */
+export function rollerHits(r: Roller, time: number, body: Rect): boolean {
+  const at = rollerAt(r, time);
+  if (!at.active) return false;
+  const dx = at.x - Math.max(body.x, Math.min(at.x, body.x + body.w));
+  const dy = at.y - Math.max(body.y, Math.min(at.y, body.y + body.h));
+  return Math.hypot(dx, dy) < r.r - T.ROLLER_GRACE;
+}
+
+/** Moves the dark; true when it got him. */
+export function stepChase(level: LevelData, m: Machines, x: number): boolean {
+  if (!m.chase) {
+    const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && x >= c.triggerX && x < c.endX);
+    if (index < 0) return false;
+    // from a checkpoint halfway, it starts as far behind him as it did at the trigger
+    const c = level.chases[index];
+    m.chase = { index, x: Math.max(c.startX, x - (c.triggerX - c.startX)) };
+  }
+  const c = level.chases[m.chase.index];
+  m.chase.x += c.speed * T.STEP;
+  if (m.chase.x >= c.endX) {
+    m.outrun.add(m.chase.index);
+    m.chase = null;
+    return false;
+  }
+  return m.chase.x > x;
+}
+
+export function publishMachines(level: LevelData, m: Machines, view: GameView) {
+  view.crumbles = level.crumbles.map((c, i) => {
+    const s = m.crumbles[i];
+    return { id: c.id, y: s.y, shaking: s.since !== null && firm(s) };
+  });
+  view.doors = level.doors.map((d, i) => ({ id: d.id, open: m.doors[i] }));
+  view.plates = level.plates.map((p, i) => ({ id: p.id, down: m.plates[i] }));
+  view.rollers = level.rollers.map((r) => ({ id: r.id, ...rollerAt(r, view.time) }));
+  view.dark = m.chase && { x: m.chase.x };
+}
+
+export function joyOf(taken: number, total: number): Joy {
+  if (taken === 0) return 0;
+  if (taken === total) return 3;
+  return taken * 2 > total ? 2 : 1;
+}

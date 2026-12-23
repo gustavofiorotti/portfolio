@@ -28,7 +28,7 @@ export const FIRST_LEVEL: LevelData = {
     { id: "pit-1", kind: "pit", x: 15, y: -DEPTH, w: 1.8, h: 2 },
     { id: "pit-2", kind: "pit", x: 44, y: -DEPTH, w: 2.2, h: 2 },
     { id: "pit-3", kind: "pit", x: 62, y: -DEPTH, w: 7, h: 2 },
-    { id: "sparks-1", kind: "sparks", x: 72, y: 0, w: 1.6, h: 0.8, period: 2.4, onFor: 1.2 },
+    { id: "sparks-1", kind: "sparks", x: 72, y: 0, w: 1.2, h: 2.4, period: 2.4, onFor: 1.2 },
   ],
   boxes: [
     { id: "box-1", x: 28, y: 0, w: 1.2, h: 1.2 },

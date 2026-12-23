@@ -2,15 +2,23 @@
 // a full jump reaches ~1.6 m up and ~2.9 m across.
 export const STEP = 1 / 60;
 export const GUFI = { w: 0.8, h: 0.9 };
-export const RUN_SPEED = 4.2;
+export const RUN_SPEED = 4.4;
 export const PUSH_SPEED = 1.9;
-export const GROUND_ACCEL = 26;
-export const GROUND_BRAKE = 34;
-export const AIR_ACCEL = 16;
+/** He is a heavy ball of fur: he takes ~0.3 s to get going and slides a little before he stops. */
+export const GROUND_ACCEL = 15;
+export const GROUND_BRAKE = 20;
+export const GROUND_TURN = 26;
+export const AIR_ACCEL = 12;
 export const GRAVITY = 28;
+/** Falling pulls harder than rising: he hangs for less at the top and lands with weight. */
+export const FALL_GRAVITY = 34;
+/** Landing faster than this (a drop of ~1.8 m) costs him part of his speed. */
+export const HARD_LANDING = 11;
+export const HARD_LANDING_KEEP = 0.45;
 export const JUMP_SPEED = 9.6;
-/** Letting go of the button early keeps this share of the upward speed. */
+/** Letting go of the button early keeps this share of the upward speed, once he has risen MIN_RISE seconds. */
 export const JUMP_CUT = 0.45;
+export const MIN_RISE = 0.07;
 export const MAX_FALL = 16;
 /** Still jumps this long after leaving an edge, or when pressed this long before landing. */
 export const COYOTE = 0.09;
@@ -22,3 +30,12 @@ export const EAT_TIME = 3;
 export const BOBBY_REACH = 1.6;
 export const TOKEN_REACH = 0.75;
 export const HAPPY_TIME = 0.8;
+export const CRUMBLE_SHAKE = 0.45;
+export const CRUMBLE_BACK = 3;
+export const DOOR_TIME = 0.6;
+/** How far onto a plate something has to be to hold it down. */
+export const PLATE_BITE = 0.25;
+export const FUR = 0.1;
+export const ROLLER_GRACE = 0.08;
+/** The dark this close behind scares him. */
+export const DARK_NEAR = 6;

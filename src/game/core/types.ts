@@ -13,11 +13,12 @@ export type Solid = Rect & { kind: SolidKind };
 
 export type HazardKind = "pit" | "sparks";
 /**
- * Touching one sends Gufi back to the last checkpoint. `period`: seconds of a full on/off cycle.
+ * Touching one sends Gufi back to the last checkpoint. `period`: seconds of a full on/off cycle,
+ * `phase`: how far into it the hazard starts.
  * Sparks come in two sizes that must read apart at a glance: low ones (up to LOW_SPARKS tall) are
  * jumped over, tall ones are a curtain that can only be waited for.
  */
-export type Hazard = Rect & { id: string; kind: HazardKind; period?: number; onFor?: number };
+export type Hazard = Rect & { id: string; kind: HazardKind; period?: number; onFor?: number; phase?: number };
 
 export type BoxSpawn = Rect & { id: string };
 /** Shakes under Gufi's feet, then falls; it is back a few seconds later. */

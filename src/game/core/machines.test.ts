@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import { FIRST_LEVEL } from "../levels/first";
+import { joyOf, rollerAt } from "./machines";
+import { createSim, hazardActive, NO_INPUT, respawn, step, type Input, type Sim } from "./sim";
+import type { LevelData } from "./types";
+
+const RIGHT: Input = { ...NO_INPUT, right: true };
+const run = (sim: Sim, input: Input, seconds: number) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++) step(sim, input);
+};
+const flat = (over: Partial<LevelData> = {}): LevelData => ({
+  ...FIRST_LEVEL,
+  solids: [{ x: -50, y: -6, w: 200, h: 6, kind: "ground" }],
+  hazards: [], boxes: [], tokens: [], checkpoints: [{ id: "s", x: 0, y: 0 }], start: { x: 0, y: 0 }, ...over,
+});
+
+describe("crumbling floor", () => {
+  const level = flat({
+    solids: [{ x: -50, y: -6, w: 50.5, h: 6, kind: "ground" }],
+    crumbles: [{ id: "c", x: 0.5, y: -0.3, w: 3, h: 0.3 }],
+  });
+  it("shakes, falls with him and is back later", () => {
+    const sim = createSim(level);
+    Object.assign(sim.view.gufi, { x: 2, y: 0 });
+    run(sim, NO_INPUT, 0.2);
+    expect(sim.view.crumbles[0].shaking).toBe(true);
+    expect(sim.view.gufi.y).toBe(0);
+    run(sim, NO_INPUT, 0.6);
+    expect(sim.view.crumbles[0]).toMatchObject({ shaking: false });
+    expect(sim.view.crumbles[0].y).toBeLessThan(-0.5);
+    expect(sim.view.gufi.y).toBeLessThan(-0.5);
+    run(sim, NO_INPUT, 4);
+    expect(sim.view.crumbles[0].y).toBe(-0.3);
+  });
+  it("can be crossed by whoever keeps running", () => {
+    const sim = createSim(flat({
+      solids: [{ x: -50, y: -6, w: 50.5, h: 6, kind: "ground" }, { x: 2.5, y: -6, w: 50, h: 6, kind: "ground" }],
+      crumbles: [{ id: "c", x: 0.5, y: -0.3, w: 2, h: 0.3 }],
+    }));
+    Object.assign(sim.view.gufi, { x: -3 });
+    run(sim, RIGHT, 2);
+    expect(sim.view.gufi).toMatchObject({ y: 0, dead: false });
+    expect(sim.view.gufi.x).toBeGreaterThan(4);
+  });
+});
+
+describe("door and plate", () => {
+  const level = flat({
+    boxes: [{ id: "b", x: 1, y: 0, w: 1.2, h: 1.2 }],
+    plates: [{ id: "p", x: 3, y: 0, w: 1.4, door: "d" }],
+    doors: [{ id: "d", x: 8, y: 0, w: 0.5, h: 3 }],
+  });
+  it("stays shut without weight and open under a box", () => {
+    const shut = createSim({ ...level, boxes: [] });
+    Object.assign(shut.view.gufi, { x: 5 });
+    run(shut, RIGHT, 2);
+    expect(shut.view.gufi.x).toBeCloseTo(7.6);
+
+    const sim = createSim(level);
+    while (sim.boxes[0].x < 3.1) step(sim, RIGHT);
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.plates[0].down).toBe(true);
+    expect(sim.view.doors[0].open).toBe(1);
+    Object.assign(sim.view.gufi, { x: 6 });
+    run(sim, RIGHT, 2);
+    expect(sim.view.gufi.x).toBeGreaterThan(9);
+  });
+  it("closes when he steps off, and never on top of him", () => {
+    const sim = createSim({ ...level, boxes: [] });
+    Object.assign(sim.view.gufi, { x: 3.7 });
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.doors[0].open).toBe(1);
+    Object.assign(sim.view.gufi, { x: 8.2 });
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.doors[0].open).toBeGreaterThan(0.2);
+    expect(sim.view.gufi.y).toBe(0);
+    Object.assign(sim.view.gufi, { x: 11 });
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.doors[0].open).toBe(0);
+  });
+});
+
+describe("rollers", () => {
+  const roller = { id: "r", y: 0, r: 0.45, fromX: 10, toX: -10, speed: 4, every: 6 };
+  it("travels, disappears and comes again", () => {
+    expect(rollerAt(roller, 1)).toEqual({ x: 6, y: 0.45, active: true });
+    expect(rollerAt(roller, 5.5).active).toBe(false);
+    expect(rollerAt(roller, 7).x).toBe(6);
+    expect(rollerAt({ ...roller, delay: 2 }, 1).active).toBe(false);
+  });
+  it("hits who stands there and misses who jumps", () => {
+    const still = createSim(flat({ rollers: [roller] }));
+    run(still, NO_INPUT, 2.6);
+    expect(still.view.gufi.dead).toBe(true);
+    const jumps = createSim(flat({ rollers: [roller] }));
+    for (let i = 0; i < 200; i++) step(jumps, { ...NO_INPUT, jump: i > 132 && i < 160 });
+    expect(jumps.view.gufi.dead).toBe(false);
+    expect(jumps.view.respawns).toBe(0);
+  });
+});
+
+describe("the dark", () => {
+  const level = flat({
+    chases: [{ id: "n", triggerX: 5, startX: -4, endX: 40, speed: 4 }],
+    checkpoints: [{ id: "a", x: 0, y: 0 }, { id: "b", x: 20, y: 0 }, { id: "c", x: 45, y: 0 }],
+  });
+  it("starts at the trigger, scares him up close and catches who stops", () => {
+    const sim = createSim(level);
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.dark).toBeNull();
+    while (sim.view.gufi.x < 6) step(sim, RIGHT);
+    expect(sim.view.dark).not.toBeNull();
+    run(sim, NO_INPUT, 1.5);
+    expect(sim.view.gufi.mood).toBe("scared");
+    run(sim, NO_INPUT, 2.5);
+    expect(sim.view.respawns).toBe(1);
+    expect(sim.view.dark).toBeNull();
+  });
+  it("is outrun by whoever keeps running, and does not come back", () => {
+    const sim = createSim(level);
+    run(sim, RIGHT, 16);
+    expect(sim.view.respawns).toBe(0);
+    expect(sim.view.dark).toBeNull();
+    respawn(sim);
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.dark).toBeNull();
+  });
+  it("keeps its first distance when he starts again halfway", () => {
+    const sim = createSim(level);
+    sim.checkpoint = 1;
+    respawn(sim);
+    step(sim, NO_INPUT);
+    expect(sim.view.dark!.x).toBeCloseTo(11, 0);
+  });
+});
+
+it("hazards can start in the middle of their cycle", () => {
+  const h = { id: "s", kind: "sparks" as const, x: 0, y: 0, w: 1, h: 1, period: 2, onFor: 1 };
+  expect(hazardActive(h, 0)).toBe(true);
+  expect(hazardActive({ ...h, phase: 1 }, 0)).toBe(false);
+});
+
+it("Bobby's joy has four degrees", () => {
+  expect([0, 1, 7, 8, 14].map((n) => joyOf(n, 14))).toEqual([0, 1, 1, 2, 3]);
+});

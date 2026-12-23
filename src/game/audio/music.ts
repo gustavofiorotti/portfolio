@@ -99,7 +99,7 @@ export function arrive(s: Stage, out: AudioNode, at: number, place: number) {
 }
 
 /** Leaves the header and floats down: air that opens and closes, with a few notes falling along. */
-export function flight(s: Stage, out: AudioNode, at: number, lasts = 1.6) {
+export function flight(s: Stage, out: AudioNode, at: number, lasts = 2.2) {
   hiss(s, out, { at, color: "pink", freq: 1700, to: 300, q: 1.1, gain: 0.3, attack: lasts * 0.45, decay: lasts * 0.6 });
   tone(s, out, { at, type: "triangle", freq: 620, to: 185, glide: lasts, gain: 0.05, attack: lasts * 0.4, decay: lasts * 0.65 });
   [86, 83, 81, 78, 76, 74].forEach((n, i) => chime(s, out, at + clamp(i / 6, 0, 1) ** 0.8 * lasts, n, 0.045, 0.9));

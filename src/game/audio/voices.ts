@@ -3,7 +3,7 @@ import { hiss, tone, vary, type Stage } from "./synth";
 type Syllable = { at: number; from: number; top: number; to: number; len: number; gain: number; mouth: number; open?: number };
 
 /** A tiny throat: a buzz through a mouth that opens. Nobody says words here. */
-function say(s: Stage, out: AudioNode, v: Syllable) {
+export function say(s: Stage, out: AudioNode, v: Syllable) {
   const osc = s.ctx.createOscillator();
   const wobble = s.ctx.createOscillator();
   const depth = s.ctx.createGain();

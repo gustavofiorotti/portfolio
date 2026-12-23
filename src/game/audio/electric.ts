@@ -45,33 +45,46 @@ export function lightUp(s: Stage, out: AudioNode, at: number) {
     tone(s, out, { at: at + 0.2 + i * 0.75, type: "triangle", freq, gain: 0.05, attack: 1.6, decay: 3.4, detune: vary(-5, 5) }));
 }
 
-/** Bobby hangs from the switch and pulls: plaster creaks, a screw turns in its hole. */
+/** Bobby's fist on the switch: the blow, the plaster cracking around it, and the light spitting. */
 export function yank(s: Stage, out: AudioNode, at: number) {
-  const f = vary(150, 185);
-  for (let i = 0; i < 11; i++) {
-    const t = at + i * 0.026 + vary(0, 0.008);
-    tone(s, out, { at: t, type: "sawtooth", freq: f * (1 + i * 0.055), gain: 0.05 + i * 0.006, attack: 0.002, decay: 0.03 });
-    hiss(s, out, { at: t, freq: 1150 + i * 90, q: 4, gain: 0.22, attack: 0.001, decay: 0.022 });
-  }
-  tone(s, out, { at, freq: 135, to: 74, glide: 0.1, gain: 0.4, decay: 0.16 });
-  hiss(s, out, { at: at + 0.3, color: "crackle", freq: 2400, q: 0.8, gain: 0.7, attack: 0.02, decay: 0.3 }); // crumbs of plaster
+  tone(s, out, { at, freq: 165, to: 58, glide: 0.07, gain: 0.7, attack: 0.001, decay: 0.2 });
+  hiss(s, out, { at, freq: 1500, to: 600, q: 0.9, gain: 0.6, attack: 0.001, decay: 0.05 });
+  bell(s, out, at, 520 * vary(0.95, 1.05), 0.08, 0.16, PLASTIC);
+  for (const d of [0.03, 0.055, 0.1, 0.17]) hiss(s, out, { at: at + d + vary(0, 0.01), freq: vary(1200, 2900), q: 3, gain: 0.26, attack: 0.001, decay: 0.03 });
+  flicker(s, out, at + 0.03);
+  hiss(s, out, { at: at + 0.16, color: "crackle", freq: 2400, q: 0.8, gain: 0.6, attack: 0.02, decay: 0.26 }); // crumbs of plaster
 }
 
-/** The switch comes off the wall: wood and plastic tear, bare wires spit, and it hits the floor. */
+/** The same blow on the phone, where he bangs the lamp itself: thick glass that still holds. */
+export function clink(s: Stage, out: AudioNode, at: number) {
+  tone(s, out, { at, freq: 210, to: 88, glide: 0.05, gain: 0.45, attack: 0.001, decay: 0.12 });
+  hiss(s, out, { at, freq: 3600, q: 1, gain: 0.35, attack: 0.001, decay: 0.025 });
+  bell(s, out, at, 1180 * vary(0.96, 1.05), 0.13, 0.42, GLASS);
+  shards(s, out, at + 0.06, 2, 0.03); // the first crack
+  flicker(s, out, at + 0.03);
+}
+
+/**
+ * The switch comes off the wall: wood and plastic tear, bare wires spit in time with the light
+ * (rip.ts, opening.css), until it goes black, and the pieces rain down.
+ */
 export function breakSwitch(s: Stage, out: AudioNode, at: number) {
   hiss(s, out, { at, freq: 1900, to: 700, q: 0.8, gain: 1, attack: 0.001, decay: 0.09 });
   tone(s, out, { at, freq: 260, to: 55, glide: 0.09, gain: 0.8, attack: 0.001, decay: 0.24 });
   for (const d of [0.02, 0.045, 0.085, 0.12]) hiss(s, out, { at: at + d, freq: vary(1300, 3200), q: 2.5, gain: 0.5, attack: 0.001, decay: 0.03 });
   bell(s, out, at + 0.01, 610, 0.13, 0.35, METAL);
   tone(s, out, { at: at + 0.015, freq: 1250, to: 1420, glide: 0.2, gain: 0.05, decay: 0.32 }); // a spring sings
-  for (const [d, len] of [[0.1, 0.12], [0.34, 0.05], [0.52, 0.16], [0.95, 0.04]]) {
+  for (const [d, len] of [[0.05, 0.1], [0.42, 0.07], [0.93, 0.1], [1.22, 0.03], [1.41, 0.05]]) {
     hiss(s, out, { at: at + d, color: "crackle", filter: "highpass", freq: 1500, gain: 1.1, attack: 0.002, hold: len, decay: 0.05 });
     tone(s, out, { at: at + d, type: "sawtooth", freq: vary(105, 130), gain: 0.1, attack: 0.002, hold: len, decay: 0.03 });
   }
-  for (const [d, g] of [[0.62, 1], [0.81, 0.5], [0.92, 0.25], [0.98, 0.12]]) {
-    hiss(s, out, { at: at + d, freq: 1250, q: 1.3, gain: 0.5 * g, attack: 0.001, decay: 0.04 });
-    tone(s, out, { at: at + d, freq: 210, to: 120, glide: 0.04, gain: 0.35 * g, decay: 0.07 });
-    bell(s, out, at + d, 480 + d * 90, 0.12 * g, 0.14, PLASTIC);
+  // it burst against the wall: the pieces come down one by one, big ones first
+  for (let i = 0; i < 9; i++) {
+    const t = at + 0.5 + (i / 9) * 0.4 + vary(0, 0.05);
+    const g = (1 - i / 12) * vary(0.5, 1);
+    hiss(s, out, { at: t, freq: vary(1100, 2600), q: 1.3, gain: 0.4 * g, attack: 0.001, decay: 0.03 });
+    bell(s, out, t, vary(430, 980), 0.1 * g, 0.12, PLASTIC);
+    if (i < 3) tone(s, out, { at: t, freq: 210, to: 120, glide: 0.04, gain: 0.26 * g, decay: 0.07 });
   }
 }
 
@@ -95,6 +108,6 @@ export function goDark(s: Stage, out: AudioNode, at: number) {
   hiss(s, out, { at, freq: 1700, q: 1.5, gain: 0.45, attack: 0.001, decay: 0.03 });
   tone(s, out, { at, type: "sawtooth", freq: 117, to: 27, glide: 1.5, gain: 0.085, attack: 0.01, decay: 1.7 });
   tone(s, out, { at, type: "triangle", freq: 440, to: 62, glide: 1.1, gain: 0.07, attack: 0.01, decay: 1.2 });
-  tone(s, out, { at, freq: 74, to: 36, glide: 1, gain: 0.5, attack: 0.008, decay: 1.7 });
+  tone(s, out, { at, freq: 74, to: 36, glide: 1, gain: 0.32, attack: 0.008, decay: 1.7 });
 }
 const PLASTIC = [[1, 1, 1], [2.3, 0.5, 0.5], [4.1, 0.3, 0.3]] as const;

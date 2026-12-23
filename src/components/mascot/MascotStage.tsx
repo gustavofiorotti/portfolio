@@ -18,9 +18,13 @@ import { PhoneStage } from "./PhoneStage";
 import { DESKTOP_PPU, setPPU } from "./ppu";
 import { afterIntro, savesData, SceneBoundary } from "./stage-support";
 import { useComeback } from "./use-comeback";
+import { breakLight, preloadGame, setGamePhase } from "@/game/ui/game-open";
 
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
+
+// the switch and the bulb: furious, Bobby breaks the light instead (the game opens)
+const flip = () => void (breakLight() || toggleTheme());
 
 // three.js loads only after the page is up, in its own chunk
 const MascotScene = dynamic(() => import("./MascotScene"), { ssr: false });
@@ -233,13 +237,13 @@ export function MascotStage() {
   const direct = !ready || still;
   const safetyNets = useRef(new Set<ReturnType<typeof setTimeout>>());
   const clickSwitchNow = useCallback(() => {
-    if (clickSwitch(press.current, performance.now(), direct, toggleTheme) !== "queued") return;
+    if (clickSwitch(press.current, performance.now(), direct, flip) !== "queued") return;
     // safety net: if the scene stops taking requests (stalled GPU), flip for whatever is left
     const asked = performance.now();
     const id = setTimeout(() => {
       safetyNets.current.delete(id);
       if (press.current.pending > 0 && press.current.at < asked) {
-        for (; press.current.pending > 0; press.current.pending--) toggleTheme();
+        for (; press.current.pending > 0; press.current.pending--) flip();
       }
     }, 3000); // he may first have to walk to the switch
     safetyNets.current.add(id);
@@ -250,6 +254,25 @@ export function MascotStage() {
     return () => nets.forEach(clearTimeout);
   }, []);
 
+  // the 20th click in a row: he blows up and goes for the light. The game downloads while he gets angry
+  const blowUp = useCallback(() => {
+    preloadGame();
+    setGamePhase("armed");
+    clickSwitchNow();
+  }, [clickSwitchNow]);
+  const sayOrBlow = useCallback<typeof say>((what, extra) => {
+    say(what, extra);
+    if (what === "angry") preloadGame();
+    if (extra?.done) blowUp();
+  }, [say, blowUp]);
+  // ?jogo=abertura: straight to the opening, to review it
+  const reviewed = useRef(false);
+  useEffect(() => {
+    if (!shown || reviewed.current || new URLSearchParams(location.search).get("jogo") !== "abertura") return;
+    reviewed.current = true;
+    blowUp();
+  }, [shown, blowUp]);
+
   const label = dark ? t("turnOn") : t("turnOff");
 
   const scene = ready && (
@@ -257,7 +280,7 @@ export function MascotStage() {
       <MascotScene
         key={phone ? "phone" : "desktop"}
         dark={dark}
-        onToggle={toggleTheme}
+        onToggle={flip}
         onContextLost={comeback.onLost}
         press={press}
         pointer={pointer}
@@ -267,7 +290,7 @@ export function MascotStage() {
         layout={layout}
         onBehind={onBehind}
         onFirstFrame={onFirstFrame}
-        onSay={say}
+        onSay={sayOrBlow}
         onHearts={addHearts}
         greet={greet}
         phone={phone}

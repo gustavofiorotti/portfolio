@@ -1,0 +1,41 @@
+/* The light dies: it flickers twice and goes out. The logo stays on top, alone in the dark. */
+.game-blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #131211;
+  animation: game-blackout 0.55s linear both;
+}
+@keyframes game-blackout {
+  0%, 12% { opacity: 0; }
+  13%, 24% { opacity: 0.85; }
+  25%, 46% { opacity: 0.1; }
+  47%, 58% { opacity: 0.92; }
+  59%, 72% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+.game-logo {
+  position: fixed;
+  z-index: 101;
+  pointer-events: none;
+  will-change: transform;
+}
+/* pulled off the wall: it tips over and drops out of the page */
+html[data-light="broken"] .mascot-switch {
+  transform-origin: 80% 10%;
+  animation: game-switch-fall 0.75s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+@keyframes game-switch-fall {
+  0% { transform: none; }
+  22% { transform: rotate(-16deg); }
+  34% { transform: rotate(-11deg); }
+  100% { transform: translate(-26px, 260px) rotate(-74deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-blackout { animation: game-dim 0.6s ease both; }
+  html[data-light="broken"] .mascot-switch { animation: game-dim 0.3s ease reverse both; }
+}
+@keyframes game-dim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

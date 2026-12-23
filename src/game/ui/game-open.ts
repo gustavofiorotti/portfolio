@@ -1,18 +1,39 @@
 import { useSyncExternalStore } from "react";
 
-let open = false;
+/**
+ * idle: the page as always. armed: Bobby blew up and is on his way to the light. breaking: he broke
+ * it, the page goes dark. open: the game covers the page.
+ */
+export type GamePhase = "idle" | "armed" | "breaking" | "open";
+
+/** If the scene never gets to the switch (a stalled GPU), the light breaks by itself. */
+export const ARMED_MAX_MS = 3500;
+
+let phase: GamePhase = "idle";
+let net: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-export function setGameOpen(value: boolean) {
-  if (open === value) return;
-  open = value;
+export function setGamePhase(next: GamePhase) {
+  clearTimeout(net);
+  if (next === "armed") net = setTimeout(breakLight, ARMED_MAX_MS);
+  if (phase === next) return;
+  phase = next;
   listeners.forEach((l) => l());
 }
+
+/** Bobby reaches the light: breaks it when he is furious. False means an ordinary press. */
+export function breakLight(): boolean {
+  if (phase === "armed") setGamePhase("breaking");
+  return phase !== "idle";
+}
+
+/** Fetches the game while he gets angry, so it is ready when he blows up. */
+export const preloadGame = () => void import("./GameOverlay").catch(() => {});
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
-
+export const useGamePhase = () => useSyncExternalStore(subscribe, () => phase, () => "idle" as const);
 /** True while the game covers the page. */
-export const useGameOpen = () => useSyncExternalStore(subscribe, () => open, () => false);
+export const useGameOpen = () => useGamePhase() === "open";

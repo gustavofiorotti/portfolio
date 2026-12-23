@@ -32,6 +32,10 @@ export const createSketchRenderer: CreateRenderer = (canvas, level) => {
       ctx.fillStyle = `rgb(19 18 17 / ${(1 - next.light) * 0.92})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     },
+    locate(view) {
+      const px = canvas.clientHeight / 9;
+      return { x: canvas.clientWidth / 2, y: canvas.clientHeight - (view.gufi.y + GUFI.h / 2 + 2.5) * px, size: GUFI.h * px };
+    },
     dispose() {},
   };
 };

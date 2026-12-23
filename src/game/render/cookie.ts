@@ -14,7 +14,7 @@ const NEAR = 7;
 const FAR = -17;
 const HEIGHT = 192;
 
-export type Cookie = { texture: THREE.DataTexture; /** x0, z0, 1/width, 1/depth */ box: THREE.Vector4; /** Swaps in the stretch around `x`: the texture to read and its box. */ follow(x: number): THREE.DataTexture; all(): THREE.DataTexture[]; dispose(): void };
+export type Cookie = { texture: THREE.DataTexture; /** x0, z0, 1/width, 1/depth */ box: THREE.Vector4; /** Swaps in the stretch around `x`: the texture to read and its box. */ follow(x: number): THREE.DataTexture; pieces: (() => THREE.DataTexture)[]; dispose(): void };
 
 type Paint = (x: number, z: number, w: number, d: number, gain: number, soft: number) => void;
 
@@ -73,8 +73,6 @@ export function buildCookie(level: LevelData): Cookie {
   const box = new THREE.Vector4(x0, FAR, 1 / SPAN, 1 / (NEAR - FAR));
   const made: (THREE.DataTexture | undefined)[] = new Array(count);
   const stretch = (n: number) => (made[n] ??= draw(gaps, x0 + n * STEP));
-  // all of them up front, while the screen is dark: painted halfway through a run, each would be a hitch
-  for (let n = 0; n < count; n++) stretch(n);
   return {
     texture: stretch(0),
     box,
@@ -83,7 +81,8 @@ export function buildCookie(level: LevelData): Cookie {
       box.x = x0 + n * STEP;
       return stretch(n);
     },
-    all: () => made.filter((t) => t !== undefined),
+    // painted halfway through a run, each would be a hitch: they are made while the screen is dark
+    pieces: made.fill(undefined).map((_, n) => () => stretch(n)),
     dispose: () => made.forEach((t) => t?.dispose()),
   };
 }

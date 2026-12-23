@@ -73,6 +73,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let gone = 0;
   /** A phone held sideways: everything a bit closer. */
   let small = false;
+  let warm = false;
   const speed = newPace();
   const size = { width: 1, height: 1, dpr: 1 };
 
@@ -84,6 +85,23 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     const pixel = air.uView.value.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     dust.material.uniforms.uPixel.value = pixel;
     puffs.points.material.uniforms.uPixel.value = pixel;
+  };
+
+  // every shader and every section goes to the GPU on the first frame, while the screen is still dark:
+  // sent when first seen, each one was a visible hitch in the middle of a run
+  const warmUp = () => {
+    warm = true;
+    const hidden: THREE.Object3D[] = [];
+    const culled: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (!o.visible) hidden.push(o);
+      if (o.frustumCulled) culled.push(o);
+    });
+    for (const o of hidden) o.visible = true;
+    for (const o of culled) o.frustumCulled = false;
+    renderer.render(scene, camera);
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
   };
 
   const placeBobby = (state: "sad" | "eating" | "happy", dt: number) => {
@@ -183,6 +201,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       lightLamps(next.bobby.mood);
 
       shadow.draw(renderer, scene, rig.x, rig.y + 1, mood.dir, air.uShadowMat.value);
+      if (!warm) warmUp();
       renderer.render(scene, camera);
     },
     resize(width, height, dpr) {
@@ -200,6 +219,11 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         (mesh.material as THREE.Material).dispose();
       }
       renderer.dispose();
+      // browsers keep only a few contexts alive: give this one back once the canvas has really left the
+      // page. Checked a moment later, as React runs this before removing it, and StrictMode reuses it
+      setTimeout(() => {
+        if (!canvas.isConnected) renderer.forceContextLoss();
+      }, 0);
     },
   };
 };

@@ -123,6 +123,8 @@ export const AIR = /* glsl */ `
     // gentle shoulder, so the shafts never clip to a flat white
     col = col * (1.0 + col * 0.16) / (1.0 + col * 0.62);
     col = pow(max(col, 0.0), vec3(0.4545));
+    // lights out is the page's own dark (#131211), so the opening hands over without a change of tone
+    col = max(col, vec3(0.0745, 0.0706, 0.0667) * (1.0 - uLight));
     // half a step of noise after encoding: dark gradients without bands
     float n = grain(gl_FragCoord.xy + 5.588238 * mod(floor(uTime * 24.0), 64.0));
     return vec4(col + (n - 0.5) * 0.014, alpha);

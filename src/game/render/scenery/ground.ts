@@ -1,5 +1,5 @@
 import type { Solid, Theme } from "../../core/types";
-import type { Paint } from "../builder";
+import { VOID, type Paint } from "../builder";
 import { inside, type Stage } from "./shared";
 
 const FLOORS: Record<Theme, { top: Paint; mass: string; tile: [number, number]; gap: number }> = {
@@ -40,7 +40,12 @@ export function ground({ level, section, near, rnd }: Stage) {
     const to = Math.min(s.x + s.w, section.toX);
     if (to - from < 0.01) continue;
     const top = s.y + s.h;
-    for (const [x, end, depth] of massUnder(level.solids, top, from, to)) near.block(x, top - depth, -1.9, end - x, depth - 0.1, 8.2, { color: f.mass, wear: 0.8 });
+    for (const [x, end, depth] of massUnder(level.solids, top, from, to)) {
+      near.block(x, top - depth, -2.25, end - x, depth - 0.1, 7.5, { color: f.mass, wear: 0.8 });
+      // its cut face, towards us: lit along the top, black below
+      near.block(x, top - 1.3, 1.86, end - x, 1.2, 0.72, { color: f.mass, wear: 0.8 });
+      near.block(x, top - depth, 1.86, end - x, depth - 1.3, 0.72, VOID);
+    }
     for (const [front, back] of ROWS) {
       let x = from;
       while (x < to - 0.01) {

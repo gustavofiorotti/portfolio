@@ -104,7 +104,7 @@ export class Rebuild {
     });
     // whole: the cracks fill with light, then the key goes over
     const whole = since < 0 ? 0 : smooth(since, r.build + FIX_AT[2] + FIX_FLIES, r.build + FIX_AT[3] + 1);
-    const lit = since < 0 ? 0 : smooth(since, r.relight - 0.12, r.relight + 0.25);
+    const lit = since < 0 ? 0 : smooth(since, r.key - 0.12, r.key + 0.25);
     this.seams.visible = since >= 0 && since > r.build + FIX_AT[1] + FIX_FLIES;
     this.seams.material.color.copy(CRACK).lerp(GOLD, whole * 0.6 + lit * 0.4);
     if (this.done[3]) this.pieces[3].rotation.x = 0.17 - lit * 0.34;

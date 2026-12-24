@@ -6,10 +6,11 @@ it("goes in order, however many tokens he brings, and is never cut short without
     const r = reunionOf(n);
     expect(r.eat).toBeGreaterThanOrEqual(r.pour + Math.max(0, n - 1) * r.gap);
     expect(r.build).toBeGreaterThanOrEqual(4.8);
-    expect(r.build).toBeGreaterThan(r.eaten);
-    expect(r.relight).toBeGreaterThan(r.build + FIX_AT[3] + FIX_FLIES);
+    expect(r.build).toBeGreaterThan(r.eaten + 3);
+    expect(r.key).toBeGreaterThan(r.build + FIX_AT[3] + FIX_FLIES);
+    expect(r.relight).toBeGreaterThan(r.key + 2);
     expect(r.end).toBeGreaterThan(r.relight);
-    expect(r.relight).toBeLessThan(18);
+    expect(r.relight).toBeLessThan(23);
   }
   expect(reunionOf(0).eat).toBe(reunionOf(0).eaten);
   expect(BUILD_TIME).toBeGreaterThan(FIX_AT[3] + FIX_FLIES);

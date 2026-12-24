@@ -27,7 +27,7 @@ export const COYOTE = 0.09;
 export const JUMP_BUFFER = 0.12;
 export const FALL_LIMIT = -5;
 /** How long each way to go lasts before he is back, seconds; and from when on the jump button cuts it short. */
-export const DEAD_TIME = { fall: 1, shock: 2.35, crush: 3.4, box: 3.2, dark: 3 };
+export const DEAD_TIME = { fall: 1, shock: 2.35, crush: 3, box: 3, dark: 3 };
 export const DEAD_LEAST = 0.9;
 /** Cut short, what is left of it: the black still has to close. */
 export const DEAD_REST = 0.42;
@@ -35,9 +35,9 @@ export const DEAD_REST = 0.42;
 export const LIGHT_TIME = 11;
 export const LIGHT_WALKING = 1.7;
 /** The switch works again: until its light has reached the page (the rest of the last scene is in reunion.ts). */
-export const RELIGHT_TIME = 7;
+export const RELIGHT_TIME = 8.5;
 /** Then the switch glows and the view comes back to all of them (render): only after that, the buttons. */
-export const REUNION_TIME = 3.7;
+export const REUNION_TIME = 6.2;
 /** From this far Bobby sees who is coming. */
 export const BOBBY_SEES = 8;
 export const BOBBY_REACH = 1.6;

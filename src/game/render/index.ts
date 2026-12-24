@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { reunionOf } from "../core/reunion";
+import { FED, reunionOf } from "../core/reunion";
+import { RELIGHT_TIME } from "../core/tuning";
 import type { CreateRenderer, GameView, GufiView, Spot } from "../core/types";
 import { LAMPS, airUniforms } from "./air";
 import { ARRIVAL, flight, flightHome, LOGO_FACE } from "./arrival";
-import { bobbyAt, cheer } from "./bobby";
+import { bobbyAt, cheer, RESTS_AT } from "./bobby";
 import { Cable } from "./cable";
 import { lightReturns } from "./ending";
 import { Aura } from "./aura";
@@ -34,7 +35,7 @@ import { halo, Boxes, Meal, Tokens } from "./props";
 import { buildScenery } from "./scenery";
 import { BOWL, CUSHION_TOP, LAMP } from "./scenery/bobby-corner";
 import { HE_IN, prowl, PROWL_ARRIVAL, SPARK_IN } from "./prowl";
-import { Rebuild } from "./rebuild";
+import { POST, Rebuild } from "./rebuild";
 import { ShadowMap } from "./shadow";
 import { Sparks } from "./sparks";
 import { ease } from "./spring";
@@ -233,9 +234,24 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
   /** Seconds since Bobby saw him coming. */
   let seen = 0;
+  /** What he was doing, how far off the new pose he still is, and for how long he has been getting there. */
+  const PARTS = ["x", "hop", "tall", "yaw", "lean"] as const;
+  const shown = { act: "", x: 0, hop: 0, tall: 1, yaw: 0, lean: 0 };
+  const off = { x: 0, hop: 0, tall: 0, yaw: 0, lean: 0 };
+  let sinceAct = 9;
+  const TURNS_IN = 0.55;
   const placeBobby = (view: GameView, dt: number) => {
     seen = view.bobby.mood === "sad" ? 0 : seen + dt;
     const p = bobbyAt(view, seen, time, still);
+    if (p.act !== shown.act) {
+      for (const k of PARTS) off[k] = shown.act ? shown[k] - p[k] : 0;
+      // the short way round, also out of a spin
+      off.yaw = Math.atan2(Math.sin(off.yaw), Math.cos(off.yaw));
+      sinceAct = 0;
+      shown.act = p.act;
+    } else sinceAct += dt;
+    const rest = 1 - THREE.MathUtils.smoothstep(sinceAct, 0, TURNS_IN);
+    for (const k of PARTS) shown[k] = p[k] += off[k] * rest;
     bobby.pose(level.bobby.x + p.x, level.bobby.y + CUSHION_TOP - 0.1, p.hop, p.tall, p.yaw, p.lean, 0, -p.hop * 2);
     bobby.gaze.rotation.x = ease(bobby.gaze.rotation.x, p.gaze, 5, dt);
     moveFace(bobbyFace, p.face, dt);
@@ -366,7 +382,12 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         gufi.gaze.rotation.y = 0;
         touchdown = false;
       }
-      const interest = ending > 0 || g.dead ? null : interestOf(level, next);
+      const reunion = next.bobby.since >= 0 ? reunionOf(next.tokens.filter((t) => t.taken).length) : null;
+      /** Seconds since the last quiet moment began, or less than 0. */
+      const calm = reunion ? next.bobby.since - reunion.relight - RELIGHT_TIME - RESTS_AT : -1;
+      // the switch over them, from when Bobby points at it until its light is gone
+      const looksUp = reunion && next.bobby.since > reunion.eaten + FED.sees + 0.25 && next.bobby.since < reunion.relight;
+      const interest = looksUp ? { x: level.bobby.x + POST.dx + 0.2, y: level.bobby.y + POST.y, dread: false } : ending > 0 || g.dead ? null : interestOf(level, next);
       const gaze = (interest || g.dead || ending > 0 ? null : searching(pose.stillFor)) ?? gazeAt(interest, next, pose.yaw, pose.stillFor > 0.25);
       pose.look = gaze.turn;
       movePose(pose, g, landed, dt, still);
@@ -374,10 +395,11 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       charge = last?.charge ?? 0;
       const breath = still ? 0 : Math.sin(time * 2.1) * 0.012;
       // glad too: out of step with Bobby
-      const glad = ending > 0 && !still ? Math.abs(Math.sin(time * (4 + joy * 2) + 1)) * cheer(joy) * 0.8 : 0;
+      const glad = ending > 0 && !still ? Math.abs(Math.sin(time * (4 + joy * 2) + 1)) * cheer(joy) * 0.8 * (1 - THREE.MathUtils.smoothstep(calm, -0.5, 0.4)) : 0;
+      const leans = calm > -0.5 ? 0.11 * THREE.MathUtils.smoothstep(calm, 0, 1) * (still ? 1 : 1 + Math.sin(time * 1.15) * 0.2) : 0;
       const scare = frightened(pose, g.facing, still);
       if (last) gufi.pose(g.x + last.x, g.y + last.y, 0, last.tall, pose.yaw * 0.7, last.lean, 0, g.fate === "fall" && !still ? 1.5 : 0);
-      else gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift + glad, (pose.tall.value + breath) * scare.tall, pose.yaw, pose.lean.value + scare.lean, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
+      else gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift + glad, (pose.tall.value + breath) * scare.tall, pose.yaw, pose.lean.value + scare.lean + leans, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
       if (last?.sheet) gufi.flatten(last.sheet);
       gufi.bristle(last?.bristle ?? 0, charge, last?.burn ?? 0);
       gufi.drain(last?.drained ?? 0);
@@ -446,10 +468,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         view.height = lerp(rig.height * (1 + back.travel * 0.9), 6.6, back.rise);
       }
       // closer while they share the meal
-      table = ease(table, next.bobby.since > 1 && next.bobby.since < reunionOf(next.tokens.filter((t) => t.taken).length).eaten + 0.2 && !still ? 1 : 0, 2.2, dt);
+      const dining = reunion !== null && next.bobby.since > 1 && next.bobby.since < reunion.eaten + FED.sees && !still;
+      table = ease(table, dining ? 1 : 0, dining ? 2.2 : 1.3, dt);
       view.height *= 1 - 0.32 * table;
       view.offset *= 1 - 0.36 * table;
       view.x += (level.bobby.x - 1.1 - view.x) * table * 0.8;
+      // and in the end it leaves them there, very slowly
+      if (calm > 0 && !still) view.height *= 1 + 0.3 * (1 - Math.exp(-calm / 9));
       if (arriving?.light) entered = g.x;
       else if (cut) entered = null;
       if (entered !== null) view.x += entrance(view, camera.aspect, g.x - entered);

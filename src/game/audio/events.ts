@@ -188,7 +188,7 @@ export function createListener(level: LevelData) {
       if (tokens && now(r.eat)) out.push({ kind: "eating" });
       if (now(r.eaten)) out.push({ kind: "happy" });
       FIX_AT.forEach((at, n) => { if (now(r.build + at + FIX_FLIES)) out.push({ kind: "fixed", n }); });
-      if (now(r.relight)) out.push({ kind: "key" });
+      if (now(r.key)) out.push({ kind: "key" });
     }
     return out;
   };

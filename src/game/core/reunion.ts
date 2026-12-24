@@ -9,7 +9,9 @@ export type Reunion = {
   eaten: number;
   /** They all put the switch back together. */
   build: number;
-  /** Its key goes down and the light sets out for the page. */
+  /** Its key goes down, and it is lit again over their heads. */
+  key: number;
+  /** They have had their moment under it: the light sets out for the page. */
   relight: number;
   end: number;
 };
@@ -42,11 +44,17 @@ export const FIX_AT = [0.3, 1.1, 1.9, 2.9] as const;
 export const FIX_FLIES = 0.6;
 export const BUILD_TIME = 4.7;
 
+/** Fed, he takes his time: tastes the last of it, hops for joy, remembers the switch up there, and calls Gufi over to it. */
+export const FED = { hop: 0.9, sees: 1.75, calls: 2.6, over: 3.4 } as const;
+/** Under the light, before it leaves. */
+export const LIT_FOR = 2.4;
+
 export function reunionOf(tokens: number): Reunion {
   const gap = tokens ? Math.min(0.34, 3.4 / tokens) : 0;
   const eat = tokens ? GREET + (tokens - 1) * gap + POUR_FLIES + 0.35 : GREET;
   const eaten = tokens ? eat + eatTime(tokens) : GREET;
-  const build = Math.max(ALL_HERE, eaten + 0.6);
-  const relight = build + BUILD_TIME;
-  return { pour: GREET, gap, eat, eaten, build, relight, end: relight + RELIGHT_TIME + REUNION_TIME };
+  const build = Math.max(ALL_HERE, eaten + FED.over);
+  const key = build + BUILD_TIME;
+  const relight = key + LIT_FOR;
+  return { pour: GREET, gap, eat, eaten, build, key, relight, end: relight + RELIGHT_TIME + REUNION_TIME };
 }

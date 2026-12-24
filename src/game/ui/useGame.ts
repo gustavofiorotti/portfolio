@@ -10,12 +10,14 @@ import { gameAudio } from "../audio";
 import { bindKeyboard } from "../input/keyboard";
 import { createPresses, type Presses } from "../input/presses";
 import { JOURNEY } from "../levels/journey";
-import { PROWL_CUES } from "../render/prowl";
+import { PROWL_CUES, SPARK_IN } from "../render/prowl";
 import { createRenderer } from "../render";
 import { CLOSE_S, homeward, type Leaving } from "./home";
 import { readProgress, writeProgress, type Progress } from "./progress";
 
 const MAX_DPR = 1.5;
+/** The light is back but for a trace. */
+const LIT = 0.97;
 const CONTEXT_MAX_MS = 5000;
 
 type Options = {
@@ -42,7 +44,7 @@ type Options = {
 };
 
 /** `moved`: he has left the place where he started. */
-export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hints: Hint[]; paused: boolean; checkpoint: number; leaving: Leaving };
+export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hints: Hint[]; paused: boolean; checkpoint: number; leaving: Leaving; /** The dark has opened all the way. */ lit: boolean };
 
 export type GameControls = {
   /** Back to the last checkpoint, on purpose. */
@@ -106,6 +108,8 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let paused = false;
     let relit = false;
     let home: { corner: Spot; since: number; swapped: boolean } | null = null;
+    /** From the start again: the dark closes round them, and the opening's fall into the game is played once more. */
+    let again: { since: number; swapped: boolean } | null = null;
     const mark = () => `${sim.checkpoint}/${tokensTaken(sim)}/${sim.view.ending === 1}`;
     let saved = mark();
     // walking on without choosing "continue" must not cost anyone a longer way already made
@@ -134,7 +138,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         gameAudio.setPaused(on);
       },
       back: () => { if (sim.endingFor === null) respawn(sim); },
-      again: () => { writeProgress(null); farthest = -1; replace(createSim(JOURNEY)); lesson = createLesson(JOURNEY.solids); gameAudio.start(JOURNEY); },
+      again: () => { again ??= { since: 0, swapped: false }; },
       resume: () => {
         const p = readProgress();
         const fresh = createSim(JOURNEY);
@@ -142,7 +146,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         farthest = -1;
         replace(fresh);
       },
-      leave: (corner) => { home ??= { corner, since: 0, swapped: false }; },
+      leave: (corner) => { if (!again) home ??= { corner, since: 0, swapped: false }; },
     };
 
     const fit = () => renderer.resize(el.clientWidth, el.clientHeight, Math.min(MAX_DPR, window.devicePixelRatio || 1));
@@ -219,12 +223,25 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
           gameAudio.cue("flight");
         } else if (home.swapped && trip.stage !== "closing") renderer.home(home.corner, trip.left);
       }
+      if (again && !again.swapped && (again.since += Math.min(dt, 0.05)) >= CLOSE_S) {
+        again.swapped = true;
+        writeProgress(null);
+        farthest = -1;
+        replace(createSim(JOURNEY, { dark: true }));
+        lesson = createLesson(JOURNEY.solids);
+        hints = [];
+        gameAudio.start(JOURNEY);
+        // from the spark on; before that the picture is black, so where he would be does not matter
+        from = { x: el.clientWidth / 2, y: 0, size: 40 };
+        since = SPARK_IN - 0.3;
+        arriving = true;
+      }
       if (arriving && !paused) {
-        const light = live.current.light ?? undefined;
+        const light = again ? from! : (live.current.light ?? undefined);
         const spot = renderer.arrive(from!, since, light);
         const before = since;
         since += Math.min(dt, 0.05); // a hiccup must not make him jump ahead
-        live.current.onMove(spot, since);
+        if (!again) live.current.onMove(spot, since);
         if (light) for (const [at, cue] of PROWL_CUES) if (before < at && since >= at) gameAudio.cue(cue);
         if (!light && !flying && Math.hypot(spot.x - from!.x, spot.y - from!.y) > 6) {
           flying = true;
@@ -232,7 +249,8 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         }
         if (spot.landed) {
           arriving = false;
-          live.current.onLand();
+          if (again) again = null;
+          else live.current.onLand();
         }
       }
       renderer.draw(prev, next, alpha, dt);
@@ -246,8 +264,9 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       const moved = sim.checkpoint > 0 || Math.abs(next.gufi.x - JOURNEY.start.x) > 1;
       const status: GameStatus = {
         moved, tokens: tokensTaken(sim), ended: sim.endingFor !== null && sim.endingFor >= reunionOf(tokensTaken(sim)).end,
-        hints,
-        paused, checkpoint: sim.checkpoint, leaving: trip?.stage ?? null,
+        // which way to walk is only said over a picture that is all there; a jump he needs, always
+        hints: next.light >= LIT ? hints : hints.filter((h) => h === "jump"),
+        paused, checkpoint: sim.checkpoint, leaving: trip?.stage ?? (again ? (again.swapped ? "entering" : "closing") : null), lit: next.light >= LIT,
       };
       const key = JSON.stringify(status);
       if (key !== told) {

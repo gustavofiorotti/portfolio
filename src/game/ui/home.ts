@@ -9,10 +9,11 @@ export const HOLD_S = 0.2;
 export const FLY_S = 1.9;
 export const LIT_S = 0.9;
 
-export type Leaving = "closing" | "flying" | "lit" | null;
+/** `entering`: not home but from the start again, after the same dark: he falls in once more. */
+export type Leaving = "closing" | "flying" | "lit" | "entering" | null;
 
 /** Where the trip is, `s` seconds after it began, and how much of the flight is left (1 on the floor, 0 home). */
-export function homeward(s: number): { stage: Exclude<Leaving, null>; left: number; over: boolean } {
+export function homeward(s: number): { stage: Exclude<Leaving, null | "entering">; left: number; over: boolean } {
   const flown = Math.max(0, s - CLOSE_S - HOLD_S);
   const left = Math.max(0, 1 - flown / FLY_S);
   return { stage: flown <= 0 ? "closing" : left > 0 ? "flying" : "lit", left, over: flown >= FLY_S + LIT_S };

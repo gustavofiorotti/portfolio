@@ -10,12 +10,16 @@ const LEAVE_MS = 400;
 const R = 47;
 const ROUND = 2 * Math.PI * R;
 
+/** It is a secret: whoever only plays with him never sees it. It starts empty this many clicks in a row on. */
+export const RING_FROM = 12;
+const filled = (n: number) => (n - RING_FROM + 1) / (EGG_GOAL - RING_FROM + 1);
+
 type Ring = { n: number; leaving?: boolean };
 
-/** The clicks in a row so far. One click alone is only a poke; a pause and the ring goes away. */
+/** The clicks in a row so far. The first ones are only pokes; a pause and the ring goes away. */
 export function useEggRing() {
   const [ring, setRing] = useState<Ring | null>(null);
-  const count = useCallback((n: number) => setRing((now) => (n > 1 ? { n: Math.min(n, EGG_GOAL) } : now && { ...now, leaving: true })), []);
+  const count = useCallback((n: number) => setRing((now) => (n >= RING_FROM ? { n: Math.min(n, EGG_GOAL) } : now && { ...now, leaving: true })), []);
   useEffect(() => {
     if (!ring) return;
     const over = ring.leaving || ring.n >= EGG_GOAL;
@@ -46,7 +50,7 @@ export function EggRing({ ring, layout }: { ring: Ring | null; layout: MutableRe
     <div ref={el} className="egg-ring" data-state={state} aria-hidden="true">
       <svg viewBox="0 0 100 100">
         <circle cx="50" cy="50" r={R} />
-        <circle cx="50" cy="50" r={R} className="is-filled" strokeDasharray={ROUND} strokeDashoffset={ROUND * (1 - (ring.leaving ? 0 : ring.n) / EGG_GOAL)} />
+        <circle cx="50" cy="50" r={R} className="is-filled" strokeDasharray={ROUND} strokeDashoffset={ROUND * (1 - (ring.leaving ? 0 : filled(ring.n)))} />
       </svg>
     </div>
   );

@@ -118,6 +118,9 @@
   touch-action: none;
 }
 .game-thumb.is-right { justify-content: flex-end; margin-left: auto; }
+/* until the dark has opened all the way they work, but nothing is drawn over it */
+.game-key { opacity: 1; }
+.game-pad[data-lit="false"] .game-key:not([data-hint]) { opacity: 0; }
 .game-arrows { display: flex; gap: 10px; }
 .game-key {
   display: grid;
@@ -130,7 +133,7 @@
   background: rgb(58 58 64 / 0.42);
   color: rgb(236 236 238 / 0.85);
   touch-action: none;
-  transition: background 0.15s ease, scale 0.15s ease;
+  transition: background 0.15s ease, scale 0.15s ease, opacity 0.9s ease;
 }
 /* the lesson, where the buttons already are: written inside them, because above them is where he stands */
 .game-key[data-hint] { align-content: center; row-gap: 1px; border-color: #ffc37a; background: rgb(30 27 24 / 0.82); color: #ffdcae; }

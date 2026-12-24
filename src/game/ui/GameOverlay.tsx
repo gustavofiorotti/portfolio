@@ -37,7 +37,7 @@ export default function GameOverlay({ dark, checkpoint, from, light, running, re
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hints: [], paused: false, checkpoint, leaving: null });
+  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hints: [], paused: false, checkpoint, leaving: null, lit: !dark });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
   // on a slow machine the picture takes a while: no controls over plain black
   const [drawn, setDrawn] = useState(false);
@@ -118,7 +118,7 @@ export default function GameOverlay({ dark, checkpoint, from, light, running, re
       {/* out of production: the number that brings anyone back to this place, by ?jogo=N */}
       {process.env.BOBBY_METER && live && <p className="game-mark" aria-hidden="true">Tela {status.checkpoint}</p>}
       <KeyHint hints={playing ? status.hints : []} />
-      {playing && <TouchPad presses={touch} hints={status.hints} />}
+      {playing && <TouchPad presses={touch} hints={status.hints} lit={status.lit} />}
       {playing && saved && !status.moved && (
         <div className="game-words" onKeyDown={keepKeys}>
           <button type="button" className="game-button" onClick={then(() => controls.current?.resume())}>{t("resume")}</button>

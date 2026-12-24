@@ -44,8 +44,10 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
 }
 /* once he is the canvas's, so is the light round him (render/aura.ts): it fits his body there */
 .game-pool[data-drawn="true"] i { opacity: 0; transition: none; }
-.game-pool[data-drawn="true"] span { opacity: 0; transition: opacity 0.5s; } /* he is in front of it now */
-.game-pool span { position: absolute; translate: 0 -50%; color: #ececee; white-space: nowrap; opacity: calc(var(--name, 1) * 0.72); }
+/* and the name is gone before that: he is on the canvas, under it, and it would lie across him */
+.game-pool[data-drawn="true"] span { display: none; }
+.game-pool span { position: absolute; translate: 0 -50%; color: #ececee; white-space: nowrap; opacity: calc(var(--name, 1) * 0.72); animation: game-name 0.45s ease 3.15s forwards; }
+@keyframes game-name { to { opacity: 0; } }
 .game-logo {
   position: fixed;
   z-index: 102;
@@ -113,7 +115,7 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
 @property --iris { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 .game-iris { position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, transparent calc(var(--iris) - 12%), #000 var(--iris)); animation: game-iris 0.9s cubic-bezier(0.5, 0, 0.3, 1) both; }
 @keyframes game-iris { from { --iris: 125%; } to { --iris: 0%; } }
-.game[data-leaving="flying"] .game-iris, .game[data-leaving="lit"] .game-iris { display: none; }
+.game[data-leaving="flying"] .game-iris, .game[data-leaving="lit"] .game-iris, .game[data-leaving="entering"] .game-iris { display: none; }
 .game[data-leaving="lit"] { opacity: 0; transition: opacity 0.85s ease; pointer-events: none; }
 html[data-home="back"] .bobby-box[data-shown="true"] .bobby-canvas { animation: game-hop-home 1.15s 0.15s both; }
 @keyframes game-hop-home {

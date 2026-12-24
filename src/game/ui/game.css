@@ -49,9 +49,18 @@
   animation: game-end 1.6s ease 2.4s both;
 }
 @keyframes game-end { from { opacity: 0; visibility: hidden; } }
-.game-found { display: flex; gap: 9px; padding: 9px 14px; border-radius: 999px; background: rgb(19 18 17 / 0.62); } /* the lamp behind is as warm as the dots */
-.game-found i { width: 9px; height: 9px; border: 1px solid rgb(236 236 238 / 0.5); border-radius: 50%; background: rgb(0 0 0 / 0.4); }
-.game-found i[data-on="true"] { border-color: #ffd98a; background: #ffd98a; }
+.game-found { display: flex; gap: 6px; padding: 10px 14px; border-radius: 999px; background: rgb(19 18 17 / 0.72); }
+.game-found svg { width: 22px; height: auto; fill: none; stroke: rgb(236 236 238 / 0.55); stroke-width: 3; }
+.game-found svg[data-on="true"] { fill: #d98e45; stroke: #d98e45; }
+.game-found circle { fill: #5f3210; stroke: none; }
+@media (min-aspect-ratio: 1/1) {
+  /* Bobby's lamp stands right of the middle: everything keeps to its left */
+  .game-end { left: calc(env(safe-area-inset-left) + 5%); right: auto; }
+}
+@media (min-width: 1100px) {
+  .game-found { gap: 8px; padding: 12px 18px; }
+  .game-found svg { width: 30px; }
+}
 .game-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .game-corner {
   position: absolute;

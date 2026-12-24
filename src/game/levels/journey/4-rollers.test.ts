@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { rollers } from "./4-rollers";
 import { checkAct } from "./check-act";
+import { JOURNEY } from "../journey";
 import { Pilot } from "./pilot";
 import { join } from "./stretch";
 
@@ -32,4 +33,14 @@ it("lets him through the second run whenever he gets there", () => {
     const p = new Pilot(join([rollers], { start: { x: 18.5, y: 1.2 }, bobby: { x: 1e6, y: 0 } }));
     p.wait(wait).clear(18.8, 27).dodge(31.4).jump(p.x, 33);
   }
+});
+
+it("in the whole journey, the last one comes out behind him when he is well into its run", () => {
+  const p = new Pilot(JOURNEY, JOURNEY.checkpoints.findIndex((c) => c.id === "roller-behind"));
+  const i = JOURNEY.rollers.findIndex((r) => r.id === "roller-behind");
+  const { fromX } = JOURNEY.rollers[i];
+  const him = () => p.sim.view.gufi.x;
+  p.jump(p.x + 1.4, p.x + 5).until(() => p.sim.view.rollers[i].active, { right: true });
+  expect(him() - fromX).toBeGreaterThan(9);
+  expect(p.sim.view.rollers[i].x).toBeLessThan(him() - 8);
 });

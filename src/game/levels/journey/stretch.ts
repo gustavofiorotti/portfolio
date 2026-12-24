@@ -69,7 +69,7 @@ export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bo
     const { x: by, y: up } = origins[i];
     const fromX = level.width;
     for (const key of LISTS) (level[key] as { x: number; y: number }[]).push(...shift(s[key] as { x: number; y: number }[] | undefined, by, up));
-    level.rollers.push(...(s.rollers ?? []).map((r) => ({ ...r, y: r.y + up, fromX: r.fromX + by, toX: r.toX + by })));
+    level.rollers.push(...(s.rollers ?? []).map((r) => ({ ...r, y: r.y + up, fromX: r.fromX + by, toX: r.toX + by, ...(r.trip !== undefined && { trip: r.trip + by }) })));
     level.lifts.push(...(s.lifts ?? []).map((l) => ({ ...l, x: l.x + by, y: l.y + up, toX: l.toX + by, toY: l.toY + up })));
     level.chases.push(...(s.chases ?? []).map((c) => ({ ...c, triggerX: c.triggerX + by, startX: c.startX + by, endX: c.endX + by })));
     level.width = by + s.width;

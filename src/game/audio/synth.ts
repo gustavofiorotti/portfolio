@@ -19,6 +19,22 @@ export const vary = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 const SILENT = 0.0001;
 
+/** What is still sounding in each spot, and how to take the spot down after the last of it. */
+const spots = new WeakMap<AudioNode, { sounding: number; close: () => void }>();
+
+/**
+ * Unplugs a sound the moment it ends, and its spot with the last one. The browser would do it too,
+ * but only when it collects garbage: until then hundreds of silent nodes cost a phone its battery.
+ */
+export function until(source: AudioScheduledSourceNode, tail: AudioNode, out: AudioNode) {
+  const place = spots.get(out);
+  if (place) place.sounding += 1;
+  source.onended = () => {
+    tail.disconnect();
+    if (place && --place.sounding === 0) place.close();
+  };
+}
+
 /** A place in the stereo field, with its share of room. One-shot sounds connect to it and forget it. */
 export function spot(s: Stage, { pan = 0, gain = 1, room = 0.15 } = {}): GainNode {
   const input = s.ctx.createGain();
@@ -26,11 +42,19 @@ export function spot(s: Stage, { pan = 0, gain = 1, room = 0.15 } = {}): GainNod
   input.gain.value = gain;
   side.pan.value = clamp(pan, -0.85, 0.85);
   input.connect(side).connect(s.dry);
+  let send: GainNode | undefined;
   if (room > 0) {
-    const send = s.ctx.createGain();
+    send = s.ctx.createGain();
     send.gain.value = room;
     side.connect(send).connect(s.wet);
   }
+  spots.set(input, {
+    sounding: 0,
+    close: () => {
+      side.disconnect();
+      send?.disconnect();
+    },
+  });
   return input;
 }
 
@@ -56,6 +80,7 @@ export function tone(s: Stage, out: AudioNode, t: Tone) {
   osc.frequency.setValueAtTime(t.freq, t.at);
   if (t.to) osc.frequency.exponentialRampToValueAtTime(t.to, t.at + (t.glide ?? t.decay));
   osc.connect(amp).connect(out);
+  until(osc, amp, out);
   osc.start(t.at);
   osc.stop(end);
   return osc;
@@ -75,6 +100,7 @@ export function hiss(s: Stage, out: AudioNode, h: Hiss) {
   filter.frequency.setValueAtTime(h.freq, h.at);
   if (h.to) filter.frequency.exponentialRampToValueAtTime(h.to, h.at + (h.attack ?? 0.002) + (h.hold ?? 0) + h.decay);
   src.connect(filter).connect(amp).connect(out);
+  until(src, amp, out);
   src.start(h.at, Math.random() * src.buffer.duration);
   src.stop(end);
 }

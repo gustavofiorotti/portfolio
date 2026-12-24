@@ -1,4 +1,4 @@
-import { hiss, tone, vary, type Stage } from "./synth";
+import { hiss, tone, until, vary, type Stage } from "./synth";
 
 type Syllable = { at: number; from: number; top: number; to: number; len: number; gain: number; mouth: number; open?: number };
 
@@ -30,6 +30,7 @@ export function say(s: Stage, out: AudioNode, v: Syllable) {
     osc.connect(mouth).connect(g).connect(amp);
   }
   amp.connect(out);
+  until(osc, amp, out);
   for (const o of [osc, wobble]) {
     o.start(v.at);
     o.stop(end + 0.02);

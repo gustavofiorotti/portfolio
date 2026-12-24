@@ -146,12 +146,25 @@ export function shattered(s: Stage, out: AudioNode, at: number) {
   for (let i = 0; i < 9; i++) bell(s, out, at + 0.02 + i * vary(0.03, 0.09), vary(1500, 4200), 0.03, 0.22, METAL);
 }
 
-/** A heavy key the size of a doormat. */
+/**
+ * A heavy key the size of a doormat: it gives way, its latch catches, and the chain of what it moves
+ * is taken up; let go, the spring throws it back. Most of it is over 300 Hz, where a phone or a
+ * laptop still plays, and over the box that is being dragged onto it.
+ */
 export function plate(s: Stage, out: AudioNode, at: number, down: boolean) {
   const f = down ? 84 : 116;
   tone(s, out, { at, freq: f * 2, to: f, glide: 0.05, gain: down ? 0.5 : 0.24, decay: 0.2 });
-  hiss(s, out, { at, freq: down ? 700 : 1100, q: 1.6, gain: 0.32, attack: 0.001, decay: 0.045 });
-  bell(s, out, at + 0.03, down ? 196 : 247, 0.07, 0.35, METAL);
+  tone(s, out, { at, type: "triangle", freq: down ? 520 : 390, to: down ? 300 : 560, glide: 0.05, gain: down ? 0.4 : 0.24, decay: 0.12 });
+  hiss(s, out, { at, freq: down ? 900 : 1300, q: 1.2, gain: down ? 0.7 : 0.45, attack: 0.001, decay: 0.06 });
+  const latch = at + (down ? 0.075 : 0.05);
+  hiss(s, out, { at: latch, freq: 2300, q: 1.8, gain: down ? 0.55 : 0.3, attack: 0.001, decay: 0.03 });
+  bell(s, out, latch, down ? 392 : 494, down ? 0.2 : 0.12, 0.42, METAL);
+  if (!down) return;
+  for (let i = 0; i < 4; i++) {
+    const link = latch + 0.09 + i * vary(0.055, 0.07);
+    hiss(s, out, { at: link, freq: vary(1500, 2100), q: 4, gain: 0.34 - i * 0.05, attack: 0.001, decay: 0.03 });
+    bell(s, out, link, 620 + i * 45, 0.045, 0.09, METAL);
+  }
 }
 
 /** Heavy cloth moved aside. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSim, NO_INPUT, snapshot, step, type Input } from "../core/sim";
 import type { LevelData } from "../core/types";
+import { JOURNEY } from "../levels/journey";
 import { createListener, type GameSound } from "./events";
 import { sectionAt } from "./places";
 
@@ -84,6 +85,24 @@ describe("what the game sounds like", () => {
 
   it("hears the shortest tap", () => {
     expect(of(listenTo(level(), 2, (t) => ({ jump: t > 0.5 && t < 0.52 })), "jump")).toHaveLength(1);
+  });
+
+  it.each(JOURNEY.plates.map((p) => [p.id, p] as const))("hears the key %s give way under him, and come back up", (_, p) => {
+    const sim = createSim(JOURNEY);
+    const listen = createListener(JOURNEY);
+    const heard: GameSound[] = [];
+    const go = (x: number, seconds: number) => {
+      Object.assign(sim.view.gufi, { x, y: p.y, vx: 0, vy: 0 });
+      for (let i = 0; i < seconds * 60; i++) {
+        step(sim, NO_INPUT);
+        heard.push(...listen(snapshot(sim)));
+      }
+    };
+    go(p.x - 3, 0.1);
+    go(p.x + p.w / 2, 0.3);
+    go(p.x - 3, (p.holds ?? 0) + 0.3);
+    // beside it there may be another key
+    expect(of(heard, "plate").filter((e) => e.x === p.x + p.w / 2).map((e) => e.down)).toEqual([true, false]);
   });
 
   it("counts the tokens, so each one plays the next note", () => {

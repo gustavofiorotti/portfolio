@@ -7,7 +7,7 @@ import { join, originsOf } from "./stretch";
 import { follow, newRig } from "../../render/camera";
 
 /** Acts already drawn wide, with their tokens out of sight. */
-const WIDE = ["under-page", "card-depot", "narrow", "well"];
+const WIDE = ["under-page", "card-depot", "narrow", "fuse-room", "well"];
 
 type Frame = { x: number; y: number; w: number; h: number };
 /** With room for the size of a token, on the screen of a computer. */
@@ -23,10 +23,12 @@ export function checkAct(id: string) {
   vi.setConfig({ testTimeout: 60_000 });
   const act = ACTS.find((a) => a.section.id === id)!;
   const from = act.checkpoints![0];
-  const level = join([act], { start: { x: from.x, y: from.y }, bobby: { x: 1e6, y: 0 } });
+  // at its own height: how far he can fall depends on it
+  const base = originsOf(ACTS)[ACTS.indexOf(act)].y;
+  const level = join([act], { start: { x: from.x, y: from.y }, bobby: { x: 1e6, y: 0 } }, base);
 
-  const origin = originsOf([act])[0];
-  const pilot = (checkpoint = 0) => Object.assign(new Pilot(level, checkpoint), { origin: origin.x });
+  const origin = originsOf([act], base)[0];
+  const pilot = (checkpoint = 0) => Object.assign(new Pilot(level, checkpoint), { origin: origin.x, base: origin.y });
 
   const played = () => {
     const p = pilot();

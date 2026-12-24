@@ -24,9 +24,9 @@ export const wall = (from: number, to: number, top: number, floor = 0): Solid =>
 const shift = <T extends { x: number; y: number }>(items: T[] | undefined, by: number, up: number): T[] => (items ?? []).map((i) => ({ ...i, x: i.x + by, y: i.y + up }));
 
 /** Where the zero of each stretch falls in the whole level. */
-export function originsOf(stretches: Stretch[]) {
+export function originsOf(stretches: Stretch[], base = 0) {
   let x = 0;
-  let y = 0;
+  let y = base;
   return stretches.map((s) => {
     const origin = { x: x + (s.lead ?? 0), y };
     x = origin.x + s.width;
@@ -58,12 +58,13 @@ function pits(solids: Solid[]) {
 
 const LISTS = ["solids", "hazards", "boxes", "crumbles", "doors", "plates", "fans", "switches", "phantoms", "veils", "tokens", "checkpoints"] as const;
 
-export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bobby: LevelData["bobby"] }): LevelData {
+/** `base`: the height the first of them starts at. */
+export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bobby: LevelData["bobby"] }, base = 0): LevelData {
   const level: LevelData = {
     width: 0, ...ends, sections: [], solids: [], hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [],
     fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [], checkpoints: [],
   };
-  const origins = originsOf(stretches);
+  const origins = originsOf(stretches, base);
   for (const [i, s] of stretches.entries()) {
     const { x: by, y: up } = origins[i];
     const fromX = level.width;
@@ -77,7 +78,7 @@ export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bo
   level.solids = mergeFloors(level.solids);
   level.hazards.push(...pits(level.solids));
   // he is given from the start of the first stretch, and Bobby from the start of the last
-  level.start = { x: ends.start.x + origins[0].x, y: ends.start.y };
+  level.start = { x: ends.start.x + origins[0].x, y: ends.start.y + base };
   level.bobby = { y: ends.bobby.y + origins[origins.length - 1].y, x: ends.bobby.x + level.width - stretches[stretches.length - 1].width };
   return level;
 }

@@ -17,7 +17,7 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
       .stand(57.2).until(() => p.y < -2.9).jump(64.2, 66).jump(66.4, 67.6).stand(67.5).jump(67.5, 69)
       .jump(75.7, 78.2).jump(78.9, 81).jump(81.7, 84).jump(84.5, 87).run(93),
   rollers: (p) =>
-    p.jump(3.4, 5).run(6.6).dodge(16.4).jump(p.x, 18.5).stand(18.8).clear(18.8, 24).dodge(31.4).jump(p.x, 33).run(39).jump(40.4, 42).dodge(65.4).jump(p.x, 67.5).jump(69.6, 73.2).run(79),
+    p.jump(3.4, 5).run(6.6).dodge(16.4).jump(p.x, 18.5).stand(18.8).clear(18.8, 27).dodge(31.4).jump(p.x, 33).run(39).jump(40.4, 42).dodge(65.4).jump(p.x, 67.5).jump(69.6, 73.2).run(79),
   well: (p) =>
     p.jump(13.1, 15).jump(16, 18).run(28).jump(29.1, 31).run(45).until(() => p.y < -3.9, () => (p.x < 47.6 ? { right: true } : {}))
       .wind("fan-well").until(() => p.y > 6.8).drift(44)
@@ -55,8 +55,7 @@ export const SECRETS: Record<string, { from: string; play: (p: Pilot) => unknown
   "t-box-back": { from: "depot", play: (p) => p.jump(9.2, 10.6).run(12).push("box-step", 5.6).jump(p.x, 6.2).jump(6, 4.4).stand(4).lift("lift-box-back").stand(2.3).until(() => p.y > 11.39).jump(1.6, -2).run(-2.9).run(2.3).until(() => p.sim.view.gufi.grounded).stand(0.6).push("box-step", 8) },
   "t-over-way": { from: "depot", play: (p) => p.push("box-step", 15.8).jump(p.x, 16.3).climb(18).jump(19.6, 22.4).run(22.9).until(() => p.y > 11.8, () => ({ jump: true, right: p.x < 26.6 })).drift(22.8).jump(21.2, 17.8).jump(17.3, 14).run(11.6).until(() => p.y === 0).run(15.3).jump(p.x, 16.3).climb(18) },
   "t-page": { from: "cards-up", play: (p) => p.jump(29.7, 32).jump(32.9, 35).jump(35.8, 38.2).jump(39.3, 42).jump(42.5, 44.5).jump(44.9, 47).jump(48.4, 51.3).jump(52, 54.5).jump(55.2, 57.7).jump(58.4, 60.9).jump(61.6, 64.1).jump(64.8, 67.3).jump(68, 70.5).run(72.2).run(73.4).until(() => p.y === 0) },
-  "t-back-over": { from: "rollers-two", play: (p) => p.clear(18.8, 24).dodge(24.2).jump(24.3, 26).stand(26.2).jump(25.8, 22.6).jump(21.8, 18.6).stand(18.4).jump(19.2, 22.4).jump(23, 26.3).stand(26.3).clear(23, 33).run(27.7).dodge(31) },
-  "t-hollow": { from: "companion", play: (p) => p.push("box-companion", 68.4).jump(p.x, 69).run(81.2).run(78).run(72) },
+  "t-hollow": { from: "companion", play: (p) => p.push("box-companion", 68.4).jump(p.x, 69).stand(79.2).wind("fan-hollow").until(() => !p.blows("fan-hollow")).stand(81).until(() => p.y < -10.9).jump(76.9, 74).stand(71.6).gate("curtain-under").run(63.9).stand(68.6).gate("curtain-under").jump(74, 76.9).stand(81).until(() => p.y > -0.2).drift(79.2).run(72) },
   "t-wrong-half": { from: "halves", play: (p) => p.stand(21.2).bump().jump(23.6, 27).jump(27.7, 30.2).stand(31.9).jump(32.6, 34.5).jump(34.8, 37.2).stand(37.2).run(40) },
   "t-climb": { from: "climb", play: (p) => p.stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(97.7, 94.8).stand(94.4).jump(95.6, 98.4).jump(99.3, 102) },
   "t-past-stop": { from: "lift", play: (p) => p.stand(43).lift("lift-past").run(45).stand(45.3).until(() => p.y > 7.3).jump(45.9, 49.2).stand(50).run(53) },

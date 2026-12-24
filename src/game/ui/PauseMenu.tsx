@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 
 type Props = { onContinue: () => void; onBack: () => void; onExit: () => void };
@@ -12,7 +12,8 @@ export const keepKeys = (e: KeyboardEvent) => {
 export function PauseMenu({ onContinue, onBack, onExit }: Props) {
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => root.current?.querySelector("button")?.focus({ preventScroll: true }), []);
+  // before it is seen: a key pressed right away must find the button
+  useLayoutEffect(() => root.current?.querySelector("button")?.focus({ preventScroll: true }), []);
 
   const onKeyDown = (e: KeyboardEvent) => {
     keepKeys(e);

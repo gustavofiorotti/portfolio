@@ -5,6 +5,7 @@ import { rollers } from "./4-rollers";
 import { well } from "./4b-well";
 import { fuses } from "./5-fuses";
 import { circuits } from "./6-circuits";
+import { descent } from "./6b-descent";
 import { ducts } from "./7-ducts";
 import { dark } from "./8-dark";
 import { quiet } from "./9-quiet";
@@ -12,4 +13,4 @@ import type { Stretch } from "./stretch";
 import { underPage } from "./1-under-page";
 
 /** Every stretch, in the order they are walked. */
-export const ACTS: Stretch[] = [underPage, depot, narrow, rollers, well, fuses, circuits, ducts, dark, quiet, corner];
+export const ACTS: Stretch[] = [underPage, depot, narrow, rollers, well, fuses, circuits, descent, ducts, dark, quiet, corner];

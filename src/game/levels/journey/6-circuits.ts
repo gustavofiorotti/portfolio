@@ -10,16 +10,20 @@ const above = (id: string, circuit: string, x: number) => ({ id, circuit, x, y: 
  */
 export const circuits: Stretch = {
   width: 128,
-  section: { id: "circuits", theme: "fuse-room", camera: { height: 9.5, offsetY: 2.2 } },
+  section: { id: "circuits", theme: "fuse-room", camera: { height: 15, offsetY: 3.2 } },
   solids: [
     // 1. a switch, and the bridge it brings
     ground(0, 10),
     ground(15.6, 24),
     // 2. one half of the way at a time: the switch is on the rest between them
     shelf(29.4, 33, 0),
-    // a shelf that only the wrong half leads to
+    // a shelf that only the wrong half leads to; and who goes on like that finds no floor at 42
     shelf(36.4, 38.2, 2.6),
-    ground(38.6, 48),
+    ground(38.6, 42),
+    ground(44.6, 48),
+    ground(41, 60, -11),
+    wall(41, 42, -6, -11),
+    wall(59, 60, -6, -11),
     // 3. a switch in the middle of the jump
     ground(58.4, 64),
     // 4. the box sits on something that can stop existing
@@ -27,6 +31,7 @@ export const circuits: Stretch = {
     wall(84, 87, 2.4),
     // 5. the climb
     shelf(93.6, 95.9, 5),
+    shelf(84.6, 88.4, 15.8),
     wall(104, 108, 5.2),
     step(108, 110, 3.6),
     step(110, 112, 1.8),
@@ -46,6 +51,7 @@ export const circuits: Stretch = {
     card("ph-half-1", "halves", true, 26, 2),
     card("ph-half-2", "halves", false, 34.6, 2),
     card("ph-wrong", "halves", true, 33.8, 1.4, 1.3),
+    card("ph-lid", "halves", false, 42, 2.6),
     card("ph-air-1", "air", false, 50, 1.8),
     card("ph-air-2", "air", true, 54.4, 2),
     card("ph-box", "box", false, 72.6, 2.2, 3),
@@ -55,14 +61,18 @@ export const circuits: Stretch = {
     card("ph-climb-3", "climb", false, 97.6, 2, 3.8),
     card("ph-climb-4", "climb", true, 101.5, 1.7, 5),
   ],
+  hazards: [{ id: "low-lid", kind: "sparks", x: 50, y: -11, w: 0.9, h: 0.5 }],
+  // stops right under the lid: over it there is no wind
+  fans: [{ id: "fan-lid", x: 42, y: -11, w: 2.6, h: 10.98, period: 5, onFor: 2.6 }],
+  lifts: [{ id: "lift-climb", x: 91, y: 4.7, w: 2.4, h: 0.3, toX: 91, toY: 15.5, seconds: 6, rest: 1.6 }],
   boxes: [{ id: "box-circuit", x: 73.1, y: 3, w: 1.2, h: 1.2 }],
   veils: [
     { id: "veil-wrong", x: 36, y: 2.3, w: 2.6, h: 2 },
-    { id: "veil-climb", x: 93.2, y: 4.7, w: 3, h: 2 },
+    { id: "veil-climb", x: 90.7, y: 4.6, w: 5.5, h: 12 },
   ],
   tokens: [
-    { id: "t-wrong-half", x: 37.5, y: 3.1 },
-    { id: "t-climb", x: 94.2, y: 5.5 },
+    { id: "t-wrong-half", x: 57.8, y: -10.5 },
+    { id: "t-climb", x: 85.2, y: 16.3 },
   ],
   checkpoints: [
     { id: "circuits", x: 2, y: 0 },

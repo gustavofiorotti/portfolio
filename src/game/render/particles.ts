@@ -51,12 +51,12 @@ export function motes(air: AirUniforms, count: number) {
 
 const puffVertex = /* glsl */ `
   attribute vec3 aFrom, aSpeed;
-  attribute vec4 aLife; // birth, duration, size, kind (0 dust, 1 spark)
+  attribute vec4 aLife; // birth, duration, size, kind (0 dust, 1 spark, 2 glass)
   uniform float uTime, uPixel, uLight;
-  varying float vA, vKind;
+  varying float vA, vKind, vGlass;
   void main() {
     float t = uTime - aLife.x, k = clamp(t / max(aLife.y, 0.001), 0.0, 1.0);
-    vKind = aLife.w;
+    vKind = min(aLife.w, 1.0); vGlass = step(1.5, aLife.w);
     vec3 p = mix(aFrom + aSpeed * (1.0 - exp(-t * 3.2)) / 3.2, aFrom + aSpeed * t + vec3(0.0, -4.2 * t * t, 0.0), vKind);
     vA = t < 0.0 || k >= 1.0 ? 0.0 : mix((1.0 - k) * min(1.0, t * 14.0), 1.0 - k * k, vKind) * uLight;
     vec4 v = viewMatrix * vec4(p, 1.0);
@@ -65,11 +65,11 @@ const puffVertex = /* glsl */ `
   }`;
 const puffFragment = /* glsl */ `
   uniform vec3 uHigh, uKey, uSpark;
-  varying float vA, vKind;
+  varying float vA, vKind, vGlass;
   void main() {
     float r = length(gl_PointCoord - 0.5) * 2.0;
     float soft = max(0.0, 1.0 - r);
-    vec3 c = mix(uHigh * 0.9 + uKey * 0.12, uSpark * 2.2, vKind);
+    vec3 c = mix(uHigh * 0.9 + uKey * 0.12, mix(uSpark * 2.2, vec3(0.5, 0.68, 0.7), vGlass), vKind);
     float a = mix(soft * soft * 0.3, smoothstep(1.0, 0.3, r), vKind) * vA;
     gl_FragColor = vec4(pow(c, vec3(0.4545)) * a, a * (1.0 - vKind));
   }`;
@@ -105,7 +105,7 @@ export class Puffs {
     this.points.renderOrder = 7;
   }
 
-  private emit(now: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, kind: 0 | 1) {
+  private emit(now: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, kind: 0 | 1 | 2) {
     const i = this.next;
     this.next = (this.next + 1) % POOL;
     this.from.setXYZ(i, x, y, z).needsUpdate = true;
@@ -128,6 +128,15 @@ export class Puffs {
   smoke(now: number, x: number, y: number, n: number) {
     for (this.smoking += n; this.smoking >= 1; this.smoking--) {
       this.emit(now, x + (this.rnd() - 0.5) * 0.6, y, this.rnd() * 0.5, (this.rnd() - 0.5) * 0.5, 1.6 + this.rnd() * 1.6, 0, 1.1 + this.rnd() * 0.9, 0.5 + this.rnd() * 0.4, 0);
+    }
+  }
+
+  /** Splinters of glass, thrown up and out. */
+  glints(now: number, x: number, y: number, n: number) {
+    for (let i = 0; i < n; i++) {
+      const s = 1 + this.rnd() * 2.4;
+      const a = Math.PI * (0.1 + this.rnd() * 0.8);
+      this.emit(now, x + (this.rnd() - 0.5) * (n > 5 ? 1.3 : 0.1), y, (this.rnd() - 0.5) * 1.2, Math.cos(a) * s, Math.sin(a) * s, (this.rnd() - 0.5) * s, 0.35 + this.rnd() * 0.5, 0.025 + this.rnd() * 0.035, 2);
     }
   }
 

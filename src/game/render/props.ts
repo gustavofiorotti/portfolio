@@ -116,12 +116,13 @@ export class Boxes {
 }
 
 const haloVertex = /* glsl */ `
+  uniform float uFlat; // 1: lies the way its mesh does instead of facing the camera
   varying vec2 vUv;
   void main() {
     vUv = uv * 2.0 - 1.0;
     vec4 c = viewMatrix * modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
     c.xy += position.xy * length(modelMatrix[0].xyz);
-    gl_Position = projectionMatrix * c;
+    gl_Position = projectionMatrix * (uFlat > 0.5 ? viewMatrix * modelMatrix * vec4(position, 1.0) : c);
   }`;
 const haloFragment = /* glsl */ `
   #define STEPS 1
@@ -140,7 +141,7 @@ export function halo(air: AirUniforms, color: string, size: number): THREE.Mesh<
   const m = new THREE.ShaderMaterial({
     vertexShader: haloVertex,
     fragmentShader: haloFragment,
-    uniforms: { ...air, uTint: { value: new THREE.Color(color) }, uGain: { value: 1 } },
+    uniforms: { ...air, uTint: { value: new THREE.Color(color) }, uGain: { value: 1 }, uFlat: { value: 0 } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,

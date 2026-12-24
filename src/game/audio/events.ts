@@ -141,7 +141,7 @@ export function createListener(level: LevelData) {
       const now = view.crumbles[i], before = was.crumbles[i];
       if (!now || !before) return;
       if (now.shaking && !before.shaking) out.push({ kind: "crack", x: middle(c), y: c.y });
-      if (now.y < before.y - 1e-3 && before.y >= c.y - 1e-3) out.push({ kind: "crumbled", x: middle(c), y: c.y, glass: c.look === "glass" });
+      if (now.broken && !before.broken) out.push({ kind: "crumbled", x: middle(c), y: c.y, glass: c.look === "glass" });
     });
 
     level.plates?.forEach((p, i) => {

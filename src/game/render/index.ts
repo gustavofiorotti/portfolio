@@ -10,6 +10,7 @@ import { Aura } from "./aura";
 import { homecoming, PageSwitch } from "./page-switch";
 import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { Character } from "./character";
+import { Chalk } from "./chalk";
 import { Circuits } from "./circuits";
 import { Sign } from "./sign";
 import { buildCookie, buildNoise } from "./cookie";
@@ -26,6 +27,7 @@ import { Keepsakes } from "./keepsakes";
 import { Fans, Lifts } from "./machines";
 import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
+import { Paper } from "./paper";
 import { outlineMaterial } from "./outlines";
 import { Puffs, motes } from "./particles";
 import { halo, Boxes, Meal, Tokens } from "./props";
@@ -110,9 +112,11 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, bends: q.light ? 3 : undefined });
   const keepsakes = new Keepsakes(level, air);
   const ember = new Ember(air);
+  const paper = new Paper(air);
+  const drawing = new Chalk(air);
   const farBobby = new FarBobby(level, bobby, air);
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, ember.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, ember.group, paper.mesh, drawing.mesh, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -376,6 +380,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       else gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift + glad, (pose.tall.value + breath) * scare.tall, pose.yaw, pose.lean.value + scare.lean, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
       if (last?.sheet) gufi.flatten(last.sheet);
       gufi.bristle(last?.bristle ?? 0, charge, last?.burn ?? 0);
+      gufi.drain(last?.drained ?? 0);
+      gufi.group.visible = !last?.gone;
+      paper.draw(last?.paper ?? null, g.x, g.y);
+      drawing.draw(last?.chalk ?? null, gufi.center, next.dark?.dir ?? 1);
       if (last && last.smoke > 0) puffs.smoke(time, gufi.center.x, gufi.center.y + 0.3, last.smoke * dt * 34);
       jolt.visible = charge > 0;
       jolt.position.copy(gufi.center);
@@ -477,7 +485,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         dark.x = wire.x;
         dark.way = turning < 0 ? -1 : 1;
         dark.power = back.travel * (1 - back.rise) * Math.abs(turning);
-      } else dark.follow(next.dark, next.dark ? (from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x) : 0, dt, cut);
+      } else {
+        const front = next.dark ? (from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x) : 0;
+        // it does not stop at him: on it goes, over him, for as long as he is in there
+        const over = g.dead && g.fate === "dark" && next.dark ? next.dark.dir * 9 * (1 - Math.exp(-g.deadFor * 0.9)) : 0;
+        dark.follow(next.dark, front + over, dt, cut);
+        doors.struck = still ? 0 : dark.blow;
+      }
       const across = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
       front3.set(dark.x, view.y + view.offset, 0).project(camera);
       air.uDark.value.set((front3.x + 1) / 2, across, dark.power, view.x - across / 2);
@@ -516,7 +530,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, ember, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, ember, paper, drawing, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

@@ -12,7 +12,7 @@ import { createCrowd } from "./crowd";
 import { deaths } from "./deaths";
 import { createLoops, near, reachOf, sideOf } from "./loops";
 import * as music from "./music";
-import { clamp, Dial, hiss, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
+import { clamp, Dial, hiss, makeGrit, makeNoise, makeRoom, spot, tone, vary, type Stage } from "./synth";
 import * as voices from "./voices";
 
 /** Loops and ambience follow the game this often; one-shot sounds are never late by a frame. */
@@ -221,6 +221,12 @@ function createRun(desk: Stage, level: LevelData) {
       case "darkGone":
         // light it cannot put out: it stops as if a door had closed, and nothing is left but his steps
         if (g.dead) break;
+        // and throws itself at the shutter, weaker each time (render/dark-front.ts)
+        for (const [d, k] of [[0, 1], [0.62, 0.7], [1.24, 0.4]]) {
+          const o = spot(s, { pan: -0.35, gain: k, room: 0.8 });
+          tone(s, o, { at: at + d, freq: 92, to: 36, glide: 0.14, gain: 0.9, attack: 0.003, decay: 0.5 });
+          hiss(s, o, { at: at + d, freq: 900, to: 300, q: 0.7, gain: 0.4, attack: 0.002, decay: 0.22 });
+        }
         emptyUntil = quietUntil = at + EMPTY;
         aloneAt = at + EMPTY - 1;
         break;

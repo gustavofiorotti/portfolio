@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { GameView, LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
+import { Pane } from "./glass";
 import { Rebirth } from "./rebirth";
 import { plated } from "./scenery/panels";
 import type { Puffs } from "./particles";
@@ -16,7 +17,6 @@ const BRASS: Paint = { color: "#8a6a3a", shine: 0.9, wear: 0.7 };
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
-/** A floor tile cracked through and held by nothing: it trembles, sheds dust, and drops. */
 /** The dock's thick glass, cracked across, with an icon still sunk in it. */
 function glassTop(b: Builder, w: number, h: number) {
   const GLASS: Paint = { color: "#7fa6aa", shine: 1, glow: 0.1, wear: 0.05 };
@@ -32,6 +32,7 @@ function glassTop(b: Builder, w: number, h: number) {
   b.slab(w - 0.1, 0.02, 0.02, 0.008, LINE, { x: w / 2, y: h - 0.02, z: 0.81 });
 }
 
+/** A floor tile cracked through and held by nothing: it trembles, sheds dust, and drops. Glass bursts instead (glass.ts). */
 export class Crumbles {
   readonly group = new THREE.Group();
   private readonly items;
@@ -54,7 +55,9 @@ export class Crumbles {
       const mesh = new THREE.Mesh(b.build(), world);
       mesh.layers.enable(CASTS);
       this.group.add(mesh);
-      return { mesh, back: new Rebirth(), x: c.x, y: c.y, w: c.w, h: c.h, dust: 0, tilt: rnd.range(0.12, 0.3) * (rnd() > 0.5 ? 1 : -1) };
+      const pane = c.look === "glass" ? new Pane(c, level, world, 700 + n * 13) : null;
+      if (pane) this.group.add(pane.group);
+      return { mesh, pane, broken: null as boolean | null, back: new Rebirth(), x: c.x, y: c.y, w: c.w, h: c.h, dust: 0, tilt: rnd.range(0.12, 0.3) * (rnd() > 0.5 ? 1 : -1) };
     });
   }
   draw(prev: GameView, next: GameView, alpha: number, cut: boolean, time: number, dt: number, puffs: Puffs, still: boolean) {
@@ -62,10 +65,17 @@ export class Crumbles {
       const b = next.crumbles[i];
       if (!b) return;
       const a = cut ? b : (prev.crumbles[i] ?? b);
+      const now = b.broken && it.broken === false && !cut;
+      it.broken = b.broken;
+      if (now && !it.pane && !still) puffs.dust(time, it.x + it.w / 2, it.y + it.h / 2, 0.9);
+      if (it.pane) {
+        it.pane.draw(b.broken, now && !still, time, dt, puffs);
+        it.mesh.visible = !b.broken;
+      }
       // back in its place it does not travel up: it grows in there again
       if (b.y > a.y + 0.5) it.back.begin();
       const y = b.y > a.y ? b.y : lerp(a.y, b.y, alpha);
-      const fallen = Math.max(0, it.y - y);
+      const fallen = Math.abs(it.y - y);
       const shake = b.shaking && !still ? Math.sin(time * 71) * 0.022 : 0;
       it.mesh.position.set(it.x + shake, y + (b.shaking ? -0.03 + shake * 0.5 : 0), 0);
       it.mesh.rotation.z = Math.min(1, fallen * 0.3) * it.tilt + shake * 0.35;
@@ -77,7 +87,10 @@ export class Crumbles {
     });
   }
   dispose() {
-    for (const it of this.items) it.mesh.geometry.dispose();
+    for (const it of this.items) {
+      it.mesh.geometry.dispose();
+      it.pane?.dispose();
+    }
   }
 }
 
@@ -98,7 +111,7 @@ const wireFragment = /* glsl */ `
   varying vec3 vN;
   void main() {
     // the current runs from the plate to the door, one bulb after another
-    float on = step(vAlong, uCharge - 0.001);
+    float on = step(vAlong, uCharge + 0.001) * step(0.002, uCharge);
     float head = exp(-abs(vAlong - uCharge) * 26.0) * step(0.01, uCharge) * step(uCharge, 0.99);
     vec3 cold = vec3(0.16, 0.12, 0.09) * (0.6 + 0.4 * vN.y);
     gl_FragColor = finish(mix(cold, vec3(2.6, 1.35, 0.42), on) + vec3(1.6, 1.2, 0.8) * head, 1.0);
@@ -114,6 +127,8 @@ const BULB = 0.7; // meters between bulbs
 export class Doors {
   readonly group = new THREE.Group();
   readonly lamps: { position: THREE.Vector3; power: number }[] = [];
+  /** Something just hit the door that is shut for good, this hard. */
+  struck = 0;
   private readonly doors;
   private readonly plates;
   private readonly junk: { dispose(): void }[] = [];
@@ -144,7 +159,7 @@ export class Doors {
       frame.layers.enable(CASTS);
       this.group.add(leaf, frame);
       this.junk.push(leaf.geometry, frame.geometry);
-      return { leaf, y: d.y, h: d.sinks ? -d.h : d.h, knock: spring(0), was: 0 };
+      return { leaf, y: d.y, h: d.sinks ? -d.h : d.h, knock: spring(0), shove: spring(0), x: d.x, shuts: d.shutsPast !== undefined, was: 0 };
     });
 
     this.plates = level.plates.map((p) => {
@@ -165,7 +180,8 @@ export class Doors {
       rim.slab(p.w + 0.22, 2.15, 0.05, 0.14, DARK, { x: p.x + p.w / 2, y: p.y + 0.02, z: -0.1, rx: -Math.PI / 2 });
       const well = new THREE.Mesh(rim.build(), world);
       const hint = halo(air, "#ffcf80", p.w * 1.15);
-      hint.position.set(p.x + p.w / 2, p.y + 0.18, 0.7);
+      // on the floor, over the plate itself: facing us it would hang in front of whoever stands there
+      lieDown(hint, p.x + p.w / 2, p.y + 0.13);
       this.group.add(plate, well, hint);
       this.junk.push(hint.geometry, hint.material);
       this.junk.push(plate.geometry, well.geometry);
@@ -173,11 +189,25 @@ export class Doors {
 
       const head = d.y + d.h + (d.sinks ? -0.6 : 0.4);
       const wire = this.string(p.x + p.w / 2, p.y, d.x + d.w / 2, head, air);
-      const glow = halo(air, "#ffb050", 0.9);
-      glow.position.set(d.x + d.w / 2, head + 0.15, 1.2);
+      const glow = halo(air, "#ffb050", 1);
+      const boxed = level.doors[at] !== undefined && !d.sinks;
+      if (boxed) {
+        // a real lamp, screwed on the housing: the light has something to come from
+        const lamp = new Builder().slab(0.3, 0.2, 0.08, 0.04, DARK, { x: 0, y: 0, z: 0 }).add(new THREE.SphereGeometry(0.075, 12, 8), { color: "#ffcf8a", glow: 0.5, shine: 0.6, wear: 0 }, { z: 0.05 });
+        const mesh = new THREE.Mesh(lamp.build(), world);
+        mesh.position.set(d.x + d.w / 2, head + 0.15, 1.14);
+        glow.position.set(d.x + d.w / 2, head + 0.15, 1.24);
+        glow.scale.setScalar(0.5);
+        this.junk.push(mesh.geometry);
+        this.group.add(mesh);
+        this.lamps.push({ position: new THREE.Vector3(d.x + d.w / 2, head, 1.5), power: 0 });
+      } else {
+        // the light is in the button itself, under whoever presses it; the far bulb keeps its own at the back
+        lieDown(glow, p.x + p.w / 2, p.y + 0.06, p.w * 1.3);
+        this.lamps.push({ position: new THREE.Vector3(p.x + p.w / 2, p.y + 0.5, 0.9), power: 0 });
+      }
       this.group.add(wire, glow);
       this.junk.push(glow.geometry, glow.material);
-      this.lamps.push({ position: new THREE.Vector3(d.x + d.w / 2, head, 1.5), power: 0 });
       return { plate, hint, near: 0, x: p.x + p.w / 2, y: p.y, sink: 0, tall, door: 0, charge: 0, wire, glow };
     });
   }
@@ -233,6 +263,13 @@ export class Doors {
         d.knock.velocity += open <= 0 ? -1.1 : 0.7;
         if (open <= 0 && !cut && !still) puffs.dust(time, d.leaf.position.x + 0.2, d.y, 0.7);
       }
+      if (d.shuts && this.struck && b.open === 0) {
+        d.shove.velocity += this.struck * 2.6;
+        puffs.dust(time, d.x + 0.7, d.y, this.struck * 0.8);
+        puffs.dust(time, d.x + 0.6, d.y + d.h, this.struck * 0.5);
+      }
+      pull(d.shove, 0, 420, 11, dt);
+      d.leaf.position.x = d.x + d.shove.value;
       const moving = open !== d.was && !still;
       d.was = open;
       pull(d.knock, 0, 300, 14, dt);
@@ -248,6 +285,8 @@ export class Doors {
       // close to it and still up, it lights up: this can be pressed
       const { x, y } = next.gufi;
       p.near = ease(p.near, !down && Math.abs(x - p.x) < 3.4 && Math.abs(y - p.y) < 2.5 ? 1 : 0, 7, dt);
+      p.hint.position.y = p.plate.position.y + 0.135;
+      if (p.glow && p.glow.material.uniforms.uFlat.value) p.glow.position.y = p.plate.position.y + 0.14;
       p.hint.visible = p.near > 0.01;
       p.hint.material.uniforms.uGain.value = p.near * 0.9;
       if (p.door < 0) continue;
@@ -264,6 +303,14 @@ export class Doors {
   dispose() {
     for (const j of this.junk) j.dispose();
   }
+}
+
+/** Lays a glow flat on the floor, a little longer than deep. */
+function lieDown(glow: ReturnType<typeof halo>, x: number, y: number, size = glow.scale.x) {
+  glow.position.set(x, y, 0.05);
+  glow.rotation.x = -Math.PI / 2;
+  glow.scale.set(size, size * 1.15, 1);
+  glow.material.uniforms.uFlat.value = 1;
 }
 
 /** An empty cable reel, as tall as the trouble it means: two flanges, a drum, spokes that show it roll. */

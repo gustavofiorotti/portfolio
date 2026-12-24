@@ -1,5 +1,7 @@
 import { DEAD_TIME } from "../core/tuning";
 import type { Fate, GameView, LevelData } from "../core/types";
+import type { Chalked } from "./chalk";
+import { sheetAt, type Sheet } from "./paper";
 
 export type Dying = {
   /** Added to where the game left him, meters. */
@@ -18,6 +20,13 @@ export type Dying = {
   smoke: number;
   /** Pressed into a sheet: how big it is each way. Null: a ball, as always. */
   sheet: { w: number; h: number; d: number } | null;
+  /** What is left of him once it lets go: a sheet of paper, from the floor he was on. He is no longer there. */
+  paper: Sheet | null;
+  /** The dark has drawn him over in chalk, and how much of his colour it has taken, 0..1. */
+  chalk: Chalked | null;
+  drained: number;
+  /** Only what is drawn in his place shows. */
+  gone: boolean;
   /** The black closing in: 0 = away, 1 = shut. */
   shut: number;
 };
@@ -39,8 +48,8 @@ const THIN = 0.07;
 const BITE = 0.75;
 
 /** What the roller has done to him so far. */
-export type Press = { floor: number; low: number; free: number };
-export const newPress = (y: number): Press => ({ floor: y, low: 1, free: 0 });
+export type Press = { floor: number; low: number; free: number; held: number };
+export const newPress = (y: number): Press => ({ floor: y, low: 1, free: 0, held: 0 });
 
 /** Follows the roller over him: flatter as it comes, and `free` counts from when it has gone by. */
 export function press(p: Press, view: GameView, radius: number, dt: number) {
@@ -54,20 +63,22 @@ export function press(p: Press, view: GameView, radius: number, dt: number) {
   if (p.free > 0) p.low = Math.max(THIN, p.low - dt * 9);
 }
 
-/** A leaf: peels off the floor, faces us, swings down and lies there. `u`: seconds since the roller left him. */
-function leaf(d: Dying, p: Press, y: number, u: number, facing: number) {
-  const up = smooth(0.12, 0.4, u);
-  const down = smooth(1.12, 1.3, u);
-  const standing = up * (1 - down);
-  d.sheet = { w: mix(1.55, 1.12, standing), h: mix(p.low, 1.12, standing), d: mix(1.25, 0.05, standing) };
-  const drop = u < 0.4 ? up : 1 - smooth(0.4, 1.2, u);
-  const swing = Math.sin((u - 0.4) * 6.2) * smooth(0.4, 0.6, u) * (1 - smooth(1.05, 1.3, u));
-  d.x = swing * 0.42 * facing;
-  d.lean = Math.cos((u - 0.4) * 6.2) * 0.5 * smooth(0.3, 0.55, u) * (1 - down) * facing;
-  d.y = p.floor - y + drop * 0.95 + Math.abs(swing) * 0.1;
-  // flat as paper, and still he blinks at us
-  d.eyes = standing * (1 - (Math.abs(u - 0.75) < 0.07 ? 1 : 0));
+/** A box lies on him this long before what is left slides out from under it, and this far towards us. */
+const UNDER = 0.4;
+const OUT = 1.45;
+
+/** The same, by the box that came down on him: as low as its underside, and then nothing for a moment. */
+export function pressBox(p: Press, view: GameView, level: LevelData, dt: number) {
+  const { x } = view.gufi;
+  const over = view.boxes.filter((b, i) => x > b.x - 0.3 && x < b.x + level.boxes[i].w + 0.3 && b.y > p.floor - 0.05).sort((a, b) => a.y - b.y)[0];
+  p.low = Math.max(THIN, Math.min(p.low, over ? over.y - p.floor : 1, p.low));
+  if (!over || over.y - p.floor < 0.1 || p.held > 0) p.held += dt;
+  if (p.held > UNDER) p.free += dt;
 }
+
+/** What the dark does, in seconds: draws him over, lets him look at us, and rubs him out. */
+const DRAWS = [0.15, 0.85] as const;
+const RUBS = [1.75, 2.75] as const;
 
 /**
  * `t`: seconds since it happened. `speed`: how fast he was going down. `calm`: reduced motion, only
@@ -75,7 +86,7 @@ function leaf(d: Dying, p: Press, y: number, u: number, facing: number) {
  */
 export function dying(fate: Fate, t: number, speed: number, facing: number, calm: boolean, pressed = newPress(0), y = pressed.floor): Dying {
   const shut = DEAD_TIME[fate] - SHUT_FOR;
-  const d: Dying = { x: 0, y: 0, tall: 1, lean: 0, eyes: 1, up: 0, bristle: 0, charge: 0, burn: 0, smoke: 0, sheet: null, shut: smooth(shut - CLOSING[fate], shut, t) };
+  const d: Dying = { x: 0, y: 0, tall: 1, lean: 0, eyes: 1, up: 0, bristle: 0, charge: 0, burn: 0, smoke: 0, sheet: null, paper: null, chalk: null, drained: 0, gone: false, shut: smooth(shut - CLOSING[fate], shut, t) };
   if (calm) return d;
   if (fate === "fall") {
     // nothing stops him: on he goes, turning over, looking up at where he was
@@ -101,19 +112,28 @@ export function dying(fate: Fate, t: number, speed: number, facing: number, calm
     d.burn = smooth(0.25, HELD, t);
     d.smoke = smooth(0.45, HELD, t);
     d.eyes = mix(1.25, 1 - smooth(landed + 0.12, landed + 0.4, t), 1 - held);
-  } else if (fate === "crush") {
-    if (pressed.free > 0) leaf(d, pressed, y, pressed.free, facing);
-    else {
+  } else if (fate === "crush" || fate === "box") {
+    if (pressed.free > 0) {
+      const s = sheetAt(pressed.free, facing, fate === "box" ? OUT : 0);
+      d.paper = { ...s, y: s.y + pressed.floor - y };
+      d.gone = true;
+    } else {
       d.sheet = { w: mix(1.55, 1, pressed.low), h: pressed.low, d: mix(1.25, 1, pressed.low) };
       d.y = (pressed.floor - y) * (1 - pressed.low);
       d.eyes = 1.2 * smooth(0.1, 0.5, pressed.low);
     }
   } else {
-    // drawn in, trembling: his eyes are the last thing to go
-    d.tall = 1 - 0.24 * smooth(0, 0.9, t);
-    d.x = Math.sin(t * 70) * mix(0.01, 0.026, smooth(0, 1, t));
-    d.up = 0.5 * smooth(0.1, 0.6, t);
-    d.eyes = 1 + 0.15 * smooth(0, 0.3, t) - 1.15 * smooth(1.15, 1.4, t);
+    // it runs over him: his colour goes, and he is one more outline in it. He looks at us, blinks, and is rubbed out
+    d.drained = smooth(0, 0.45, t);
+    d.x = Math.sin(t * 70) * 0.014 * (1 - smooth(0.4, 0.8, t));
+    d.tall = 1 - 0.06 * smooth(0, 0.5, t);
+    d.eyes = 1.15;
+    d.gone = t > DRAWS[1] - 0.15;
+    const shuts = (at: number) => 1 - smooth(at - 0.07, at, t) * (1 - smooth(at + 0.05, at + 0.13, t));
+    d.chalk = {
+      drawn: smooth(DRAWS[0], DRAWS[1], t), rubbed: smooth(RUBS[0], RUBS[1], t),
+      lids: Math.min(shuts(1.2), shuts(1.55)), look: mix(facing * 0.8, 0, smooth(0.8, 1.05, t)), hop: 0.03 * smooth(RUBS[0], RUBS[1], t),
+    };
   }
   return d;
 }
@@ -132,6 +152,7 @@ export class Death {
       return null;
     }
     this.pressed ??= newPress(g.y);
+    if (g.fate === "box") pressBox(this.pressed, view, this.level, dt);
     if (g.fate === "crush") press(this.pressed, view, this.level.rollers[0].r, dt);
     return dying(g.fate, g.deadFor, this.speed, g.facing, this.calm, this.pressed, g.y);
   }

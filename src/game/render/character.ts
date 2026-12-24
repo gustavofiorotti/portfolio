@@ -136,6 +136,7 @@ const eyeFragment = /* glsl */ `
 const ICE = new THREE.Color("#bcd9ff");
 /** Burnt: black, and still glowing at the tips. */
 const SOOT = new THREE.Color("#0f0b0a");
+const GREY = new THREE.Color();
 const CINDER = new THREE.Color("#3a1a10");
 
 export type Look = {
@@ -312,6 +313,12 @@ export class Character {
     this.own.uLength.value = LENGTH * (1 + k * 0.9);
     this.own.uColor.value.copy(this.coat).lerp(SOOT, burn * 0.86).lerp(ICE, charge * 0.6);
     this.own.uRim.value.copy(this.rim).lerp(CINDER, burn * 0.92).lerp(ICE, charge * 0.8);
+  }
+
+  /** Takes his colour, 0..1, after `bristle`: what is left is the grey it had. */
+  drain(k: number) {
+    if (k <= 0) return;
+    for (const { value: c } of [this.own.uColor, this.own.uRim]) c.lerp(GREY.setScalar((c.r * 0.3 + c.g * 0.6 + c.b * 0.1) * 1.3), k);
   }
 
   get center(): THREE.Vector3 {

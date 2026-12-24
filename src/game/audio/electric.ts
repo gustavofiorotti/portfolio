@@ -122,11 +122,10 @@ export function emberFalls(s: Stage, out: AudioNode, at: number, falls: number) 
   hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2800, gain: 0.45, attack: falls * 0.9, decay: 0.1 });
   const lands = at + falls;
   tone(s, out, { at: lands, freq: 140, to: 62, glide: 0.08, gain: 0.3, attack: 0.001, decay: 0.2 });
-  // E, B, E: the bounces, each one smaller
-  for (const [d, note, gain] of [[0, 1318.5, 0.16], [0.36, 1975.5, 0.09], [0.6, 2637, 0.05]]) {
-    bell(s, out, lands + d, note, gain, 0.9, GLASS);
-    hiss(s, out, { at: lands + d, freq: 4600, to: 2200, q: 0.8, gain: gain * 1.6, attack: 0.001, decay: 0.06 });
-  }
+  // one drop, and it melts in: a splash, and the floor hissing as it runs out over it
+  bell(s, out, lands, 1318.5, 0.12, 0.9, GLASS);
+  hiss(s, out, { at: lands, freq: 4600, to: 1500, q: 0.8, gain: 0.26, attack: 0.001, decay: 0.12 });
+  hiss(s, out, { at: lands + 0.05, color: "pink", filter: "highpass", freq: 2400, to: 1200, gain: 0.16, attack: 0.2, hold: 0.5, decay: 1.8 });
   hiss(s, out, { at: lands, color: "crackle", filter: "highpass", freq: 2100, gain: 0.3, attack: 0.05, hold: 0.8, decay: 1.6 });
 }
 

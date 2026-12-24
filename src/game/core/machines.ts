@@ -211,7 +211,9 @@ export function stepChase(level: LevelData, m: Machines, x: number, y: number): 
   const dir = chaseDir(c);
   const gap = (x - m.chase.x) * dir;
   m.chase.x += dir * (c.speed + Math.max(0, gap - T.DARK_LEASH) * T.DARK_HURRY) * T.STEP;
-  if (m.chase.x * dir >= c.endX * dir) {
+  // shut out: it stops against the door that came down behind him
+  const door = level.doors.find((d, i) => m.shut.has(i) && (x - d.x) * dir > 0 && (m.chase!.x - d.x) * dir >= 0);
+  if (door || m.chase.x * dir >= c.endX * dir) {
     m.outrun.add(m.chase.index);
     m.chase = null;
     return false;

@@ -35,3 +35,8 @@ describe("the dark behind him", () => {
     expect(() => p.run(dark.chases![i].triggerX + 0.5).wait(4)).toThrow(/died/);
   });
 });
+
+it("the second flight can also be run high, over the sparks", () => {
+  const p = new Pilot(join([dark], { start: { x: 55, y: 0 }, bobby: { x: 1e6, y: 0 } }));
+  p.run(60).jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.6).jump(76.6, 80).jump(81, 84).drift(95).run(103);
+});

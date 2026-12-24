@@ -111,14 +111,15 @@ export class Doors {
       // the frame it slides into: posts behind the path, a housing above
       const top = d.y + d.h;
       const f = new Builder();
-      f.block(d.x - 0.22, d.y, -1.85, d.w + 0.44, d.h * 2 + 0.3, 0.3, STEEL);
-      f.block(d.x - 0.16, top + 0.02, 1.02, d.w + 0.32, d.h + 0.28, 0.12, STEEL);
-      f.block(d.x - 0.3, top, -0.4, d.w + 0.6, 0.2, 3.1, STEEL);
+      f.block(d.x - 0.22, d.y, -1.85, d.w + 0.44, d.sinks ? d.h : d.h * 2 + 0.3, 0.3, STEEL);
+      // one that goes down leaves nothing over the floor above
+      if (!d.sinks) f.block(d.x - 0.16, top + 0.02, 1.02, d.w + 0.32, d.h + 0.28, 0.12, STEEL);
+      if (!d.sinks) f.block(d.x - 0.3, top, -0.4, d.w + 0.6, 0.2, 3.1, STEEL);
       const frame = new THREE.Mesh(f.build(), world);
       frame.layers.enable(CASTS);
       this.group.add(leaf, frame);
       this.junk.push(leaf.geometry, frame.geometry);
-      return { leaf, y: d.y, h: d.h, knock: spring(0), was: 0 };
+      return { leaf, y: d.y, h: d.sinks ? -d.h : d.h, knock: spring(0), was: 0 };
     });
 
     this.plates = level.plates.map((p) => {
@@ -136,12 +137,13 @@ export class Doors {
       this.junk.push(plate.geometry, well.geometry);
       if (!d) return { plate, y: p.y, sink: 0, door: -1, charge: 0, wire: null, glow: null };
 
-      const wire = this.string(p.x + p.w / 2, p.y, d.x + d.w / 2, d.y + d.h + 0.4, air);
+      const head = d.y + d.h + (d.sinks ? -0.6 : 0.4);
+      const wire = this.string(p.x + p.w / 2, p.y, d.x + d.w / 2, head, air);
       const glow = halo(air, "#ffb050", 0.9);
-      glow.position.set(d.x + d.w / 2, d.y + d.h + 0.55, 1.2);
+      glow.position.set(d.x + d.w / 2, head + 0.15, 1.2);
       this.group.add(wire, glow);
       this.junk.push(glow.geometry, glow.material);
-      this.lamps.push({ position: new THREE.Vector3(d.x + d.w / 2, d.y + d.h + 0.4, 1.5), power: 0 });
+      this.lamps.push({ position: new THREE.Vector3(d.x + d.w / 2, head, 1.5), power: 0 });
       return { plate, y: p.y, sink: 0, door: at, charge: 0, wire, glow };
     });
   }

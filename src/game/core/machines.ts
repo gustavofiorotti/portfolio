@@ -19,6 +19,8 @@ export type Machines = {
   phantoms: boolean[];
   /** The chase that is on, and where its front is. */
   chase: { index: number; x: number } | null;
+  /** Seconds each roller has been running; null: nobody is in its way, so it waits inside its pipe. */
+  rollers: (number | null)[];
   /** Chases already outrun. */
   outrun: Set<number>;
 };
@@ -35,11 +37,12 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
   touched: level.switches.map(() => false),
   phantoms: level.phantoms.map((p) => on.has(p.circuit) === p.when),
   chase: null,
+  rollers: level.rollers.map(() => null),
   outrun: new Set(),
   };
 };
 
-const doorRect = (d: Door, open: number): Rect => ({ x: d.x, y: d.y + open * d.h, w: d.w, h: d.h });
+const doorRect = (d: Door, open: number): Rect => ({ x: d.x, y: d.y + open * (d.sinks ? -d.h : d.h), w: d.w, h: d.h });
 const firm = (c: Machines["crumbles"][number]) => c.since === null || c.since < T.CRUMBLE_SHAKE;
 
 /** Everything the machines put in the way right now. */
@@ -91,6 +94,12 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
     m.doors[i] = next;
   });
 
+  level.rollers.forEach((r, i) => {
+    const gone = m.rollers[i] === null ? null : m.rollers[i]! + T.STEP;
+    // whoever leaves the way sees the one already rolling to its end
+    m.rollers[i] = inWay(r, movers[0], gone !== null) || (gone !== null && rollerAt(r, gone).active) ? (gone ?? 0) : null;
+  });
+
   level.switches.forEach((w, i) => {
     const touching = overlaps(movers[0], w);
     if (touching && !m.touched[i] && !m.circuits.delete(w.circuit)) m.circuits.add(w.circuit);
@@ -112,7 +121,14 @@ export const fanOn = (f: Fan, time: number) =>
 export const inFan = (level: LevelData, time: number, body: Rect) =>
   level.fans.some((f) => fanOn(f, time) && overlaps(body, f));
 
-/** Where a roller is at `time`: a pure function of the clock, the same on every run. */
+/** Between the ends of its run, or over it; to set it off he must also have come as far as `trip`. */
+function inWay(r: Roller, body: Rect, running: boolean): boolean {
+  const x = body.x + body.w / 2;
+  if (x < Math.min(r.fromX, r.toX) || x > Math.max(r.fromX, r.toX) || Math.abs(body.y - r.y) > T.ROLLER_FLOOR) return false;
+  return running || r.trip === undefined || (x - r.trip) * Math.sign(r.toX - r.fromX) >= 0;
+}
+
+/** Where a roller is `time` seconds after it was set off. */
 export function rollerAt(r: Roller, time: number): { x: number; y: number; active: boolean } {
   const y = r.y + r.r;
   const since = time - (r.delay ?? 0);
@@ -123,7 +139,8 @@ export function rollerAt(r: Roller, time: number): { x: number; y: number; activ
 }
 
 /** A little kinder than the drawing: brushing the rim is forgiven. */
-export function rollerHits(r: Roller, time: number, body: Rect): boolean {
+export function rollerHits(r: Roller, time: number | null, body: Rect): boolean {
+  if (time === null) return false;
   const at = rollerAt(r, time);
   if (!at.active) return false;
   const dx = at.x - Math.max(body.x, Math.min(at.x, body.x + body.w));
@@ -167,7 +184,7 @@ export function publishMachines(level: LevelData, m: Machines, view: GameView, b
   });
   view.doors = level.doors.map((d, i) => ({ id: d.id, open: m.doors[i] }));
   view.plates = level.plates.map((p, i) => ({ id: p.id, down: m.plates[i] }));
-  view.rollers = level.rollers.map((r) => ({ id: r.id, ...rollerAt(r, view.time) }));
+  view.rollers = level.rollers.map((r, i) => ({ id: r.id, ...rollerAt(r, m.rollers[i] ?? -1) }));
   view.fans = level.fans.map((f) => ({ id: f.id, active: fanOn(f, view.time) }));
   view.lifts = level.lifts.map((l, i) => {
     const { x, y } = liftRect(l, m.lifts[i]);

@@ -25,16 +25,17 @@ export type BoxSpawn = Rect & { id: string };
 export type Crumble = Rect & { id: string };
 /**
  * Slides up while its plate is down. The rect is the closed door. `opensNear`: someone on the other
- * side opens it for good once Gufi has waited a moment closer than this (meters, along x).
+ * side opens it for good once Gufi has waited a moment closer than this (meters, along x). `sinks`:
+ * it goes down into the ground instead, where there is another floor right over it.
  */
-export type Door = Rect & { id: string; opensNear?: number };
+export type Door = Rect & { id: string; opensNear?: number; sinks?: boolean };
 /** Flat on the floor (it never blocks): down while a box or Gufi is on it. `door`: the id it opens. */
 export type Plate = { id: string; x: number; y: number; w: number; door: string };
 /**
- * Something round that comes rolling every `every` seconds, from `fromX` to `toX`, on a flat floor
- * at `y`. Made to be jumped over. Both ends must be out of sight (a hole, a pipe, a pit).
+ * Something round that comes rolling from `fromX` to `toX`, on a flat floor at `y`, once Gufi is in
+ * its way (and past `trip`, going the same way as it), and again every `every` seconds while he is. Made to be jumped over. Both ends must be out of sight (a hole, a pipe, a pit).
  */
-export type Roller = { id: string; y: number; r: number; fromX: number; toX: number; speed: number; every: number; delay?: number };
+export type Roller = { id: string; y: number; r: number; fromX: number; toX: number; speed: number; every: number; delay?: number; trip?: number };
 /**
  * The dark comes after him: the lights die from the left. Starts when Gufi passes `triggerX`, with
  * its front at `startX`, and dies at `endX`, where there is light it cannot put out. With `endX` left

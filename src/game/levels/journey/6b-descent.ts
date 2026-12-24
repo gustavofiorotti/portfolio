@@ -38,7 +38,7 @@ export const descent: Stretch = {
   fans: [{ id: "fan-descent", x: 2, y: BOTTOM, w: 1.4, h: 5.4, period: 5, onFor: 2 }],
   boxes: [{ id: "box-descent", x: 14, y: MIDDLE, w: 1.2, h: 1.2 }],
   plates: [{ id: "plate-descent", x: 26, y: BOTTOM, w: 1.4, door: "door-descent" }],
-  doors: [{ id: "door-descent", x: 44.4, y: BOTTOM, w: 0.6, h: 4.2 }],
+  doors: [{ id: "door-descent", x: 44.4, y: BOTTOM, w: 0.6, h: 4.2, sinks: true }],
   checkpoints: [
     { id: "descent", x: 2, y: 0 },
     { id: "descent-back", x: 41, y: MIDDLE, facing: -1 },

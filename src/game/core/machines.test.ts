@@ -217,3 +217,40 @@ describe("two boxes together", () => {
     expect(sim.boxes.map((box) => box.x)).toEqual([3, 4.2, 7]);
   });
 });
+
+describe("a roller waits for him", () => {
+  const roller = { id: "r", y: 0, r: 0.45, fromX: 10, toX: 40, speed: 9, every: 4, trip: 20 };
+  const level = flat({ rollers: [roller], start: { x: 5, y: 0 } });
+  const go = (sim: Sim, x: number) => { while (sim.view.gufi.x < x) step(sim, RIGHT); };
+  it("stays in its pipe until he is far enough into its way, and then comes from behind", () => {
+    const sim = createSim(level);
+    run(sim, NO_INPUT, 6);
+    expect(sim.view.rollers[0].active).toBe(false);
+    go(sim, 19.8);
+    expect(sim.view.rollers[0].active).toBe(false);
+    go(sim, 20.4);
+    expect(sim.view.rollers[0]).toMatchObject({ active: true });
+    expect(sim.view.rollers[0].x).toBeLessThan(12);
+  });
+  it("is quiet again after he is caught and goes back", () => {
+    const sim = createSim(level);
+    go(sim, 20.4);
+    run(sim, NO_INPUT, 1.6);
+    expect(sim.view.gufi.dead).toBe(true);
+    run(sim, NO_INPUT, 3);
+    expect(sim.view.respawns).toBe(1);
+    expect(sim.view.rollers[0].active).toBe(false);
+  });
+});
+
+it("a door that sinks leaves the floor over it free, and the ground whole", () => {
+  const door = { id: "d", x: 8, y: 0, w: 0.5, h: 3, opensNear: 3, sinks: true };
+  const sim = createSim(flat({ doors: [door], solids: [{ x: -50, y: -6, w: 200, h: 6, kind: "ground" }, { x: 5, y: 3, w: 10, h: 0.3, kind: "ledge" }] }));
+  run(sim, RIGHT, 6);
+  expect(sim.view.doors[0].open).toBe(1);
+  expect(sim.view.gufi.x).toBeGreaterThan(9);
+  Object.assign(sim.view.gufi, { x: 6, y: 3.3, vx: 0, vy: 0, grounded: true });
+  run(sim, RIGHT, 1.2);
+  expect(sim.view.gufi).toMatchObject({ y: 3.3 });
+  expect(sim.view.gufi.x).toBeGreaterThan(9);
+});

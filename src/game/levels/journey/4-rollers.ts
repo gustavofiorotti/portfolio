@@ -32,7 +32,7 @@ export const rollers: Stretch = {
     { id: "roller-1", y: 0, r: R, fromX: 18, toX: 6, speed: 3.4, every: 3.8 },
     { id: "roller-2", y: 0.4, r: R, fromX: 33, toX: 19, speed: 3.4, every: 4.6 },
     { id: "roller-3", y: 0.4, r: R, fromX: 33, toX: 19, speed: 3.4, every: 4.6, delay: 2.2 },
-    { id: "roller-behind", y: 0, r: R, fromX: 42.5, toX: 67.5, speed: 8, every: 4.4 },
+    { id: "roller-behind", y: 0, r: R, fromX: 42.5, toX: 67.5, speed: 9, every: 4.4, trip: 52 },
   ],
   checkpoints: [
     { id: "rollers", x: 2, y: 0 },

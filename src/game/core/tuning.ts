@@ -45,6 +45,7 @@ export const TOKEN_REACH = 0.75;
 export const HAPPY_TIME = 0.8;
 export const CRUMBLE_SHAKE = 0.45;
 export const CRUMBLE_BACK = 3;
+export const ROLLER_FLOOR = 5; // how far over its floor he still counts as in its way
 export const DOOR_TIME = 0.6;
 /** How long he waits by an `opensNear` door before someone opens it. */
 export const HELP_TIME = 1.5;

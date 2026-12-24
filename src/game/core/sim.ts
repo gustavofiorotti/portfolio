@@ -138,7 +138,7 @@ export function step(sim: Sim, input: Input) {
   // only his fur brushes the edge of the sparks: that is forgiven
   const skin = { ...body, x: body.x + T.FUR, w: body.w - T.FUR * 2 };
   const caught = !ending && stepChase(level, sim.machines, g.x, g.y);
-  const hit = caught || level.hazards.some((h) => hazardActive(h, view.time) && overlaps(skin, h)) || level.rollers.some((r) => rollerHits(r, view.time, body));
+  const hit = caught || level.hazards.some((h) => hazardActive(h, view.time) && overlaps(skin, h)) || level.rollers.some((r, i) => rollerHits(r, sim.machines.rollers[i], body));
   if (hit || g.y < T.FALL_LIMIT) {
     Object.assign(g, { dead: true, vx: 0, vy: 0, pushing: false, mood: "scared" });
     sim.deadFor = 0;

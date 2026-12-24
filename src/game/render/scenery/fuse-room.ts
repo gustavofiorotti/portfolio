@@ -44,7 +44,7 @@ export function fuseRoom(stage: Stage): Glow[] {
 
   solidsOf(stage, (s) => {
     if (s.h > TALL) {
-      panelled(near, s, plates);
+      panelled(near, s, plates, hangs(level, s));
       return;
     }
     if (hangs(level, s)) {

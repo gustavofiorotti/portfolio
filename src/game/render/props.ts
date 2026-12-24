@@ -151,7 +151,9 @@ function star(): THREE.BufferGeometry {
 /** The token's star as a printed or pressed mark, `r` tall from its heart, on something facing us. */
 export function starMark(b: Builder, r: number, paint: Paint, at: { x: number; y: number; z: number; rx?: number }, turn = 0) {
   const arm = new THREE.Shape([...ARM, ...ARM.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => new THREE.Vector2(x, y)));
-  for (let i = 0; i < ARMS; i++) b.extrude(arm, 0.05, paint, { ...at, rz: turn + (i / ARMS) * Math.PI * 2, s: r });
+  // flat: it is ink, and it is on dozens of things
+  const flat = new THREE.ShapeGeometry(arm, 1).translate(0, 0, 0.12);
+  for (let i = 0; i < ARMS; i++) b.add(flat.clone(), paint, { ...at, rz: turn + (i / ARMS) * Math.PI * 2, s: r });
 }
 
 const TAKE = 0.55; // seconds a taken token flies to Gufi

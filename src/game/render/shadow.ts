@@ -2,8 +2,10 @@ import * as THREE from "three";
 
 /** Everything on this layer throws a shadow (and cuts the light shafts). */
 export const CASTS = 1;
-const SPAN = 30; // meters along x
-const RISE = 18; // meters across the light
+/** Meters along x: the widest view (18 m tall, 32 across) and what leans into it from outside. */
+const SPAN = 40;
+/** Meters across the light. */
+const RISE = 20;
 
 /** One depth map that follows the camera, seen from the light. */
 export class ShadowMap {

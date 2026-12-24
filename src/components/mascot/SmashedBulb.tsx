@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/immutability -- three.js frame loop: groups are mutated per frame by design */
 import { useFrame } from "@react-three/fiber";
+import { calmly } from "./SmashedSwitch";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { BLOWS, RIP, ripSeconds } from "@/game/ui/rip";
@@ -83,7 +84,7 @@ export function SmashedBulb({ lit }: { lit: boolean }) {
   }, []);
 
   useFrame(({ invalidate }) => {
-    const t = ripSeconds();
+    const t = calmly(ripSeconds());
     const at = holder.current;
     if (!at) return;
     at.visible = t >= BLOWS[0];

@@ -3,8 +3,8 @@ import { bell, GLASS, hiss, hz, METAL, tone, vary, type Stage } from "./synth";
 /** The air tightens just before the sparks: whoever listens knows when not to go. */
 export function charge(s: Stage, out: AudioNode, at: number, tall: boolean, lasts: number) {
   const f = tall ? 280 : 440;
-  tone(s, out, { at, type: "sawtooth", freq: f, to: f * 2.6, glide: lasts, gain: 0.034, attack: lasts * 0.85, decay: lasts * 0.15 });
-  hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2600, gain: 0.3, attack: lasts * 0.9, decay: 0.05 });
+  tone(s, out, { at, type: "sawtooth", freq: f, to: f * 2.6, glide: lasts, gain: 0.062, attack: lasts * 0.85, decay: lasts * 0.15 });
+  hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2600, gain: 0.42, attack: lasts * 0.9, decay: 0.05 });
 }
 
 export function zap(s: Stage, out: AudioNode, at: number, tall: boolean) {

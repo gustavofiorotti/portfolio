@@ -9,8 +9,11 @@ export const near = (distance: number, reach = EARSHOT) => clamp(1 - Math.abs(di
 export const reachOf = (dx: number, dy: number) => Math.hypot(dx, Math.max(0, Math.abs(dy) - 1.5) * 2.2);
 export const sideOf = (dx: number) => clamp(dx / 9, -0.8, 0.8);
 
-type Loop = { level: Dial; pan: Dial; bend: Dial; quiver?: Dial; stop: (at: number) => void };
+type Loop = { level: { to: (value: number, now: number, glide?: number) => void }; pan: Dial; bend: Dial; quiver?: Dial; stop: (at: number) => void };
 type Spec = { color: keyof Noise; filter: BiquadFilterType; freq: number; q: number; room: number; grit?: boolean; quiver?: number };
+
+/** Silent for this many seconds, a loop leaves the graph: eleven of them running for nobody cost a phone dearly. */
+const REST_AFTER = 1;
 
 /** A sound that never ends, only turns up and down. `quiver` shakes its volume that many times a second. */
 function loop(s: Stage, out: AudioNode, spec: Spec): Loop {
@@ -48,11 +51,33 @@ function loop(s: Stage, out: AudioNode, spec: Spec): Loop {
     tail = tail.connect(shake);
     quiver = new Dial(lfo.frequency);
   }
-  tail.connect(amp).connect(side).connect(out);
-  side.connect(send).connect(s.wet);
+  tail.connect(amp).connect(side);
+  side.connect(send);
   src.start(0, Math.random() * src.buffer.duration);
+  const dial = new Dial(amp.gain, 0.045);
+  let on = false;
+  let silentSince = 0;
+  const plug = (next: boolean) => {
+    if (next === on) return;
+    on = next;
+    if (on) {
+      side.connect(out);
+      send.connect(s.wet);
+    } else {
+      side.disconnect(out);
+      send.disconnect(s.wet);
+    }
+  };
   return {
-    level: new Dial(amp.gain, 0.045),
+    level: {
+      to(value, now, glide) {
+        if (value > 0) {
+          silentSince = now;
+          plug(true);
+        } else if (now - silentSince > REST_AFTER) plug(false);
+        dial.to(value, now, glide);
+      },
+    },
     pan: new Dial(side.pan),
     bend: new Dial(filter.frequency),
     quiver,

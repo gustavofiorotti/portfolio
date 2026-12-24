@@ -113,3 +113,6 @@ html[data-home="back"] :is(.mascot-canvas.is-shown, .bobby-box[data-shown="true"
   87% { translate: 0 -1.4vh; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
   100% { translate: none; }
 }
+/* his scene has the wall switch in it too, along the right edge: that one stays where it is */
+html[data-home="back"] .mascot-canvas.is-shown { animation-name: game-hop-home, game-hop-alone; }
+@keyframes game-hop-alone { 0%, 99% { clip-path: inset(0 72px 0 0); } 100% { clip-path: none; } }

@@ -5,15 +5,18 @@ const SIZE = { w: 1.2, h: 1.2 };
 /** Four boxes' worth of ideas: a step, a drop, a pair that needs each other, a weight. */
 export const depot: Stretch = {
   width: 106,
-  section: { id: "card-depot", theme: "card-depot", camera: { height: 9, offsetY: 2.2 } },
+  section: { id: "card-depot", theme: "card-depot", camera: { height: 13, offsetY: 2.2 } },
   solids: [
     ground(0, 25),
-    // out of reach, unless the box is taken back the way he came
-    shelf(3, 5.4, 2.5),
+    // out of reach, unless the box is taken back the way he came; and from there, up and further back
+    shelf(3.4, 5.4, 2.5),
+    shelf(-3.6, -0.8, 11.4),
     wall(17, 20, 2.4),
-    // from the top of the wall, a way over the way
+    // from the top of the wall, a card nobody needs, warm air behind it, and a way back over the way
     shelf(21.6, 23.4, 3.6),
-    shelf(25.6, 28.4, 4.4),
+    shelf(25.4, 28.4, 4.4),
+    shelf(20.8, 23.4, 11.6),
+    shelf(12.4, 14.8, 11.6),
 
     // the box waits on a shelf: it has to be dropped, then pushed from where it was above
     ground(27.4, 52),
@@ -36,6 +39,9 @@ export const depot: Stretch = {
     // stops the box right on the plate: it can never be pushed past it
     step(91.8, 93, 0.5),
   ],
+  crumbles: [{ id: "card-over-wall", x: 16.9, y: 11.3, w: 1.8, h: 0.3 }],
+  fans: [{ id: "fan-over-way", x: 25.4, y: 4.4, w: 3, h: 8 }],
+  lifts: [{ id: "lift-box-back", x: 1.4, y: 2.2, w: 1.8, h: 0.3, toX: 1.4, toY: 11.1, seconds: 5, rest: 1.6 }],
   boxes: [
     { id: "box-step", x: 10, y: 0, ...SIZE },
     { id: "box-shelf", x: 36.6, y: 2.9, ...SIZE },
@@ -46,12 +52,12 @@ export const depot: Stretch = {
   plates: [{ id: "plate-depot", x: 90.4, y: 0, w: 1.4, door: "door-depot" }],
   doors: [{ id: "door-depot", x: 97, y: 0, w: 0.6, h: 3 }],
   veils: [
-    { id: "veil-box-back", x: 2.6, y: 2.2, w: 3.2, h: 2.2 },
-    { id: "veil-over-way", x: 25.2, y: 4.1, w: 3.6, h: 2.2 },
+    { id: "veil-box-back", x: 1, y: 2.1, w: 4.6, h: 9.8 },
+    { id: "veil-over-way", x: 23.8, y: 4, w: 5, h: 8.6 },
   ],
   tokens: [
-    { id: "t-box-back", x: 3.6, y: 3 },
-    { id: "t-over-way", x: 27.8, y: 4.9 },
+    { id: "t-box-back", x: -3, y: 11.9 },
+    { id: "t-over-way", x: 13, y: 12.1 },
   ],
   checkpoints: [
     { id: "depot", x: 1.5, y: 0 },

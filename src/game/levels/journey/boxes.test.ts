@@ -4,14 +4,14 @@ import { NO_INPUT, step, type Sim } from "../../core/sim";
 import type { LevelData } from "../../core/types";
 import { ACTS } from "./acts";
 import { Pilot } from "./pilot";
-import { join } from "./stretch";
+import { join, originsOf } from "./stretch";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const alone = (id: string, over: Partial<LevelData> = {}): LevelData => {
   const act = ACTS.find((a) => a.section.id === id)!;
   const [first] = act.checkpoints!;
-  return { ...join([act], { start: { x: first.x, y: first.y }, bobby: { x: 1e6, y: 0 } }), ...over };
+  return { ...join([act], { start: { x: first.x, y: first.y }, bobby: { x: 1e6, y: 0 } }, originsOf(ACTS)[ACTS.indexOf(act)].y), ...over };
 };
 const at = (level: LevelData, checkpoint: string) => new Pilot(level, level.checkpoints.findIndex((c) => c.id === checkpoint));
 
@@ -60,13 +60,15 @@ describe("a box pushed the wrong way can always be brought back", () => {
     // over the box, and left for as long as it goes (or until it is gone and back, or he is)
     p.jump(home - 0.45, home + 0.6).run(home + 1.7);
     let last = box().x;
+    let height = box().y;
     let still = 0;
     for (let i = 0; i < 60 * 60 && still < 60; i++) {
       step(p.sim, { ...NO_INPUT, left: true });
       if (p.sim.view.respawns > 0) break;
-      still = Math.abs(box().x - last) < 1e-6 ? still + 1 : 0;
+      still = Math.abs(box().x - last) + Math.abs(box().y - height) < 1e-6 ? still + 1 : 0;
       if (box().x > last + 0.5) break;
       last = box().x;
+      height = box().y;
     }
     if (p.sim.view.respawns > 0 || box().x > last + 0.5) {
       expect(box().x).toBe(home);

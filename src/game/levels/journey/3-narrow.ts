@@ -5,7 +5,7 @@ const card = (id: string, x: number, w: number, top = 0) => ({ id, x, y: top - 0
 /** Cards that give way: over a dip, in a row, going up, and one where falling is the way on. */
 export const narrow: Stretch = {
   width: 94,
-  section: { id: "narrow", theme: "card-depot", camera: { height: 9.5, offsetY: 1.8 } },
+  section: { id: "narrow", theme: "card-depot", camera: { height: 13, offsetY: 2.2 } },
   solids: [
     ground(0, 5),
     ground(5, 10, -1.2),
@@ -22,9 +22,8 @@ export const narrow: Stretch = {
     step(65, 67, -1.9, -3),
     step(67, 68, -0.8, -3),
     ground(68, 76),
-    // under the second card of the last row there is somewhere to land
-    shelf(77.4, 82, -2.6),
-    shelf(83.2, 85.2, -1.4),
+    // where the cards behind the big page lead, over everything
+    shelf(69.8, 72.8, 11.4),
     ground(86, 94),
   ],
   crumbles: [
@@ -37,13 +36,20 @@ export const narrow: Stretch = {
     card("card-up-2", 34.3, 1.8, 2),
     card("card-top", 41.4, 1.4, 3.3),
     card("card-top-2", 43.8, 1.4, 2.8),
+    // from the last shelf, for who does not go down: six in a row, each one higher
+    card("card-page-1", 50.6, 1.7, 4.2),
+    card("card-page-2", 53.8, 1.7, 5.3),
+    card("card-page-3", 57, 1.7, 6.5),
+    card("card-page-4", 60.2, 1.7, 7.7),
+    card("card-page-5", 63.4, 1.7, 8.9),
+    card("card-page-6", 66.6, 1.7, 10.1),
     card("card-plug", 56, 2.2),
     card("card-last-1", 77.4, 1.8),
     card("card-last-2", 80.2, 1.8, 0.3),
     card("card-last-3", 83.2, 1.6, 0.5),
   ],
-  veils: [{ id: "veil-under-card", x: 76.2, y: -4, w: 6, h: 3 }],
-  tokens: [{ id: "t-under-card", x: 77.9, y: -2.1 }],
+  veils: [{ id: "veil-page", x: 49.8, y: 3.9, w: 13.6, h: 8.4 }],
+  tokens: [{ id: "t-page", x: 72.2, y: 11.9 }],
   checkpoints: [
     { id: "narrow", x: 1.5, y: 0 },
     { id: "cards", x: 11.2, y: 0 },

@@ -95,7 +95,8 @@ export type Section = {
   toY?: number;
   theme: Theme;
   /** Framing hint: visible world height in meters and how far above the feet the camera looks. */
-  camera?: { height: number; offsetY: number };
+  /** `phoneY`: the same `offsetY` on a phone held sideways, where the buttons cover the lower corners. */
+  camera?: { height: number; offsetY: number; phoneY?: number };
 };
 
 /**

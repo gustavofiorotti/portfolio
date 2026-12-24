@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSim } from "../core/sim";
+import { JOURNEY } from "../levels/journey";
 import { FIRST_LEVEL } from "../levels/first";
 import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { moodAt, newMood, sectionsAt } from "./themes";
@@ -40,6 +41,22 @@ describe("game camera", () => {
           expect(y).toBeGreaterThan(rig.y + rig.offset - rig.height * 0.45);
         }
       }
+    }
+  });
+
+  it("shows the dock over the buttons on a phone held sideways", () => {
+    // game.css: 58 px of button, 8 of margin and half of the phone's own bar, 21
+    const [width, height, buttons] = [844, 390, 58 + 8 + 11];
+    for (const d of JOURNEY.docks!) for (let x = d.x; x <= d.x + d.n * d.w; x += d.w) {
+      const rig = newRig(), camera = newCamera();
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      follow(rig, gufi(x, d.y), JOURNEY, camera.aspect, 0.86, DT, true);
+      aim(camera, rig, 0, true);
+      // the lower edge of an icon at rest
+      expect(height - onScreen(camera, x, d.y - d.w, 0, width, height).y).toBeGreaterThan(buttons);
+      // and still room over him for the highest jump from the highest icon
+      expect(onScreen(camera, x, d.y + d.rise + 2.8, 0, width, height).y).toBeGreaterThan(0);
     }
   });
 

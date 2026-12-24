@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { GufiView, LevelData } from "../core/types";
+import type { GufiView, LevelData, Section } from "../core/types";
 import { ease } from "./spring";
 import { sectionsAt } from "./themes";
 
@@ -22,7 +22,8 @@ export const newRig = (): Rig => ({ x: 0, y: 0, height: HEIGHT, offset: OFFSET, 
 export function follow(rig: Rig, g: GufiView, level: LevelData, aspect: number, zoom: number, dt: number, cut: boolean) {
   const { a, b, k } = sectionsAt(level.sections, g.x, g.y);
   const height = THREE.MathUtils.lerp(a.camera?.height ?? HEIGHT, b.camera?.height ?? HEIGHT, k);
-  const offset = THREE.MathUtils.lerp(a.camera?.offsetY ?? OFFSET, b.camera?.offsetY ?? OFFSET, k) * zoom;
+  const above = (s: Section) => (zoom < 1 && s.camera?.phoneY !== undefined ? s.camera.phoneY : (s.camera?.offsetY ?? OFFSET) * zoom);
+  const offset = THREE.MathUtils.lerp(above(a), above(b), k);
   const tight = zoom < 1 ? THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(height, 9, 13), 9, 13, zoom, 0.75) : 1;
   const visible = Math.max(height * tight, MIN_WIDTH / aspect);
   if (g.grounded || cut) rig.ground = g.y;

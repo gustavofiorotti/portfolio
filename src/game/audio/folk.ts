@@ -20,10 +20,13 @@ export function flutter(s: Stage, out: AudioNode, at: number, scared = false) {
 const THROATS = [{ pitch: 290, mouth: 660 }, { pitch: 205, mouth: 500 }, { pitch: 430, mouth: 860 }];
 const throat = (who: number) => THROATS[Math.abs(who) % THROATS.length];
 
-/** peek: a question, half hidden. flee: a squeak and small feet going away. help: an effort, and "there!". glad: two notes together. */
+/**
+ * peek: a question, half hidden. flee: a squeak and small feet going away. `frozen`: seconds it stands there before it runs.
+ * help: an effort, and "there!". glad: two notes together.
+ */
 export type DraftMood = "peek" | "flee" | "help" | "glad";
 
-export function draft(s: Stage, out: AudioNode, at: number, who: number, mood: DraftMood) {
+export function draft(s: Stage, out: AudioNode, at: number, who: number, mood: DraftMood, frozen = 0.14) {
   const { pitch: p, mouth } = throat(who);
   switch (mood) {
     case "peek":
@@ -33,7 +36,7 @@ export function draft(s: Stage, out: AudioNode, at: number, who: number, mood: D
       say(s, out, { at, from: p * 1.3, top: p * 1.6, to: p * 1.2, len: 0.12, gain: 0.24, mouth: mouth * 1.2 });
       for (let i = 0; i < 9; i++) {
         const u = i / 9;
-        hiss(s, out, { at: at + 0.14 + i * 0.085, color: "pink", filter: "lowpass", freq: 1300 * (1 - u * 0.6), gain: 0.22 * (1 - u) ** 1.4, attack: 0.003, decay: 0.04 });
+        hiss(s, out, { at: at + frozen + i * 0.085, color: "pink", filter: "lowpass", freq: 1300 * (1 - u * 0.6), gain: 0.22 * (1 - u) ** 1.4, attack: 0.003, decay: 0.04 });
       }
       break;
     case "help":

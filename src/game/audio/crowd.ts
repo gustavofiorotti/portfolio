@@ -1,6 +1,8 @@
 import type { Extra, GameView, LevelData } from "../core/types";
+import { sparksAt, sparkTick } from "../render/spark-clock";
+import { spit } from "./electric";
 import { draft, flutter } from "./folk";
-import { near, sideOf } from "./loops";
+import { near, reachOf, sideOf } from "./loops";
 import { spot, vary, type Stage } from "./synth";
 import { sigh } from "./voices";
 
@@ -20,12 +22,21 @@ export function createCrowd(s: Stage, level: LevelData) {
   const extras = level.extras ?? [];
   const met = new Set<string>();
   const next = new Map<string, number>();
+  const wires = extras.filter((e) => e.kind === "cable-spark");
+  let tick = -1;
 
   return (view: GameView, now: number, hushed: boolean) => {
     const g = view.gufi;
+    if (sparkTick(view.time) !== tick) {
+      tick = sparkTick(view.time);
+      wires.forEach((e, seed) => {
+        const v = near(reachOf(e.x - g.x, e.y - g.y), 14);
+        if (v > 0.02 && sparksAt(seed, view.time)) spit(s, spot(s, { pan: sideOf(e.x - g.x), gain: v * 0.6, room: 0.5 }), now + 0.004);
+      });
+    }
     for (const e of extras) {
       const dx = e.x - g.x;
-      if (Math.abs(dx) > 14 || Math.abs(e.y - g.y) > 8) continue;
+      if (Math.abs(dx) > 14 || Math.abs(e.y - g.y) > 6) continue;
       const out = (gain: number) => spot(s, { pan: sideOf(dx), gain: gain * (0.35 + 0.65 * near(dx, 14)), room: 0.6 });
 
       const every = MURMUR[e.kind];
@@ -46,7 +57,7 @@ export function createCrowd(s: Stage, level: LevelData) {
           for (let i = 0; i < Math.min(4, e.count ?? 1); i++) flutter(s, out(1), at + i * vary(0.06, 0.16), true);
           break;
         case "cursor-follow": flutter(s, out(1), at); break;
-        case "draft-flee": draft(s, out(1), at, 0, "flee"); break;
+        case "draft-flee": draft(s, out(1), at, 0, "flee", 0.75); break;
         case "draft-cross": draft(s, out(0.5), at + 0.4, 2, "flee"); break;
         case "draft-peek": draft(s, out(0.8), at + 0.5, 1, "peek"); break;
         case "draft-help": draft(s, out(1), at + 0.3, 1, "help"); break;

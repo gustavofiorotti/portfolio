@@ -207,6 +207,18 @@ function moveBoxes(sim: Sim) {
   });
 }
 
+/** Pushes a box, and through it any other it runs into: two of them together must never close the way. */
+function shove(box: Box, distance: number, solids: readonly Rect[], boxes: readonly Box[]): number {
+  let free = sweep(box, "x", distance, solids);
+  for (const other of boxes) {
+    if (other === box) continue;
+    const gap = sweep(box, "x", free, [other]);
+    if (gap !== free) free = gap + shove(other, free - gap, solids, boxes);
+  }
+  box.x += free;
+  return free;
+}
+
 function moveGufi(sim: Sim, input: Input, pressed: boolean) {
   const solids = solidsOf(sim);
   const g = sim.view.gufi;
@@ -244,8 +256,7 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
     const box = sim.boxes.find((b) => overlaps(probe, b));
     if (box && !solids.some((s) => overlaps(probe, s))) {
       const rest = Math.min(Math.abs(wantedX - movedX), T.PUSH_SPEED * T.STEP) * dir;
-      const pushed = sweep(box, "x", rest, [...solids, ...sim.boxes.filter((b) => b !== box)]);
-      box.x += pushed;
+      const pushed = shove(box, rest, solids, sim.boxes);
       g.x += pushed;
       movedX += pushed;
       g.pushing = Math.abs(pushed) > 1e-6;

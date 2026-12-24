@@ -20,18 +20,20 @@ type Props = {
   dark: boolean;
   checkpoint: number;
   from: Spot | null;
+  /** The slow opening: where the light was, for him to go and see. */
+  light: { x: number; y: number } | null;
   /** False: getting ready behind the page, unseen. */
   running: boolean;
   /** The opening is over: the keys work. */
   ready: boolean;
   onPlace: () => void;
-  onMove: (gufi: Spot) => void;
+  onMove: (gufi: Spot, seconds: number) => void;
   onLand: () => void;
   onExit: () => void;
 };
 
 /** The game, over the whole home page. Esc pauses it; from the pause, or before it starts, one goes back. */
-export default function GameOverlay({ dark, checkpoint, from, running, ready, onPlace, onMove, onLand, onExit }: Props) {
+export default function GameOverlay({ dark, checkpoint, from, light, running, ready, onPlace, onMove, onLand, onExit }: Props) {
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -43,7 +45,7 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
     setDrawn(true);
     onPlace();
   };
-  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, running, ready, onPlace: place, onMove, onLand, onStatus: setStatus, onFail: onExit, onHome: onExit });
+  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, light, running, ready, onPlace: place, onMove, onLand, onStatus: setStatus, onFail: onExit, onHome: onExit });
 
   const upright = useUpright();
   const [stay, setStay] = useState(false);

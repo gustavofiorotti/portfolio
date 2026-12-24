@@ -9,6 +9,7 @@ import { gameAudio } from "../audio";
 import { bindKeyboard } from "../input/keyboard";
 import { createPresses, type Presses } from "../input/presses";
 import { JOURNEY } from "../levels/journey";
+import { PROWL_FLIES, SPITS } from "../render/prowl";
 import { createRenderer } from "../render";
 import { CLOSE_S, homeward, type Leaving } from "./home";
 import { readProgress, writeProgress, type Progress } from "./progress";
@@ -28,7 +29,9 @@ type Options = {
   /** The canvas has drawn its first frame. */
   onPlace: () => void;
   /** The opening: where he is on the screen now. */
-  onMove: (gufi: Spot) => void;
+  /** The slow opening goes and sees this spot first. */
+  light: { x: number; y: number } | null;
+  onMove: (gufi: Spot, seconds: number) => void;
   onLand: () => void;
   onStatus: (s: GameStatus) => void;
   /** It could not get ready. */
@@ -223,10 +226,18 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         } else if (home.swapped && trip.stage !== "closing") renderer.home(home.corner, trip.left);
       }
       if (arriving && !paused) {
-        const spot = renderer.arrive(from!, since);
+        const light = live.current.light ?? undefined;
+        const spot = renderer.arrive(from!, since, light);
+        const before = since;
         since += Math.min(dt, 0.05); // a hiccup must not make him jump ahead
-        live.current.onMove(spot);
-        if (!flying && Math.hypot(spot.x - from!.x, spot.y - from!.y) > 6) {
+        live.current.onMove(spot, since);
+        if (light) SPITS.forEach((at, i) => {
+          if (before < at && since >= at) {
+            gameAudio.cue("flicker");
+            if (i === 0) gameAudio.cue("startle");
+          }
+        });
+        if (!flying && (light ? since > PROWL_FLIES : Math.hypot(spot.x - from!.x, spot.y - from!.y) > 6)) {
           flying = true;
           gameAudio.cue("flight");
         }

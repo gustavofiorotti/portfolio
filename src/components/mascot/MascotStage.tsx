@@ -276,7 +276,7 @@ export function MascotStage() {
   }, [count, say, blowUp]);
   // ?jogo=abertura: straight to the opening, to review it
   useEffect(() => {
-    if (!shown || reviewed || new URLSearchParams(location.search).get("jogo") !== "abertura") return;
+    if (!shown || reviewed || !new URLSearchParams(location.search).get("jogo")?.startsWith("abertura")) return;
     reviewed = true;
     blowUp();
   }, [shown, blowUp]);

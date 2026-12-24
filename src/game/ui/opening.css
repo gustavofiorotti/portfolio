@@ -96,6 +96,14 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
   to { opacity: 1; }
 }
 
+/* the slow opening: what is left of the light, seen only by his own and by its sparks (Remains.tsx) */
+.game-remains { position: fixed; z-index: 101; width: 0; height: 0; pointer-events: none; --lit: 0; --spit: 0; --run: 0; --drop: 0px; }
+.game-remains > * { position: absolute; }
+.game-remains svg { left: -48px; top: -60px; opacity: var(--lit); }
+.game-remains i { width: 440px; height: 440px; left: -220px; top: -205px; opacity: calc(var(--spit) * 0.6); background: radial-gradient(circle, rgb(190 218 255 / 0.75), rgb(130 175 255 / 0.2) 30%, transparent 68%); }
+.game-remains b { width: 26px; height: 26px; left: -13px; top: 3px; opacity: var(--spit); background: radial-gradient(circle, #fff 12%, rgb(180 212 255 / 0.8) 34%, transparent 70%); }
+.game-remains u { width: 5px; height: 74px; left: -2.5px; top: -52px; opacity: var(--run); translate: 0 var(--drop); border-radius: 3px; background: linear-gradient(transparent, rgb(255 190 110 / 0.55) 70%, #fff3d8); box-shadow: 0 30px 22px -8px rgb(255 190 110 / 0.35); }
+
 /* the number of the place, for whoever is testing; never in production */
 .game-mark { position: absolute; z-index: 2; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); margin: 0; padding: 7px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; font: 600 14px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
 

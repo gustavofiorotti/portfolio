@@ -27,6 +27,7 @@ import { Puffs, motes } from "./particles";
 import { halo, Boxes, Meal, Tokens } from "./props";
 import { buildScenery } from "./scenery";
 import { BOWL, CUSHION_TOP, LAMP } from "./scenery/bobby-corner";
+import { DIVE, prowl, PROWL_ARRIVAL } from "./prowl";
 import { Rebuild } from "./rebuild";
 import { ShadowMap } from "./shadow";
 import { Sparks } from "./sparks";
@@ -126,7 +127,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const dark = new DarkFront();
   const front3 = new THREE.Vector3();
   /** The opening: set by `arrive` right before each `draw`, and the thud he lands with. */
-  let arriving: { from: Spot; seconds: number; left?: number } | null = null;
+  let arriving: { from: Spot; seconds: number; left?: number; light?: { x: number; y: number } } | null = null;
   let touchdown = false;
   const hung = new THREE.Vector3();
   const aura = new Aura();
@@ -256,6 +257,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     bobby.face(farFace, blink(time, 4));
   };
 
+  /** The slow opening: nothing of the game shows before he goes down to it. */
+  const lands = () => (arriving?.light ? THREE.MathUtils.smoothstep(arriving.seconds, DIVE + 0.6, DIVE + 1.6) : 1);
   const lightLamps = (joy: number, met: boolean) => {
     lamps.length = 0;
     for (const f of scenery.glows) {
@@ -267,7 +270,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     const near = tokens.nearest(gufi.center.x);
     if (near) lamps.push({ x: near.x, y: near.y, z: 0.5, reach: 1.9, color: EMBER, power: 0.5 });
     // the bit of light that came down with him, given back as the place wakes up
-    const carried = 1 - THREE.MathUtils.smoothstep(air.uLight.value, 0.25, 0.95);
+    const carried = (1 - THREE.MathUtils.smoothstep(air.uLight.value, 0.25, 0.95)) * lands();
     if (carried > 0) lamps.push({ x: gufi.center.x + 0.15, y: gufi.center.y + 0.75, z: gufi.group.position.z + 0.9, reach: 3.4, color: HIS, power: 1.5 * carried });
     lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: met ? 1.9 + joy * 1.5 : 1.5 });
     if (rebuild.lamp.power > 0.02) lamps.push({ ...rebuild.lamp.position, reach: 7, color: WARM, power: rebuild.lamp.power });
@@ -294,9 +297,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   /** Deep enough towards the lens to be in front of all the scenery. */
   const FRONT = 8;
   /** Puts him where the opening has him now, between the logo and the pose the game just gave him. */
-  const hang = (from: Spot, seconds: number, left?: number) => {
+  const hang = ({ from, seconds, left, light }: NonNullable<typeof arriving>) => {
     const to = onScreen(camera, g.x, g.y, GUFI_SIZE, size.width, size.height);
-    const f = left === undefined ? flight(from, to, seconds) : flightHome(from, to, left);
+    const f = left !== undefined ? flightHome(from, to, left) : light ? prowl(from, to, light, seconds, size.height) : flight(from, to, seconds);
     const z = FRONT * (1 - f.turn);
     hung.set((f.x / size.width) * 2 - 1, 1 - (f.y / size.height) * 2, 0.5).unproject(camera).sub(camera.position);
     hung.multiplyScalar((z - camera.position.z) / hung.z).add(camera.position);
@@ -317,13 +320,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   return {
     prepare: () => (preparing ??= prepare()),
     home(to, left) { arriving = { from: to, seconds: 0, left }; },
-    arrive(from: Spot, seconds: number) {
-      const over = still || seconds >= ARRIVAL;
+    arrive(from: Spot, seconds: number, light) {
+      const over = still || seconds >= (light ? PROWL_ARRIVAL : ARRIVAL);
       if (over && arriving) touchdown = !still;
-      arriving = over ? null : { from, seconds };
+      arriving = over ? null : { from, seconds, light };
       // before the first frame there is no camera yet, and he is still on the logo anyway
       const to = respawns >= 0 ? onScreen(camera, g.x, g.y, GUFI_SIZE, size.width, size.height) : from;
-      const { x, y, size: across } = over ? { ...to } : flight(from, to, seconds);
+      const { x, y, size: across } = over ? { ...to } : light ? prowl(from, to, light, seconds, size.height) : flight(from, to, seconds);
       return { x, y, size: across, landed: over };
     },
     // the opening lands the header's Gufi here: same framing as the first frame, on a camera of its own
@@ -445,11 +448,12 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       // the cables were hung for a wide screen: on a tall one they go up with its top edge
       front.position.y = Math.max(0, view.height - 18) / 2 + (camera.aspect < 1 ? 3 : 0);
       front.updateMatrixWorld();
-      if (arriving) hang(arriving.from, arriving.seconds, arriving.left);
+      if (arriving) hang(arriving);
       aura.draw(arriving !== null, dt);
       front3.copy(gufi.center).project(camera);
       curtain.draw(last ? last.shut : null, front3, camera.aspect, dt);
       air.uDawn.value.set((front3.x + 1) / 2, (front3.y + 1) / 2, camera.aspect, watched);
+      air.uDawn.value.y += (1 - lands()) * 2;
       if (back && wire) {
         // where the cable doubles back the dark changes sides, and thins out while it does
         const ahead = cable.at(back.front - 5).x - wire.x;

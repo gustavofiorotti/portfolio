@@ -7,8 +7,9 @@ import "./opening.css";
 import type { Spot } from "../core/types";
 import { fetchGame, gameArrived, setGamePhase, useGamePhase } from "./game-open";
 import { HeaderGufi } from "./HeaderGufi";
-import { lightSpot, type LightSpot } from "./light-spot";
+import { lightSpot, slowOpening, type LightSpot } from "./light-spot";
 import { headerCorner, movePool, Pool, type Corner } from "./Pool";
+import { moveRemains, Remains } from "./Remains";
 import { BLOWS, BREAK_S } from "./rip";
 
 // nothing of the game is downloaded until Bobby gets angry
@@ -19,7 +20,8 @@ const READY_MAX_MS = 45_000; // it came, but this phone is slow: it is on its wa
 
 /**
  * Opens the game over the home page: after Bobby breaks the light, or by address. ?jogo starts in the
- * dark; ?jogo=N starts lit at checkpoint N; ?jogo=abertura plays the opening (MascotStage).
+ * dark; ?jogo=N starts lit at checkpoint N; ?jogo=abertura plays the opening (MascotStage), and
+ * ?jogo=abertura-lenta the slower one, where he goes and sees what happened to the light.
  */
 export function GameGate() {
   const phase = useGamePhase();
@@ -28,12 +30,13 @@ export function GameGate() {
   const [corner, setCorner] = useState<Corner | null>(null);
   const [drawn, setDrawn] = useState(false);
   const pool = useRef<HTMLDivElement>(null);
+  const remains = useRef<HTMLDivElement>(null);
   const [broken, setBroken] = useState<LightSpot | null>(null);
   const [landed, setLanded] = useState(true);
 
   useEffect(() => {
     const value = new URLSearchParams(location.search).get("jogo");
-    if (value === null || value === "abertura") return;
+    if (value === null || value.startsWith("abertura")) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only known in the browser
     setCheckpoint(Math.max(0, Math.floor(Number(value)) || 0));
     setGamePhase("open");
@@ -68,7 +71,11 @@ export function GameGate() {
     setLanded(true);
   }, []);
   const place = useCallback(() => setDrawn(true), []);
-  const move = useCallback((now: Spot) => { if (start) movePool(pool.current, start, now); }, [start]);
+  const light = broken && slowOpening() ? broken : null;
+  const move = useCallback((now: Spot, seconds: number) => {
+    if (start) movePool(pool.current, start, now);
+    moveRemains(remains.current, light, now, seconds);
+  }, [start, light]);
   const exit = useCallback(() => {
     setGamePhase("idle");
     setCheckpoint(0);
@@ -110,10 +117,11 @@ export function GameGate() {
           WebGL: back to the page, which must survive it */}
       {phase !== "idle" && (
         <SceneBoundary onError={exit}>
-          <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} from={start} running={phase === "open"} ready={landed && phase === "open"} onPlace={place} onMove={move} onLand={land} onExit={exit} />
+          <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} from={start} light={light} running={phase === "open"} ready={landed && phase === "open"} onPlace={place} onMove={move} onLand={land} onExit={exit} />
         </SceneBoundary>
       )}
       {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={corner} drawn={drawn} gone={landed} />}
+      {light && corner && !landed && phase === "open" && <Remains ref={remains} at={light} />}
       {/* the 3D one takes over on the very spot, once the canvas has drawn him */}
       {start && !drawn && phase !== "idle" && <HeaderGufi from={start} towards={{ x: away.x / far, y: away.y / far }} />}
     </>

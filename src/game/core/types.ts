@@ -207,7 +207,7 @@ export type GameRenderer = {
    * drawn by the page, over the canvas, at the place returned here (his center and diameter now).
    * Once `landed`, it is not called again.
    */
-  arrive(from: Spot, seconds: number): Spot & { landed: boolean };
+  arrive(from: Spot, seconds: number, light?: { x: number; y: number }): Spot & { landed: boolean };
   /** The way back: he is `left` of the flight away from `to` (1 on the floor, 0 there). Before each draw, like `arrive`. */
   home(to: Spot, left: number): void;
 };

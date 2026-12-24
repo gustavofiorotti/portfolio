@@ -1,9 +1,11 @@
 import * as THREE from "three";
-import type { GameView, LevelData } from "../core/types";
+import type { Door, GameView, LevelData } from "../core/types";
 import type { AirUniforms } from "./air";
+import { Builder } from "./builder";
 import { extrasOf } from "./cast";
 import { Character } from "./character";
 import { blink, moveFace, newFace, type Face } from "./face";
+import { worldMaterial } from "./world-material";
 
 /**
  * The drafts: earlier versions of Bobby, never used, that he looks after in secret. They are only seen at the back,
@@ -11,9 +13,12 @@ import { blink, moveFace, newFace, type Face } from "./face";
  */
 type Kind = "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home";
 const CREAM = 0, GREY = 1, TINY = 2;
-const WHO: Record<Kind, number[]> = { "draft-flee": [CREAM], "draft-cross": [TINY], "draft-peek": [GREY], "draft-help": [GREY], "draft-run": [GREY, CREAM, TINY], "draft-home": [CREAM, TINY, GREY] };
+const WHO: Record<Kind, number[]> = { "draft-flee": [CREAM], "draft-cross": [TINY], "draft-peek": [GREY], "draft-help": [GREY], "draft-run": [GREY, CREAM, TINY], "draft-home": [TINY, CREAM, GREY] };
 /** How close Gufi is when each scene begins. */
-const REACH: Record<Kind, number> = { "draft-flee": 4.5, "draft-cross": 7, "draft-peek": 9, "draft-help": 4.2, "draft-run": 6, "draft-home": 9 };
+const REACH: Record<Kind, number> = { "draft-flee": 4.5, "draft-cross": 7, "draft-peek": 9, "draft-help": 4.7, "draft-run": 6, "draft-home": 9 };
+
+/** Those already standing there before anything happens: nobody comes out of nowhere. */
+const WAITING: readonly Kind[] = ["draft-flee", "draft-run"];
 
 /** The strip they live on, behind the path, and where they drop out of sight past its far edge. */
 const Z = -3.3;
@@ -21,6 +26,16 @@ const BEYOND = -7.5;
 
 export type Spot = { x: number; y: number; z: number; yaw: number; hop: number; mood: "calm" | "scared" | "happy"; seen: boolean };
 const smooth = (a: number, b: number, t: number) => THREE.MathUtils.smoothstep(t, a, b);
+
+/** The button the helper opens the door with: when he comes down on it, and how far it sinks. */
+const BUTTON = { lands: 1.4, top: 0.24, sinks: 0.14, r: 0.5 };
+/** How far down the button is, 0..1. */
+export const pressed = (t: number) => smooth(BUTTON.lands, BUTTON.lands + 0.08, t);
+
+/** Where each one sits by Bobby, from him, and how far from the wall: all on this side of the wire and of the empty bags. */
+const TABLE = [{ x: -2.55, z: -0.9 }, { x: -3.5, z: -1.4 }, { x: -4.9, z: -1.4 }];
+/** They come walking from out of sight, along the way Gufi came. */
+const FROM = -10, PACE = 3.3;
 
 /** Up from behind the far edge (`k` 0) to the strip (1), in one leap. */
 const climb = (k: number, floor: number) => ({ y: floor - 2.4 * (1 - k) * (1 - k) + Math.sin(Math.PI * k) * 0.9, z: BEYOND + (Z - BEYOND) * k });
@@ -46,7 +61,7 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
     case "draft-flee":
       // caught in the open: a jump, a look, and gone
       s.yaw = look;
-      s.mood = "scared";
+      s.mood = t > 0 ? "scared" : "calm";
       if (t < 0.75) s.hop = Math.sin(Math.min(1, t / 0.35) * Math.PI) * 0.5;
       else run(at.x, t - 0.75, 0.7, 5);
       break;
@@ -69,10 +84,13 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
       break;
     }
     case "draft-help": {
-      const k = smooth(0, 0.8, t) * (away === null ? 1 : 1 - smooth(1.2, 1.9, away));
+      const k = smooth(0, 0.7, t) * (away === null ? 1 : 1 - smooth(1.2, 1.9, away));
       Object.assign(s, climb(k, at.y));
-      // two jumps on the plate, and it stays there
-      s.hop = k > 0.99 && t < 2 ? Math.abs(Math.sin((t - 0.8) * 5.2)) * 0.45 * (t < 0.8 + (2 * Math.PI) / 5.2 ? 1 : 0) : 0;
+      // it comes up beside the button, then jumps on it with all its weight, and stays there
+      const over = Math.max(0, Math.min(1, (t - 0.8) / (BUTTON.lands - 0.8)));
+      s.x = at.x + 1.3 * (1 - over);
+      if (k > 0.99) s.y = at.y + over * BUTTON.top - pressed(t) * BUTTON.sinks;
+      s.hop = Math.sin(Math.PI * over) * 0.7;
       s.yaw = look;
       s.mood = away !== null ? "happy" : "calm";
       s.seen = k > 0.01;
@@ -80,25 +98,26 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
     }
     case "draft-run":
       run(at.x - n * 1.5, t - n * 0.12, 1.9 + n * 0.1, 5.2 - n * 0.25);
-      s.mood = "scared";
+      s.mood = t > 0 ? "scared" : "calm";
+      if (t <= 0) s.yaw = look;
       break;
     case "draft-home": {
       // one after another, each to its place at the table
-      const c = t - 0.8 - n * 1.1;
-      const k = smooth(0, 0.9, c);
-      Object.assign(s, climb(k, at.y));
-      s.x = at.x + [-2.9, 2.5, -4.1][n];
-      if (k >= 1) s.z = Z + smooth(0.9, 2, c) * 1.6;
-      s.hop = c > 0.9 ? Math.abs(Math.sin(c * 6 + n)) * (c < 2 ? 0.3 : 0.07) : 0;
-      s.yaw = n === 1 ? -0.7 : 0.7;
-      s.mood = c > 2 ? "happy" : "calm";
+      const c = t - 0.4 - n * 0.8;
+      const lasts = (TABLE[n].x - FROM) / PACE;
+      const k = Math.max(0, Math.min(1, c / lasts));
+      s.x = at.x + FROM + (TABLE[n].x - FROM) * (1 - (1 - k) ** 1.4);
+      s.z = TABLE[n].z;
+      s.hop = c > 0 ? Math.abs(Math.sin(c * 6 + n)) * (k < 1 ? 0.24 : 0.07) : 0;
+      s.yaw = k < 1 ? 1.05 : 0.7;
+      s.mood = k >= 1 ? "happy" : "calm";
       s.seen = c > 0;
     }
   }
   return s;
 }
 
-type Scene = { x: number; y: number; kind: Kind; who: number[]; /** He is through past here. */ past: number; t: number | null; away: number | null };
+type Scene = { x: number; y: number; kind: Kind; /** The door it opens, for who helps. */ door: number; button: THREE.Object3D | null; who: number[]; /** He is through past here. */ past: number; t: number | null; away: number | null };
 
 export class Drafts {
   readonly group = new THREE.Group();
@@ -106,11 +125,13 @@ export class Drafts {
   private readonly faces: Face[] = [];
   private readonly yaws: number[] = [];
   private readonly scenes: Scene[];
+  private readonly things: THREE.Mesh[] = [];
 
   constructor(level: LevelData, air: AirUniforms, strands: number, light = false) {
     this.scenes = extrasOf(level, "draft-flee", "draft-cross", "draft-peek", "draft-help", "draft-run", "draft-home").map(({ x, y, kind }) => {
-      const way = kind === "draft-help" ? level.doors.find((d) => d.opensNear !== undefined && Math.abs(d.x - x) < 8) : undefined;
-      return { x, y, kind, who: WHO[kind], past: way ? way.x + way.w + 0.6 : x, t: null, away: null };
+      const door = kind === "draft-help" ? level.doors.findIndex((d) => d.opensNear !== undefined && Math.abs(d.x - x) < 8) : -1;
+      const way = level.doors[door];
+      return { x, y, kind, door, button: way ? this.button(x, y, way, air) : null, who: WHO[kind], past: way ? way.x + way.w + 0.6 : x, t: null, away: null };
     });
     if (!this.scenes.length) return;
     const looks = [
@@ -129,26 +150,49 @@ export class Drafts {
     }
   }
 
+  /** A big button on the floor with its wire up to the door. Returns the part that sinks. */
+  private button(x: number, y: number, door: Door, air: AirUniforms) {
+    const material = worldMaterial(air, 6);
+    const base = new Builder()
+      .cylinder(BUTTON.r + 0.16, 0.1, { color: "#34383c", shine: 0.6, wear: 0.8 }, { x, y: y + 0.05, z: Z }, BUTTON.r + 0.1, 28)
+      .cable([x - BUTTON.r, y + 0.06, Z], [door.x + door.w / 2, y + 0.06, -1.6], 0, 0.045, { color: "#4d2c1b", wear: 0.6 })
+      .cable([door.x + door.w / 2, y + 0.06, -1.6], [door.x + door.w / 2, y + door.h, -1.4], 0, 0.045, { color: "#4d2c1b", wear: 0.6 });
+    const cap = new Builder().cylinder(BUTTON.r, 0.2, { color: "#c4472f", glow: 0.55, shine: 0.7, wear: 0.4 }, { y: BUTTON.top - 0.1 }, BUTTON.r * 0.92, 28);
+    const [still, moves] = [base, cap].map((b) => new THREE.Mesh(b.build(), material));
+    moves.position.set(x, y, Z);
+    this.things.push(still, moves);
+    this.group.add(still, moves);
+    return moves;
+  }
+
   draw(next: GameView, time: number, dt: number, cut: boolean, still: boolean) {
     const g = next.gufi;
     for (const c of this.who) c.group.visible = false;
     for (const s of this.scenes) {
       // sent back before it: the scene is still to come
       if (cut && s.t !== null && s.t < 12) s.t = s.away = null;
-      const ready = s.kind === "draft-home" ? next.bobby.mood !== "sad" : Math.abs(g.y - s.y) < 6 && Math.abs(g.x - s.x) < REACH[s.kind];
-      if (s.t === null) {
-        if (!ready || g.dead) continue;
-        s.t = 0;
+      const far = Math.abs(g.x - s.x);
+      const ready =
+        s.kind === "draft-home" ? next.bobby.mood !== "sad"
+        : s.kind === "draft-run" ? next.dark !== null && far < 14
+        : Math.abs(g.y - s.y) < 6 && far < REACH[s.kind];
+      if (s.t === null && ready && !g.dead) s.t = 0;
+      if (s.t === null && !WAITING.includes(s.kind)) {
+        if (s.button) s.button.position.y = s.y;
+        continue;
       }
-      s.t += dt;
+      if (s.t !== null) s.t += dt;
+      // he walked off before the door opened: it waits beside the button for him to come back
+      if (s.door >= 0 && next.doors[s.door].open === 0 && far > REACH[s.kind] && s.t !== null) s.t = Math.min(s.t, 0.8);
+      if (s.button) s.button.position.y = s.y - pressed(still ? 60 : s.t!) * BUTTON.sinks;
       const done = s.kind === "draft-peek" ? Math.abs(g.x - s.x) < 2.4 : s.kind === "draft-help" && g.x > s.past;
       if (s.away !== null) s.away += dt;
       else if (done) s.away = 0;
-      if (Math.abs(g.x - s.x) > 24) continue;
+      if (far > 24) continue;
       // no running about with reduced motion: those who stay are simply there
       if (still && (s.kind === "draft-flee" || s.kind === "draft-cross" || s.kind === "draft-run")) continue;
       s.who.forEach((id, n) => {
-        const p = act(s.kind, s, n, still ? 60 : s.t!, still ? null : s.away, g.x);
+        const p = act(s.kind, s, n, still ? 60 : (s.t ?? 0), still ? null : s.away, g.x);
         if (!p.seen) return;
         const c = this.who[id];
         this.yaws[id] += (p.yaw - this.yaws[id]) * (1 - Math.exp(-10 * dt));
@@ -164,5 +208,9 @@ export class Drafts {
 
   dispose() {
     for (const c of this.who) c.dispose();
+    for (const m of this.things) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
   }
 }

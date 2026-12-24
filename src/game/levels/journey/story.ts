@@ -19,8 +19,14 @@ const STORY: Record<string, Sign[]> = {
   descent: [["cable-spark", 24, 3.4], ["draft-peek", 32, -4.5], ["lamp", 52, -9]],
   ducts: [["cursor-wind", 9.4, 0, 3], ["cursor-wind", 25.5, -2, 4], ["cable-spark", 112, 3], ["lamp", 118, 0]],
   hoist: [["cursor-asleep", 4, 0, 3], ["draft-peek", 40, 0], ["cable-spark", 51, 4], ["fur-scrap", 65, 0], ["lamp", 69, 0], ["bowl", 70, 0]],
-  dark: [["cursor-flee", 10, 0, 5], ["lamp", 53, 0], ["cursor-light", 53, 1.6, 4], ["draft-run", 56.6, 0], ["lamp", 101, 0], ["cursor-light", 101, 1.6, 5]],
+  dark: [["cursor-flee", 10, 0, 5], ["lamp", 53, 0], ["cursor-light", 53, 1.6, 4], ["draft-run", 65, 0], ["lamp", 101, 0], ["cursor-light", 101, 1.6, 5]],
   quiet: [["niche", 15, 0], ["cursor-follow", 19, 0]],
+  homeward: [
+    ["punch-mark", 4, 0], ["lamp", 9, 0], ["bowl", 9.9, 0], ["cursor-asleep", 12, 0, 2],
+    ["fur-scrap", 16, -1], ["lamp", 19, -1], ["bowl", 19.9, -1],
+    ["lamp", 27.5, -2], ["bowl", 28.4, -2], ["fur-scrap", 32.5, -3],
+    ["lamp", 34.8, -3], ["bowl", 35.7, -3], ["cursor-light", 34.8, -1.4, 3], ["lamp", 40.8, -3], ["bowl", 41.7, -3],
+  ],
   "bobby-corner": [["lamp", 9.6, 0], ["draft-home", 11.5, 0], ["cursor-home", 11.5, 2, 6]],
 };
 

@@ -5,7 +5,7 @@ const SIZE = { w: 1.2, h: 1.2 };
 /** Four boxes' worth of ideas: a step, a drop, a pair that needs each other, a weight. */
 export const depot: Stretch = {
   width: 106,
-  section: { id: "card-depot", theme: "card-depot", camera: { height: 13, offsetY: 2.2 } },
+  section: { id: "card-depot", theme: "card-depot", camera: { height: 9.5, offsetY: 2.2 } },
   solids: [
     ground(0, 25),
     // out of reach, unless the box is taken back the way he came; and from there, up and further back

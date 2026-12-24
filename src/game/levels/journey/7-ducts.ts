@@ -3,7 +3,7 @@ import { ground, shelf, step, wall, type Stretch } from "./stretch";
 /** Warm air and lifts: up over a wall, across a hole, past the stop, and one lift that has to be sent. */
 export const ducts: Stretch = {
   width: 122,
-  section: { id: "ducts", theme: "fuse-room", camera: { height: 14, offsetY: 3 } },
+  section: { id: "ducts", theme: "fuse-room", camera: { height: 11, offsetY: 2.6 } },
   solids: [
     // 1. the wind does the climbing
     ground(0, 22),

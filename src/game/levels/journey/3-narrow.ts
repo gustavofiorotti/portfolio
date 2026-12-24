@@ -5,7 +5,7 @@ const card = (id: string, x: number, w: number, top = 0) => ({ id, x, y: top - 0
 /** Cards that give way: over a dip, in a row, going up, and one where falling is the way on. */
 export const narrow: Stretch = {
   width: 94,
-  section: { id: "narrow", theme: "card-depot", camera: { height: 13, offsetY: 2.2 } },
+  section: { id: "narrow", theme: "card-depot", camera: { height: 9.5, offsetY: 1.9 } },
   solids: [
     ground(0, 5),
     ground(5, 10, -1.2),

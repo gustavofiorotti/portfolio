@@ -91,3 +91,21 @@ it("the box dropped from the shelf leaves room behind it, even pushed back under
   expect(box().y).toBe(0);
   p.jump(p.x, 36.4).stand(35.4).push("box-shelf", 43.8);
 });
+
+/** The same, measured from the act's own floor. */
+const inside = (id: string, checkpoint: string) => {
+  const act = ACTS.find((a) => a.section.id === id)!;
+  return Object.assign(at(alone(id), checkpoint), { base: originsOf(ACTS)[ACTS.indexOf(act)].y });
+};
+
+it("the box of the well, pushed back against its lip, can still be taken to the left", () => {
+  const p = inside("well", "well-box");
+  p.jump(20.4, 18.8).jump(p.x, 16.8).run(15.4).stand(15.2).push("box-left", 18.18);
+  p.jump(p.x, 18.8).run(20).stand(20.5).jump(20.4, 19.9, 0.1).push("box-left", 12.02);
+});
+
+it("the box that comes down keeps room behind it, even pushed back to the end", () => {
+  const p = inside("descent", "descent-box");
+  p.push("box-descent", 4.8).run(5).stand(3.1).push("box-descent", 12).jump(p.x, 12.6).run(15).push("box-descent", 3.82);
+  p.jump(p.x, 4.4).wind("fan-descent").until(() => !p.blows("fan-descent")).stand(3.2).push("box-descent", 26);
+});

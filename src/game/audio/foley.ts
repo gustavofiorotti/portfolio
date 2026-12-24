@@ -37,7 +37,8 @@ export function jump(s: Stage, out: AudioNode, at: number) {
 /** The harder he falls the lower, longer and louder. */
 export function land(s: Stage, out: AudioNode, at: number, floor: Floor, speed: number) {
   const f = floorOf(floor);
-  const k = clamp((speed - 1.5) / 12, 0.08, 1);
+  // an everyday jump lands at 10 m/s: the real weight is kept for the great falls
+  const k = clamp(((speed - 1.5) / 14.5) ** 1.6, 0.06, 1);
   const body = f.body * (1 - k * 0.32);
   tone(s, out, { at, freq: body * 1.9, to: body * 0.55, glide: 0.09, gain: 0.2 + k * 0.42, decay: 0.12 + k * 0.17 });
   hiss(s, out, { at, color: "brown", filter: "lowpass", freq: 420 + k * 500, gain: 0.25 + k * 0.6, decay: 0.09 + k * 0.12 });

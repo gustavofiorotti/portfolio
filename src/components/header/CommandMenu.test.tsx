@@ -7,6 +7,7 @@ import pt from "@/messages/pt.json";
 import { CommandMenu } from "./CommandMenu";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/sound/engine", () => ({ createEngine: () => ({ play() {}, mute() {}, hush() {} }) }));
 
 function setup(platform: string, finePointer: boolean, locale: "pt" | "en" = "pt") {
   vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
@@ -123,6 +124,8 @@ describe("CommandMenu", () => {
   it("turns the sounds on and off right below the light, and finds them by \"som\"", async () => {
     localStorage.removeItem("game-muted");
     setup("MacIntel", true);
+    // the label follows what is heard, so the audio has to run
+    vi.stubGlobal("AudioContext", class { state = "running"; async resume() {} async suspend() {} });
     const openMenu = () => act(async () => fireEvent.click(screen.getByRole("button", { name: /Abrir menu de comandos/ })));
     await openMenu();
     const labels = screen.getAllByRole("option").map((o) => o.textContent ?? "");
@@ -130,6 +133,7 @@ describe("CommandMenu", () => {
     await act(async () => fireEvent.change(screen.getByPlaceholderText("O que você procura?"), { target: { value: "som" } }));
     await act(async () => fireEvent.click(screen.getByRole("option", { name: "Ligar os sons" })));
     expect(localStorage.getItem("game-muted")).toBe("0");
+    await act(() => new Promise<void>((r) => setTimeout(r, 30)));
     await openMenu();
     await act(async () => fireEvent.click(screen.getByRole("option", { name: "Desligar os sons" })));
     expect(localStorage.getItem("game-muted")).toBe("1");

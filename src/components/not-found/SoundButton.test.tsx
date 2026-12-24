@@ -1,23 +1,90 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pt from "@/messages/pt.json";
-import { SoundButton } from "./SoundButton";
 
-describe("SoundButton", () => {
+const played: string[] = [];
+vi.mock("@/lib/sound/engine", () => ({ createEngine: () => ({ play: (n: string) => played.push(n), mute: () => {}, hush: () => {} }) }));
+
+class FakeContext {
+  state = "suspended";
+  resume() {
+    this.state = "running";
+    return Promise.resolve();
+  }
+  suspend() {
+    this.state = "suspended";
+    return Promise.resolve();
+  }
+}
+
+const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 30)));
+/** The audio belongs to the page: each test opens a new one. */
+const open = async () => {
+  vi.resetModules();
+  const { SoundButton } = await import("./SoundButton");
+  render(<SoundButton text={pt.notFound} />);
+  await settle();
+  const button = screen.getByRole("button", { name: "Sons" });
+  return {
+    shown: () => button.getAttribute("aria-pressed"),
+    offers: () => button.title,
+    // the audio wakes between the press and the click, as in a browser
+    press: async () => {
+      fireEvent.pointerDown(button);
+      await settle();
+      fireEvent.click(button);
+      await settle();
+    },
+  };
+};
+
+describe("the 404's sound button shows what is heard", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    played.length = 0;
+    vi.stubGlobal("AudioContext", FakeContext);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
-    localStorage.clear();
   });
 
-  it("starts off, turns the sounds on and off, and says which", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false }));
-    render(<SoundButton text={pt.notFound} />);
-    const button = screen.getByRole("button", { name: "Sons" });
-    expect([button.getAttribute("aria-pressed"), button.title]).toEqual(["false", "Ligar os sons"]);
-    act(() => void fireEvent.click(button));
-    expect([button.getAttribute("aria-pressed"), button.title]).toEqual(["true", "Desligar os sons"]);
-    act(() => void fireEvent.click(button));
-    expect(button.getAttribute("aria-pressed")).toBe("false");
+  it("new visitor: off, and only the button turns it on", async () => {
+    const { shown, offers, press } = await open();
+    expect(offers()).toBe("Ligar os sons");
+    fireEvent.pointerDown(document.body);
+    await settle();
+    expect(shown()).toBe("false");
+    await press();
+    expect(shown()).toBe("true");
+    expect(offers()).toBe("Desligar os sons");
+    await press();
+    expect(shown()).toBe("false");
+    expect(localStorage.getItem("game-muted")).toBe("1");
+  });
+
+  it("sounds chosen on an earlier visit: off until the first click anywhere", async () => {
+    localStorage.setItem("game-muted", "0");
+    const { shown, press } = await open();
+    expect(shown()).toBe("false");
+    fireEvent.pointerDown(document.body);
+    await settle();
+    expect(shown()).toBe("true");
+    fireEvent.click(document.body);
+    await settle();
+    await press();
+    expect(shown()).toBe("false");
+  });
+
+  it("and when that first click is on the button, it turns on instead of muting", async () => {
+    localStorage.setItem("game-muted", "0");
+    const { shown, press } = await open();
+    await press();
+    expect(shown()).toBe("true");
+    expect(played).toEqual(["on"]);
+    expect(localStorage.getItem("game-muted")).toBe("0");
+    await press();
+    expect(shown()).toBe("false");
   });
 });

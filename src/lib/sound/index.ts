@@ -9,6 +9,7 @@ import type { Sound } from "./recipes";
  */
 const KEY = "game-muted";
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
+const PRESSES = ["pointerdown", "keydown"] as const;
 const MOVES = ["pointermove", "pointerdown", "keydown", "scroll"] as const;
 /** The second is cmdk's own: Enter on an item of the ⌘K menu, which is not a click. */
 const CLICKS = ["click", "cmdk-item-select"] as const;
@@ -39,6 +40,8 @@ let idle: ReturnType<typeof setTimeout> | undefined;
 let waiting: Wanted[] = [];
 let movedAt = 0;
 let answered = false; // something played since the last click
+let started = false; // the audio has run on this page: from here on, sounds do come out
+let waking = false; // this press found the sounds chosen but not started yet
 
 /** Read live, not cached: the game may have changed it on this same page. */
 export function soundOn(): boolean {
@@ -50,6 +53,11 @@ export function soundOn(): boolean {
   }
 }
 
+/** Whether sounds come out now. Chosen on an earlier visit, they still wait for the first gesture. */
+const heard = () => started && soundOn();
+
+const changed = () => listeners.forEach((l) => l());
+
 function rest(after: number) {
   clearTimeout(idle);
   idle = setTimeout(() => void ctx?.suspend().catch(() => {}), after);
@@ -57,6 +65,10 @@ function rest(after: number) {
 
 function flush() {
   if (!engine || ctx?.state !== "running") return;
+  if (!started) {
+    started = true;
+    changed();
+  }
   const now = performance.now();
   for (const { name, amount, at } of waiting) {
     if (now - at <= (name === "on" ? ANSWER_LATE_MS : LATE_MS)) engine.play(name, amount);
@@ -129,8 +141,14 @@ const moved = () => {
   movedAt = performance.now();
 };
 
+/** Before `gesture` starts the audio: the click that ends this press must not take it for a choice to mute. */
+const pressed = () => {
+  waking = soundOn() && !started;
+};
+
 /** Every button clicks. It waits for the button's own answer to the click, which wins. */
 function click(e: Event) {
+  setTimeout(() => (waking = false));
   const button = e.target instanceof Element ? e.target.closest(CLICKABLE) : null;
   if (!button || button.matches(SWITCHES) || button.closest(GAME)) return;
   answered = false;
@@ -145,7 +163,7 @@ export function setSound(on: boolean) {
   try {
     localStorage.setItem(KEY, on ? "0" : "1");
   } catch {}
-  listeners.forEach((l) => l());
+  changed();
   if (on) {
     gesture();
     engine?.mute(false);
@@ -157,6 +175,13 @@ export function setSound(on: boolean) {
   }
 }
 
+/** For the sound buttons: what the visitor saw when pressing decides, and it returns the new choice. */
+export function toggleSound(): boolean {
+  const on = waking || !heard();
+  setSound(on);
+  return on;
+}
+
 /** Follows the visitor's gestures, for who comes back with the sounds on. Returns the cleanup. */
 export function armSound(): () => void {
   if (soundOn()) load();
@@ -165,11 +190,13 @@ export function armSound(): () => void {
     if (document.hidden) rest(0);
   };
   moved();
+  PRESSES.forEach((p) => window.addEventListener(p, pressed, options));
   GESTURES.forEach((g) => window.addEventListener(g, gesture, options));
   MOVES.forEach((m) => window.addEventListener(m, moved, options));
   CLICKS.forEach((c) => window.addEventListener(c, click, options));
   document.addEventListener("visibilitychange", hidden);
   return () => {
+    PRESSES.forEach((p) => window.removeEventListener(p, pressed, options));
     GESTURES.forEach((g) => window.removeEventListener(g, gesture, options));
     MOVES.forEach((m) => window.removeEventListener(m, moved, options));
     CLICKS.forEach((c) => window.removeEventListener(c, click, options));
@@ -186,4 +213,5 @@ function subscribe(onChange: () => void) {
   };
 }
 
-export const useSound = () => useSyncExternalStore(subscribe, soundOn, () => false);
+/** What the sound buttons show: on only while sounds do come out. */
+export const useSound = () => useSyncExternalStore(subscribe, heard, () => false);

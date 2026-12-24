@@ -8,7 +8,7 @@ import { CONTACT, SOCIAL_LINKS, type SocialId } from "@/lib/contact";
 import { categoryKeywords, plain, searchScore } from "./command-search";
 import { copyText } from "@/lib/copy";
 import { smoothScrollTo } from "@/lib/motion-utils";
-import { setSound, useSound } from "@/lib/sound";
+import { toggleSound, useSound } from "@/lib/sound";
 import { toggleTheme, useTheme } from "@/lib/theme-client";
 import { celebrate } from "@/components/mascot/gufi-happy";
 import { showToast } from "@/components/ui/Toast";
@@ -170,8 +170,7 @@ export function CommandMenu() {
               label={sound ? t("soundOff") : t("soundOn")}
               keywords={SOUND_WORDS}
               onSelect={run(() => {
-                setSound(!sound);
-                showToast(sound ? t("soundIsOff") : t("soundIsOn"));
+                showToast(toggleSound() ? t("soundIsOn") : t("soundIsOff"));
               })}
             />
           </Group>

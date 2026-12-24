@@ -4,7 +4,7 @@ import { ambient, play } from "@/lib/sound";
 import { NotFoundScene } from "./NotFoundScene";
 import { ASLEEP_MS } from "./useSnore";
 
-vi.mock("@/lib/sound", () => ({ play: vi.fn(), ambient: vi.fn(), hush: vi.fn(), armSound: () => () => {}, setSound: vi.fn(), useSound: () => true }));
+vi.mock("@/lib/sound", () => ({ play: vi.fn(), ambient: vi.fn(), hush: vi.fn(), armSound: () => () => {}, toggleSound: vi.fn(), useSound: () => true }));
 const count = (fn: typeof play, name: string) => vi.mocked(fn).mock.calls.filter(([n]) => n === name).length;
 
 describe("the 404's flashlight, heard", () => {

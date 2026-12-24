@@ -6,7 +6,7 @@ import { EndScreen } from "./EndScreen";
 
 afterEach(cleanup);
 
-it.each([[0, 0], [5, 5], [12, 12]])("shows a whole biscuit for each token he brought (%i)", (tokens, lit) => {
+it.each([[0, 0], [5, 5], [12, 12]])("lights one star for each token he brought (%i)", (tokens, lit) => {
   const { container } = render(
     <NextIntlClientProvider locale="pt" messages={pt} timeZone="America/Sao_Paulo">
       <EndScreen tokens={tokens} total={12} onAgain={() => {}} onExit={() => {}} />

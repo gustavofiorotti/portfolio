@@ -20,7 +20,7 @@ import { PhoneStage } from "./PhoneStage";
 import { DESKTOP_PPU, setPPU } from "./ppu";
 import { afterIntro, savesData, SceneBoundary } from "./stage-support";
 import { useComeback } from "./use-comeback";
-import { breakLight, preloadGame, setGamePhase } from "@/game/ui/game-open";
+import { breakLight, preloadGame, whenTouched, setGamePhase } from "@/game/ui/game-open";
 
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
@@ -278,6 +278,9 @@ export function MascotStage() {
   useEffect(() => {
     if (!shown || reviewed || !new URLSearchParams(location.search).get("jogo")?.startsWith("abertura")) return;
     reviewed = true;
+    preloadGame();
+    // no browser lets a page make a sound before a click: the link waits for one (GameGate asks for it)
+    if (navigator.userActivation?.hasBeenActive === false) return whenTouched(blowUp);
     blowUp();
   }, [shown, blowUp]);
 

@@ -139,6 +139,11 @@ export class Puffs {
     }
   }
 
+  /** What falls from a bite, down and towards us. */
+  crumbs(now: number, x: number, y: number, z: number, n: number) {
+    for (let i = 0; i < n; i++) this.emit(now, x, y, z, (this.rnd() - 0.5) * 1.8, 0.3 + this.rnd() * 1.1, this.rnd() * 0.5, 0.45 + this.rnd() * 0.35, 0.045 + this.rnd() * 0.04, 1);
+  }
+
   dispose() {
     this.points.geometry.dispose();
     this.points.material.dispose();

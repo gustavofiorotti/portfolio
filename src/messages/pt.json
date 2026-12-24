@@ -301,6 +301,7 @@
     }
   },
   "game": {
+    "begin": "Clique para ver a abertura com som",
     "title": "Jogo do Gufi",
     "exit": "Sair",
     "left": "Andar para a esquerda",
@@ -314,7 +315,10 @@
     "leave": "Voltar ao site",
     "mute": "Desligar o som",
     "unmute": "Ligar o som",
-    "walkHint": "Setas ou A e D para andar; espaço, W ou seta para cima para pular",
+    "leftHint": "Seta para a esquerda ou A: voltar",
+    "rightHint": "Seta para a direita ou D: andar",
+    "doLeft": "Voltar",
+    "doRight": "Andar",
     "jumpHint": "Espaço, W ou seta para cima para pular",
     "dinner": "{tokens, plural, =0 {} one {E jantou o token que você achou.} other {E jantou os {tokens} tokens que você achou.}}",
     "dinnerAll": "E jantou todos os tokens que existiam.",

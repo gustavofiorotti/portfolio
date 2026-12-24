@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { POUR_FLIES, reunionOf } from "../core/reunion";
+import { BITES, mouthfuls, POUR_FLIES, RAISED, reunionOf, toMouth } from "../core/reunion";
 import type { GameView, LevelData, Rect } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
@@ -177,37 +177,79 @@ export function starMark(b: Builder, r: number, paint: Paint, at: { x: number; y
 
 const TAKE = 0.55; // seconds a taken token flies to Gufi
 
-/** What Gufi brought, poured into Bobby's bowl one by one, and then eaten: a star for each token taken. */
+/**
+ * What Gufi brought: a star for each token taken. Poured into Bobby's bowl one by one; then he picks
+ * them out again, holds each before his mouth and bites it away, with crumbs; what is left after a few
+ * he tips in all at once.
+ */
 export class Meal {
   readonly group = new THREE.Group();
   private readonly geometry = star();
-  constructor(private readonly at: THREE.Vector3, count: number, material: THREE.Material) {
+  /** Bites already heard of, token by token: each one drops its crumbs once. */
+  private readonly bitten: number[];
+  /** Behind the one he holds: it is of his own colour, and would be lost on his fur. */
+  private readonly shine: ReturnType<typeof halo>;
+  constructor(private readonly at: THREE.Vector3, private readonly mouth: THREE.Vector3, count: number, material: THREE.Material, air: AirUniforms) {
     for (let i = 0; i < count; i++) this.group.add(new THREE.Mesh(this.geometry, material));
+    this.bitten = new Array(count).fill(0);
+    this.shine = halo(air, "#ffe6b8", 1);
+    this.shine.material.uniforms.uGain.value = 0.85;
+    this.shine.visible = false;
+    this.group.add(this.shine);
   }
   draw(view: GameView, from: THREE.Vector3, puffs: Puffs, time: number, still: boolean) {
     const n = view.tokens.filter((t) => t.taken).length;
     const { since } = view.bobby;
     const r = reunionOf(n);
-    this.group.children.forEach((m, i) => {
+    const eats = mouthfuls(n);
+    const { lerp } = THREE.MathUtils;
+    this.shine.visible = false;
+    this.group.children.slice(0, -1).forEach((m, i) => {
       const k = (since - r.pour - i * r.gap) / POUR_FLIES;
-      // the last one in is the first to go
-      const bitten = since > r.eat + ((n - i) / (n + 0.5)) * (r.eaten - r.eat);
-      const was = m.visible;
-      m.visible = since >= 0 && i < n && k > 0 && !bitten;
-      if (was && bitten && !still) puffs.sparks(time, this.at.x, this.at.y + 0.4, 3, 1.2);
-      if (!m.visible) return;
+      m.visible = since >= 0 && i < n && k > 0;
+      if (!m.visible) return void (this.bitten[i] = 0);
       const a = i * 2.4, e = Math.min(1, k);
       const slot = { x: this.at.x + Math.cos(a) * 0.17, y: this.at.y + 0.13 + (i % 9) * 0.03, z: this.at.z + Math.sin(a) * 0.13 };
-      const { lerp } = THREE.MathUtils;
       // out of his fur, up over the rim, and in; it settles with a small bounce
       const settle = k > 1 && k < 1.5 ? Math.sin((k - 1) * 2 * Math.PI) * 0.05 : 0;
       m.position.set(lerp(from.x, slot.x, e), lerp(from.y, slot.y, e * e) + Math.sin(e * Math.PI) * 0.75 + settle, lerp(0.3, slot.z, e));
       m.rotation.set(lerp(0.25, -1.1 + (i % 2) * 0.5, e), a + (1 - e) * 7, 0);
       m.scale.setScalar(lerp(0.25, 0.62, Math.min(1, e * 2.5)) + Math.sin(e * Math.PI) * 0.18);
+
+      // the last one in is on top: the first to go
+      const { at, held } = eats[n - 1 - i];
+      const t = since - r.eat - at;
+      if (t < 0) return;
+      const there = toMouth(held);
+      const bites = t < there ? 0 : held ? BITES.filter((b) => t >= there + b).length : BITES.length;
+      if (bites > this.bitten[i] && !still) puffs.crumbs(time, this.mouth.x, this.mouth.y - 0.05, this.mouth.z + 0.2, held ? 9 : 4);
+      this.bitten[i] = bites;
+      if (bites === BITES.length) return void (m.visible = false);
+      const { smoothstep } = THREE.MathUtils;
+      // up over his head, whole, for a moment; then to his mouth, where every bite takes a third of it
+      const lift = held ? smoothstep(t, 0, RAISED[0]) : 0;
+      const down = smoothstep(t, held ? RAISED[1] : 0, there);
+      const high = { x: this.mouth.x - 0.12, y: this.mouth.y + 1.15, z: this.mouth.z };
+      const pushed = bites ? Math.max(0, 0.09 - (t - there - BITES[bites - 1])) * 1.4 : 0;
+      m.position.set(
+        lerp(lerp(slot.x, high.x, lift), this.mouth.x, down),
+        lerp(lerp(slot.y, high.y, lift), this.mouth.y, down) + (held ? 0 : Math.sin(down * Math.PI) * 0.7),
+        lerp(lerp(slot.z, high.z, lift) + Math.sin(lift * Math.PI) * 0.5, this.mouth.z + 0.26, down) - pushed,
+      );
+      const flat = Math.max(lift, down);
+      m.rotation.set(lerp(m.rotation.x, 0.1, flat), lerp(m.rotation.y, 0.25, flat), t * (held ? 0.5 : 6));
+      m.scale.setScalar(lerp(0.62, [1, 0.68, 0.38][bites], flat) * (held ? 1 : 0.8));
+      if (held) {
+        this.shine.visible = true;
+        this.shine.position.copy(m.position).setZ(m.position.z - 0.12);
+        this.shine.scale.setScalar(m.scale.x * 0.95);
+      }
     });
   }
   dispose() {
     this.geometry.dispose();
+    this.shine.geometry.dispose();
+    this.shine.material.dispose();
   }
 }
 

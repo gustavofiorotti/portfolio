@@ -44,6 +44,7 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
 }
 /* once he is the canvas's, so is the light round him (render/aura.ts): it fits his body there */
 .game-pool[data-drawn="true"] i { opacity: 0; transition: none; }
+.game-pool[data-drawn="true"] span { opacity: 0; transition: opacity 0.5s; } /* he is in front of it now */
 .game-pool span { position: absolute; translate: 0 -50%; color: #ececee; white-space: nowrap; opacity: calc(var(--name, 1) * 0.72); }
 .game-logo {
   position: fixed;
@@ -54,7 +55,7 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
 .game-logo svg { display: block; overflow: visible; transform-origin: 50% 50%; }
 .game-logo-eyes { transform-box: fill-box; transform-origin: center; }
 /* something moves over there: his eyes go (first blow), he leans in to see (second), and when it
-   breaks he jumps, wide-eyed and trembling. In the dark he shrinks back to the logo, for the canvas */
+   breaks he jumps, wide-eyed and trembling. In the dark he stays that big, for the canvas */
 .game-logo svg { animation: game-startle 4.2s linear both; }
 .game-logo-eyes { animation: game-stare 4.2s linear both; }
 /* --in keeps the bigger him inside the screen: down and right from the corner as much as he grows */
@@ -75,7 +76,8 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
   51%, 55%, 59%, 63%, 67%, 71%, 75% { transform: translate(calc(var(--in) * 0.9 - 2px), calc(var(--in) * 1.1)) scale(var(--pop)) rotate(-5.5deg); }
   53%, 57%, 61%, 65%, 69%, 73%, 77% { transform: translate(calc(var(--in) * 0.9 + 2px), calc(var(--in) * 1.1)) scale(var(--pop)) rotate(-2.5deg); }
   79% { transform: translate(calc(var(--in) * 0.9), calc(var(--in) * 1.1)) scale(var(--pop)) rotate(-3deg); animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
-  88.5%, 100% { transform: none; }
+  /* HeaderGufi.tsx, startled() */
+  88.5%, 100% { transform: translate(calc(var(--in) * 0.9), calc(var(--in) * 1.1)) scale(calc(var(--pop) * 0.9)); }
 }
 @keyframes game-stare {
   0%, 9% { transform: none; }
@@ -96,7 +98,7 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
   to { opacity: 1; }
 }
 
-/* the slow opening: what is left of the light, seen only by his own and by its sparks (Remains.tsx) */
+/* what is left of the light, seen only by his own and by its sparks (Remains.tsx) */
 .game-remains { position: fixed; z-index: 101; width: 0; height: 0; pointer-events: none; --lit: 0; --spit: 0; --run: 0; --drop: 0px; }
 .game-remains > * { position: absolute; }
 .game-remains svg { left: -48px; top: -60px; opacity: var(--lit); }
@@ -128,3 +130,6 @@ html[data-home="back"] .mascot-canvas.is-shown { animation: game-hop-home 1.15s 
 @media (max-width: 1023px) { .mascot-stage.is-waiting { display: none; } }
 /* the logo looks straight ahead until the game is gone: the 3D one fades out over it, eye on eye */
 html:has(.game) .brand-logo :is(.logo-glance, .logo-blink) { animation: none; }
+
+/* ?jogo=abertura from a link: one click, so it can be heard */
+.game-ask { position: fixed; z-index: 100; left: 50%; top: 84px; translate: -50% 0; min-height: 48px; padding: 0 22px; border-radius: 999px; background: #18181b; color: #fafaf9; font-size: 15px; font-weight: 600; cursor: pointer; }

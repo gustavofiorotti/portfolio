@@ -1,5 +1,5 @@
 import type { GameView } from "../core/types";
-import { FIX_AT, reunionOf } from "../core/reunion";
+import { BITES, FIX_AT, mouthfuls, RAISED, reunionOf, SAVOUR, toMouth } from "../core/reunion";
 
 export type BobbyPose = {
   x: number;
@@ -53,8 +53,26 @@ export function bobbyAt(view: GameView, seen: number, time: number, still: boole
 
   const r = reunionOf(view.tokens.filter((t) => t.taken).length);
   if (mood === "eating") {
-    const chew = Math.sin(time * 15) * 0.03 * beat;
-    return { ...p, tall: 1 + breath + chew, lean: -0.14 + chew, gaze: 0.24, hands: [-1, 1].map((side, i) => [side * 0.36, -0.34 + Math.sin(time * 15 + i * Math.PI) * 0.09 * beat, 0.98]) };
+    // down for one, up to his mouth with it in both hands, three bites; then head back for all the rest
+    const t = since - r.eat;
+    const meals = mouthfuls(view.tokens.filter((k) => k.taken).length);
+    const now = meals.findLast((m) => t >= m.at) ?? meals[0];
+    const u = t - now.at;
+    if (!now.held) {
+      const swallow = arc(meals[meals.length - 1].at + toMouth(false) + 0.1, 0.4, t);
+      return { ...p, tall: 1.06 + Math.sin(time * 22) * 0.03 * beat - swallow * 0.16, lean: 0.12, gaze: -0.3, yaw: -0.25, hands: pair(0.42, 0.02, 0.95, 0.05, 20) };
+    }
+    const there = toMouth(true);
+    // down to the bowl, both hands over his head with it, then to his mouth, three bites
+    const up = smooth(0.02, RAISED[0], u) * (1 - smooth(RAISED[1], there, u));
+    const eats = smooth(RAISED[1], there, u) * (1 - smooth(there + BITES[2] + 0.1, SAVOUR, u));
+    const bite = BITES.reduce((sum, b) => sum + arc(there + b - 0.07, 0.17, u), 0) * beat;
+    const to = (low: number, high: number, mouth: number) => low + (high - low) * up + (mouth - low) * eats;
+    return {
+      ...p, yaw: -0.28, tall: p.tall + up * 0.07 - bite * 0.12, lean: -0.12 * (1 - Math.max(up, eats)) - bite * 0.05, gaze: 0.26 * (1 - Math.max(up, eats)) - 0.34 * up,
+      hop: up * Math.abs(Math.sin(u * 12)) * 0.08 * beat,
+      hands: [-1, 1].map((side) => [side * to(0.62, 0.3, 0.42), to(-0.62, 1.15, -0.18), to(0.72, 0.75, 1.05)]),
+    };
   }
   if (since < r.pour + 0.2) {
     // a hug first: over to him, cheek to cheek, rocking

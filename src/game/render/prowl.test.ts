@@ -10,9 +10,10 @@ it.each([["the switch, on the right", { x: 1380, y: 400 }], ["the bulb, on a pho
   for (let s = 0; s <= PROWL_ARRIVAL; s += 1 / 60) {
     const f = prowl(from, to, light, s, 844);
     // out by the bottom and in by the top: nobody sees the change
-    const unseen = last.y > 844 && f.y < 0;
+    const unseen = last.y > 844 + last.size / 2;
     if (!unseen) expect(Math.hypot(f.x - last.x, f.y - last.y) / f.size, `at ${s.toFixed(2)}`).toBeLessThan(0.8);
     if (!unseen) for (const k of ["logo", "turn", "look", "lean", "tall", "nod"] as const) expect(Math.abs(f[k] - last[k]), `${k} at ${s.toFixed(2)}`).toBeLessThan(0.2);
+    if (s < 5.9) expect(f.size, "never shrinks back").toBe(from.size);
     nearest = Math.min(nearest, Math.hypot(f.x - light.x, f.y - light.y));
     last = f;
   }
@@ -20,5 +21,5 @@ it.each([["the switch, on the right", { x: 1380, y: 400 }], ["the bulb, on a pho
   const end = prowl(from, to, light, PROWL_ARRIVAL, 844);
   expect(end.landed).toBe(true);
   expect(end.x).toBeCloseTo(to.x, 3);
-  expect(beside(from, to, light).x).toBeGreaterThan(0);
+  expect(beside(from, light).x).toBeGreaterThan(0);
 });

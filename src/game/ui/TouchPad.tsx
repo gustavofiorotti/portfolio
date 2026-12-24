@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { useTranslations } from "next-intl";
+import type { Hint } from "../core/lesson";
 import type { Presses } from "../input/presses";
+import { DOES } from "./KeyHint";
 import { createSteer, type Way } from "./steer";
 
 function Arrow({ turn }: { turn: number }) {
@@ -16,7 +18,7 @@ function Arrow({ turn }: { turn: number }) {
  * On-screen buttons, only for touch: directions under the left thumb, jump under the right one. Each
  * thumb has a whole corner of the screen, much bigger than the drawing: nobody looks at the buttons.
  */
-export function TouchPad({ presses }: { presses: RefObject<Presses> }) {
+export function TouchPad({ presses, hints }: { presses: RefObject<Presses>; hints: Hint[] }) {
   const t = useTranslations("game");
   const arrows = useRef<HTMLDivElement>(null);
   const [steer] = useState(createSteer);
@@ -58,8 +60,8 @@ export function TouchPad({ presses }: { presses: RefObject<Presses> }) {
         onLostPointerCapture={lift}
       >
         <div ref={arrows} className="game-arrows">
-          <button type="button" tabIndex={-1} className="game-key" data-on={way === "left"} aria-label={t("left")}><Arrow turn={0} /></button>
-          <button type="button" tabIndex={-1} className="game-key" data-on={way === "right"} aria-label={t("right")}><Arrow turn={180} /></button>
+          <button type="button" tabIndex={-1} className="game-key" data-on={way === "left"} data-hint={hints.includes("left") ? t(DOES.left) : undefined} aria-label={t("left")}><Arrow turn={0} /></button>
+          <button type="button" tabIndex={-1} className="game-key" data-on={way === "right"} data-hint={hints.includes("right") ? t(DOES.right) : undefined} aria-label={t("right")}><Arrow turn={180} /></button>
         </div>
       </div>
       <div
@@ -73,7 +75,7 @@ export function TouchPad({ presses }: { presses: RefObject<Presses> }) {
         onPointerCancel={drop}
         onLostPointerCapture={drop}
       >
-        <button type="button" tabIndex={-1} className="game-key" data-on={jumping !== null} aria-label={t("jump")}><Arrow turn={90} /></button>
+        <button type="button" tabIndex={-1} className="game-key" data-on={jumping !== null} data-hint={hints.includes("jump") ? t(DOES.jump) : undefined} aria-label={t("jump")}><Arrow turn={90} /></button>
       </div>
     </div>
   );

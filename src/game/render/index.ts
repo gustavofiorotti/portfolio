@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { reunionOf } from "../core/reunion";
 import type { CreateRenderer, GameView, GufiView, Spot } from "../core/types";
 import { LAMPS, airUniforms } from "./air";
 import { ARRIVAL, flight, flightHome, LOGO_FACE } from "./arrival";
@@ -18,6 +19,8 @@ import { Drafts } from "./drafts";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
 import { frightened, movePose, newPose } from "./gufi-motion";
+import { Ember } from "./ember";
+import { entrance } from "./camera";
 import { FarBobby } from "./far-bobby";
 import { Keepsakes } from "./keepsakes";
 import { Fans, Lifts } from "./machines";
@@ -28,7 +31,7 @@ import { Puffs, motes } from "./particles";
 import { halo, Boxes, Meal, Tokens } from "./props";
 import { buildScenery } from "./scenery";
 import { BOWL, CUSHION_TOP, LAMP } from "./scenery/bobby-corner";
-import { DIVE, prowl, PROWL_ARRIVAL } from "./prowl";
+import { HE_IN, prowl, PROWL_ARRIVAL, SPARK_IN } from "./prowl";
 import { Rebuild } from "./rebuild";
 import { ShadowMap } from "./shadow";
 import { Sparks } from "./sparks";
@@ -81,7 +84,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const boxes = new Boxes(level, world);
   const tokens = new Tokens(level, world, air);
   const rebuild = new Rebuild(level, world, air);
-  const meal = new Meal(new THREE.Vector3(level.bobby.x + BOWL.dx, level.bobby.y, BOWL.z), level.tokens.length, world);
+  const meal = new Meal(new THREE.Vector3(level.bobby.x + BOWL.dx, level.bobby.y, BOWL.z), new THREE.Vector3(level.bobby.x - 0.17, level.bobby.y + CUSHION_TOP + 0.44, 0.66), level.tokens.length, world, air);
   const puffs = new Puffs(air);
   const sparks = new Sparks(level, world, air);
   const crumbles = new Crumbles(level, world);
@@ -106,9 +109,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55, bends: q.light ? 4 : undefined });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, bends: q.light ? 3 : undefined });
   const keepsakes = new Keepsakes(level, air);
+  const ember = new Ember(air);
   const farBobby = new FarBobby(level, bobby, air);
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, ember.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -242,8 +246,15 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let turning = 1;
   /** Seconds since the light got back to the page, or -1. */
   let arrivedAt = -1;
-  /** The slow opening: nothing of the game shows before he goes down to it. */
-  const lands = () => (arriving?.light ? THREE.MathUtils.smoothstep(arriving.seconds, DIVE + 0.6, DIVE + 1.6) : 1);
+  /** The opening: nothing of the game shows before the spark falls into it, and then only what is round it. */
+  const showing = () => !arriving?.light || arriving.seconds >= SPARK_IN;
+  const comes = () => (arriving?.light ? THREE.MathUtils.smoothstep(arriving.seconds, HE_IN, HE_IN + 1) : 1);
+  /** Where the opening put him down, at the left of the picture; null: the picture as always. */
+  let entered: number | null = null;
+  /** 1: the dark opens round the spark; 0: round him. */
+  let round = 0;
+  /** How close the picture is to the bowl, 0..1. */
+  let table = 0;
   const lightLamps = (joy: number, met: boolean) => {
     lamps.length = 0;
     for (const f of scenery.glows) {
@@ -255,11 +266,12 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     const near = tokens.nearest(gufi.center.x);
     if (near) lamps.push({ x: near.x, y: near.y, z: 0.5, reach: 1.9, color: EMBER, power: 0.5 });
     // the bit of light that came down with him, given back as the place wakes up
-    const carried = (1 - THREE.MathUtils.smoothstep(air.uLight.value, 0.25, 0.95)) * lands();
+    const carried = (1 - THREE.MathUtils.smoothstep(air.uLight.value, 0.25, 0.95)) * comes();
     if (carried > 0) lamps.push({ x: gufi.center.x + 0.15, y: gufi.center.y + 0.75, z: gufi.group.position.z + 0.9, reach: 3.4, color: HIS, power: 1.5 * carried });
     lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: met ? 1.9 + joy * 1.5 : 1.5 });
     if (rebuild.lamp.power > 0.02) lamps.push({ ...rebuild.lamp.position, reach: 7, color: WARM, power: rebuild.lamp.power });
     if (farBobby.lamp.power > 0) lamps.push({ ...farBobby.lamp.position, reach: 6, color: WARM, power: farBobby.lamp.power });
+    if (ember.lamp.power > 0.02) lamps.push({ ...ember.lamp.position, reach: 6.5, color: WARM, power: ember.lamp.power });
     for (const k of keepsakes.lamps) if (k.power > 0.02) lamps.push({ x: k.position.x, y: k.position.y, z: k.position.z, reach: 4.5, color: WARM, power: k.power });
     for (const c of cable.lamps) if (c.power > 0.02) lamps.push({ x: c.position.x, y: c.position.y, z: c.position.z, reach: 5, color: ARC, power: c.power * 2.2 });
     if (returning) lamps.push({ x: returning.x, y: returning.y, z: returning.z + 1, reach: 9, color: EMBER, power: 3 });
@@ -425,6 +437,14 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         view.y = lerp(rig.y, lerp(ride, pageSwitch.at.y - rig.offset - 0.2, back.rise), back.travel);
         view.height = lerp(rig.height * (1 + back.travel * 0.9), 6.6, back.rise);
       }
+      // closer while they share the meal
+      table = ease(table, next.bobby.since > 1 && next.bobby.since < reunionOf(next.tokens.filter((t) => t.taken).length).eaten + 0.2 && !still ? 1 : 0, 2.2, dt);
+      view.height *= 1 - 0.32 * table;
+      view.offset *= 1 - 0.36 * table;
+      view.x += (level.bobby.x - 1.1 - view.x) * table * 0.8;
+      if (arriving?.light) entered = g.x;
+      else if (cut) entered = null;
+      if (entered !== null) view.x += entrance(view, camera.aspect, g.x - entered);
       aim(camera, view, time, still);
       if (q.light) {
         const reach = (view.height * camera.aspect) / 2;
@@ -439,10 +459,17 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       front.updateMatrixWorld();
       if (arriving) hang(arriving);
       aura.draw(arriving !== null, dt);
+      ember.draw(arriving?.light ? arriving.seconds : null, g, air.uLight.value, time, dt, puffs);
       front3.copy(gufi.center).project(camera);
       curtain.draw(last ? last.shut : null, front3, camera.aspect, dt);
       air.uDawn.value.set((front3.x + 1) / 2, (front3.y + 1) / 2, camera.aspect, watched);
-      air.uDawn.value.y += (1 - lands()) * 2;
+      round = arriving?.light ? 1 - THREE.MathUtils.smoothstep(arriving.seconds, PROWL_ARRIVAL - 1, PROWL_ARRIVAL) * 0.5 : ease(round, 0, 1.2, dt);
+      if (round > 0.001) {
+        front3.copy(ember.lamp.position).project(camera);
+        air.uDawn.value.x += ((front3.x + 1) / 2 - air.uDawn.value.x) * round;
+        air.uDawn.value.y += ((front3.y + 1) / 2 - air.uDawn.value.y) * round;
+      }
+      if (!showing()) air.uDawn.value.y += 3;
       if (back && wire) {
         // where the cable doubles back the dark changes sides, and thins out while it does
         const ahead = cable.at(back.front - 5).x - wire.x;
@@ -489,7 +516,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, ember, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

@@ -46,6 +46,18 @@ export const preloadGame = () => {
   fetchGame();
 };
 
+/** ?jogo=abertura, opened from a link: nobody has touched the page yet, so it would play in silence. */
+export const needsTouch = () => new URLSearchParams(location.search).get("jogo")?.startsWith("abertura") === true && navigator.userActivation?.hasBeenActive === false;
+
+export function whenTouched(then: () => void) {
+  const stop = new AbortController();
+  const go = () => {
+    stop.abort();
+    then();
+  };
+  for (const e of ["click", "keyup"]) window.addEventListener(e, go, { signal: stop.signal });
+}
+
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);

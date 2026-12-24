@@ -10,7 +10,7 @@ afterEach(cleanup);
 const open = () => {
   const presses = { current: createPresses() };
   const view = render(
-    <NextIntlClientProvider locale="pt" messages={pt} timeZone="America/Sao_Paulo"><TouchPad presses={presses} /></NextIntlClientProvider>,
+    <NextIntlClientProvider locale="pt" messages={pt} timeZone="America/Sao_Paulo"><TouchPad hints={[]} presses={presses} /></NextIntlClientProvider>,
   );
   const key = (name: string) => screen.getByLabelText(name);
   return { ...view, presses, jump: key(pt.game.jump), left: key(pt.game.left) };

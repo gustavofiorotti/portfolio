@@ -109,6 +109,27 @@ export function flicker(s: Stage, out: AudioNode, at: number) {
   tone(s, out, { at, type: "sawtooth", freq: vary(108, 124), gain: 0.08, attack: 0.002, hold: 0.06, decay: 0.03 });
 }
 
+/** One spark gets away from the torn wire: it fizzes down it, a thin voice sliding lower, and is gone. */
+export function sparkRuns(s: Stage, out: AudioNode, at: number) {
+  spit(s, out, at);
+  hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 3200, gain: 0.8, attack: 0.01, hold: 0.3, decay: 0.3 });
+  tone(s, out, { at, type: "triangle", freq: 2900, to: 820, glide: 0.6, gain: 0.07, attack: 0.01, decay: 0.62 });
+}
+
+/** The same voice, coming down from far above into the dark: it rings on the floor, once, twice, and goes on glowing. */
+export function emberFalls(s: Stage, out: AudioNode, at: number, falls: number) {
+  tone(s, out, { at, type: "triangle", freq: 1900, to: 520, glide: falls, gain: 0.08, attack: falls * 0.7, decay: falls * 0.32 });
+  hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2800, gain: 0.45, attack: falls * 0.9, decay: 0.1 });
+  const lands = at + falls;
+  tone(s, out, { at: lands, freq: 140, to: 62, glide: 0.08, gain: 0.3, attack: 0.001, decay: 0.2 });
+  // E, B, E: the bounces, each one smaller
+  for (const [d, note, gain] of [[0, 1318.5, 0.16], [0.36, 1975.5, 0.09], [0.6, 2637, 0.05]]) {
+    bell(s, out, lands + d, note, gain, 0.9, GLASS);
+    hiss(s, out, { at: lands + d, freq: 4600, to: 2200, q: 0.8, gain: gain * 1.6, attack: 0.001, decay: 0.06 });
+  }
+  hiss(s, out, { at: lands, color: "crackle", filter: "highpass", freq: 2100, gain: 0.3, attack: 0.05, hold: 0.8, decay: 1.6 });
+}
+
 /** The last light goes, and the whole house with it. What stays is almost nothing. */
 export function goDark(s: Stage, out: AudioNode, at: number) {
   hiss(s, out, { at, freq: 1700, q: 1.5, gain: 0.45, attack: 0.001, decay: 0.03 });

@@ -301,6 +301,7 @@
     }
   },
   "game": {
+    "begin": "Click to play the opening with sound",
     "title": "Gufi's game",
     "exit": "Exit",
     "left": "Walk left",
@@ -314,7 +315,10 @@
     "leave": "Back to the site",
     "mute": "Mute",
     "unmute": "Unmute",
-    "walkHint": "Arrows or A and D to walk; Space, W or the up arrow to jump",
+    "leftHint": "Left arrow or A: go back",
+    "rightHint": "Right arrow or D: walk",
+    "doLeft": "Go back",
+    "doRight": "Walk",
     "jumpHint": "Space, W or the up arrow to jump",
     "dinner": "{tokens, plural, =0 {} one {And he had the token you found for dinner.} other {And he had the {tokens} tokens you found for dinner.}}",
     "dinnerAll": "And he had every single token for dinner.",

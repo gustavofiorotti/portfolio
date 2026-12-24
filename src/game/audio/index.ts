@@ -6,10 +6,10 @@ import { isMuted, onMuted } from "./muted";
  * Moments outside the simulation: the opening, and the light coming back. yank: each blow of Bobby on the
  * switch; clink: on the lamp of the phone. break: it comes off the wall (the pieces land 0.5 to 0.9 s later). lamp: the same moment on the
  * phone, all glass. flicker: each dip of the light. dark: the last light goes. startle: Gufi sees
- * it. flight and land: he leaves the header and arrives. relight, at
+ * it. spark: it runs down the torn wire. ember: the same spark falls into the game and settles. flight and land: he leaves the header and arrives. relight, at
  * the end: the light runs back along the wire, right to left (`lasts`: seconds until it arrives).
  */
-export type GameCue = "yank" | "clink" | "break" | "lamp" | "flicker" | "dark" | "startle" | "flight" | "land" | "relight";
+export type GameCue = "yank" | "clink" | "break" | "lamp" | "flicker" | "dark" | "startle" | "spark" | "ember" | "flight" | "land" | "relight";
 
 const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
 /** With nothing to play for this long, the audio of the device is let go. */
@@ -93,6 +93,8 @@ function createGameAudio() {
       armed = true;
       for (const g of GESTURES) window.addEventListener(g, gesture, { capture: true, passive: true });
       document.addEventListener("visibilitychange", hidden);
+      // whoever has already clicked somewhere on the page need not do it again
+      if (navigator.userActivation?.hasBeenActive) gesture();
     }
     loading ??= import("./engine").then(
       (m) => {

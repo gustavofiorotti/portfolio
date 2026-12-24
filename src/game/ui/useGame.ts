@@ -1,15 +1,16 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
+import { createLesson, type Hint } from "../core/lesson";
 import { createClock } from "../core/loop";
 import { createSim, respawn, snapshot, step, tokensTaken, type Sim } from "../core/sim";
 import { reunionOf } from "../core/reunion";
-import { RELIGHT_TIME, STEP } from "../core/tuning";
+import { RELIGHT_TIME } from "../core/tuning";
 import type { Spot } from "../core/types";
 import { gameAudio } from "../audio";
 import { bindKeyboard } from "../input/keyboard";
 import { createPresses, type Presses } from "../input/presses";
 import { JOURNEY } from "../levels/journey";
-import { PROWL_FLIES, SPITS } from "../render/prowl";
+import { PROWL_CUES } from "../render/prowl";
 import { createRenderer } from "../render";
 import { CLOSE_S, homeward, type Leaving } from "./home";
 import { readProgress, writeProgress, type Progress } from "./progress";
@@ -28,9 +29,9 @@ type Options = {
   ready: boolean;
   /** The canvas has drawn its first frame. */
   onPlace: () => void;
-  /** The opening: where he is on the screen now. */
-  /** The slow opening goes and sees this spot first. */
+  /** Where the light was: the opening goes and sees it first. */
   light: { x: number; y: number } | null;
+  /** The opening: where he is on the screen now. */
   onMove: (gufi: Spot, seconds: number) => void;
   onLand: () => void;
   onStatus: (s: GameStatus) => void;
@@ -41,12 +42,7 @@ type Options = {
 };
 
 /** `moved`: he has left the place where he started. */
-export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hint: Hint; paused: boolean; checkpoint: number; leaving: Leaving };
-
-/** Nobody is told what to do. Only who seems lost sees the keys, as a drawing, for a moment. */
-export type Hint = "walk" | "jump" | null;
-const LOST_S = 6; // standing at the start
-const STUCK_S = 1.6; // walking against something without ever having jumped
+export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hints: Hint[]; paused: boolean; checkpoint: number; leaving: Leaving };
 
 export type GameControls = {
   /** Back to the last checkpoint, on purpose. */
@@ -103,9 +99,10 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let prev = snapshot(sim);
     let next = prev;
     let told = "";
-    let jumped = false;
-    let lost = 0;
-    let stuck = 0;
+    // only at the very start: who comes back to a later place knows the keys
+    const newcomer = checkpoint === 0;
+    let lesson = createLesson(JOURNEY.solids);
+    let hints: Hint[] = [];
     let paused = false;
     let relit = false;
     let home: { corner: Spot; since: number; swapped: boolean } | null = null;
@@ -115,12 +112,9 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let farthest = indexOf(readProgress());
     const advance = createClock(() => {
       const a = keys.take(), b = fingers.take();
-      step(sim, { left: a.left || b.left, right: a.right || b.right, jump: a.jump || b.jump });
-      const g = sim.view.gufi;
-      jumped ||= g.vy > 4;
-      const against = !g.dead && (a.left || a.right || b.left || b.right) && g.grounded && Math.abs(g.vx) < 0.1 && !g.pushing;
-      stuck = against ? stuck + STEP : 0;
-      lost = g.vx === 0 ? lost + STEP : 0;
+      const input = { left: a.left || b.left, right: a.right || b.right, jump: a.jump || b.jump };
+      step(sim, input);
+      hints = newcomer && sim.checkpoint === 0 ? lesson(input, sim.view.gufi) : [];
       prev = next;
       next = snapshot(sim);
     });
@@ -140,7 +134,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         gameAudio.setPaused(on);
       },
       back: () => { if (sim.endingFor === null) respawn(sim); },
-      again: () => { writeProgress(null); farthest = -1; replace(createSim(JOURNEY)); gameAudio.start(JOURNEY); },
+      again: () => { writeProgress(null); farthest = -1; replace(createSim(JOURNEY)); lesson = createLesson(JOURNEY.solids); gameAudio.start(JOURNEY); },
       resume: () => {
         const p = readProgress();
         const fresh = createSim(JOURNEY);
@@ -231,13 +225,8 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         const before = since;
         since += Math.min(dt, 0.05); // a hiccup must not make him jump ahead
         live.current.onMove(spot, since);
-        if (light) SPITS.forEach((at, i) => {
-          if (before < at && since >= at) {
-            gameAudio.cue("flicker");
-            if (i === 0) gameAudio.cue("startle");
-          }
-        });
-        if (!flying && (light ? since > PROWL_FLIES : Math.hypot(spot.x - from!.x, spot.y - from!.y) > 6)) {
+        if (light) for (const [at, cue] of PROWL_CUES) if (before < at && since >= at) gameAudio.cue(cue);
+        if (!light && !flying && Math.hypot(spot.x - from!.x, spot.y - from!.y) > 6) {
           flying = true;
           gameAudio.cue("flight");
         }
@@ -257,7 +246,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       const moved = sim.checkpoint > 0 || Math.abs(next.gufi.x - JOURNEY.start.x) > 1;
       const status: GameStatus = {
         moved, tokens: tokensTaken(sim), ended: sim.endingFor !== null && sim.endingFor >= reunionOf(tokensTaken(sim)).end,
-        hint: sim.endingFor !== null ? null : !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
+        hints,
         paused, checkpoint: sim.checkpoint, leaving: trip?.stage ?? null,
       };
       const key = JSON.stringify(status);

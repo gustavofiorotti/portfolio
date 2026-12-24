@@ -44,6 +44,15 @@ export function follow(rig: Rig, g: GufiView, level: LevelData, aspect: number, 
   rig.y = Math.min(high, Math.max(low, rig.y));
 }
 
+/**
+ * After the opening he stands near the left edge, where he came down, with the way open before him.
+ * How far the picture stays to his right; he walks (`gone`, in meters) into its usual place.
+ */
+export function entrance(view: Pick<Rig, "height">, aspect: number, gone: number): number {
+  const half = (view.height * aspect) / 2;
+  return Math.max(0, half * 0.66 - 1.1) * (1 - THREE.MathUtils.smoothstep(Math.abs(gone), 0.3, 9));
+}
+
 /** Where a ball standing at (x, y) falls on a canvas of this size, in CSS pixels. */
 export function onScreen(camera: THREE.PerspectiveCamera, x: number, y: number, diameter: number, width: number, height: number) {
   const center = new THREE.Vector3(x, y + diameter / 2, 0);

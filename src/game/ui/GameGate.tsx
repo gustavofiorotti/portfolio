@@ -1,13 +1,14 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gameAudio } from "../audio";
 import { SceneBoundary } from "@/components/mascot/stage-support";
 import "./opening.css";
 import type { Spot } from "../core/types";
-import { fetchGame, gameArrived, setGamePhase, useGamePhase } from "./game-open";
-import { HeaderGufi } from "./HeaderGufi";
-import { lightSpot, slowOpening, type LightSpot } from "./light-spot";
+import { fetchGame, gameArrived, needsTouch, whenTouched, setGamePhase, useGamePhase } from "./game-open";
+import { HeaderGufi, startled } from "./HeaderGufi";
+import { lightSpot, type LightSpot } from "./light-spot";
 import { headerCorner, movePool, Pool, type Corner } from "./Pool";
 import { moveRemains, Remains } from "./Remains";
 import { BLOWS, BREAK_S } from "./rip";
@@ -20,8 +21,7 @@ const READY_MAX_MS = 45_000; // it came, but this phone is slow: it is on its wa
 
 /**
  * Opens the game over the home page: after Bobby breaks the light, or by address. ?jogo starts in the
- * dark; ?jogo=N starts lit at checkpoint N; ?jogo=abertura plays the opening (MascotStage), and
- * ?jogo=abertura-lenta the slower one, where he goes and sees what happened to the light.
+ * dark; ?jogo=N starts lit at checkpoint N; ?jogo=abertura plays the opening (MascotStage).
  */
 export function GameGate() {
   const phase = useGamePhase();
@@ -29,6 +29,9 @@ export function GameGate() {
   /** The header's corner when the light broke; null: no opening, straight into the game. */
   const [corner, setCorner] = useState<Corner | null>(null);
   const [drawn, setDrawn] = useState(false);
+  /** The opening was asked for by its address, and waits for a click to have sound. */
+  const [asking, setAsking] = useState(false);
+  const t = useTranslations("game");
   const pool = useRef<HTMLDivElement>(null);
   const remains = useRef<HTMLDivElement>(null);
   const [broken, setBroken] = useState<LightSpot | null>(null);
@@ -36,8 +39,12 @@ export function GameGate() {
 
   useEffect(() => {
     const value = new URLSearchParams(location.search).get("jogo");
+    if (needsTouch()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows
+      setAsking(true);
+      whenTouched(() => setAsking(false));
+    }
     if (value === null || value.startsWith("abertura")) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is only known in the browser
     setCheckpoint(Math.max(0, Math.floor(Number(value)) || 0));
     setGamePhase("open");
   }, []);
@@ -65,13 +72,13 @@ export function GameGate() {
     };
   }, [phase]);
 
-  const start = corner?.gufi ?? null;
+  const start = useMemo(() => corner && startled(corner.gufi), [corner]);
   const land = useCallback(() => {
     gameAudio.cue("land");
     setLanded(true);
   }, []);
   const place = useCallback(() => setDrawn(true), []);
-  const light = broken && slowOpening() ? broken : null;
+  const light = broken;
   const move = useCallback((now: Spot, seconds: number) => {
     if (start) movePool(pool.current, start, now);
     moveRemains(remains.current, light, now, seconds);
@@ -112,6 +119,7 @@ export function GameGate() {
   const far = Math.hypot(away.x, away.y) || 1;
   return (
     <>
+      {asking && <button type="button" className="game-ask">{t("begin")}</button>}
       {waiting && <div className="game-blackout" aria-hidden="true" />}
       {/* it gets ready, unseen, as soon as Bobby blows up. The file did not download, or there is no
           WebGL: back to the page, which must survive it */}
@@ -120,10 +128,10 @@ export function GameGate() {
           <GameOverlay dark={checkpoint === 0} checkpoint={checkpoint} from={start} light={light} running={phase === "open"} ready={landed && phase === "open"} onPlace={place} onMove={move} onLand={land} onExit={exit} />
         </SceneBoundary>
       )}
-      {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={corner} drawn={drawn} gone={landed} />}
+      {corner && (phase === "breaking" || phase === "open") && <Pool ref={pool} corner={{ ...corner, gufi: start! }} drawn={drawn} gone={landed} />}
       {light && corner && !landed && phase === "open" && <Remains ref={remains} at={light} />}
       {/* the 3D one takes over on the very spot, once the canvas has drawn him */}
-      {start && !drawn && phase !== "idle" && <HeaderGufi from={start} towards={{ x: away.x / far, y: away.y / far }} />}
+      {corner && !drawn && phase !== "idle" && <HeaderGufi from={corner.gufi} towards={{ x: away.x / far, y: away.y / far }} />}
     </>
   );
 }

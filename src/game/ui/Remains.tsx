@@ -4,7 +4,7 @@ import type { Spot } from "../core/types";
 import { RUNS, SPITS } from "../render/prowl";
 import type { LightSpot } from "./light-spot";
 
-/** What Bobby left of the light, where it was. Only the slow opening goes and looks; `moveRemains` lights it. */
+/** What Bobby left of the light, where it was. He goes and looks; `moveRemains` lights it. */
 export function Remains({ at, ref }: { at: LightSpot; ref: Ref<HTMLDivElement> }) {
   return (
     <div ref={ref} className="game-remains" aria-hidden="true" style={{ left: at.x, top: at.y } as CSSProperties}>

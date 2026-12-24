@@ -8,6 +8,3 @@ export function lightSpot(): LightSpot | null {
   }
   return null;
 }
-
-/** The slower opening, to compare: only by address, however Bobby gets to break the light. */
-export const slowOpening = () => new URLSearchParams(location.search).get("jogo") === "abertura-lenta";

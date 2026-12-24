@@ -1,43 +1,43 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import type { Hint } from "./useGame";
+import type { Hint } from "../core/lesson";
 
-const LEFT = "M15 6l-6 6 6 6", RIGHT = "M9 6l6 6-6 6", UP = "M6 15l6-6 6 6";
+const ARROWS: Record<Hint, string> = { left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", jump: "M6 15l6-6 6 6" };
+const LETTERS: Record<Hint, string> = { left: "A", right: "D", jump: "W" };
+export const DOES = { left: "doLeft", right: "doRight", jump: "jump" } as const;
 
-function Key({ does, hint, arrow, letter }: { does: "walk" | "jump"; hint: Hint; arrow?: string; letter?: string }) {
+function Keys({ hint, on }: { hint: Hint; on: boolean }) {
+  const t = useTranslations("game");
   return (
-    <kbd data-on={does === hint}>
-      {arrow ? <svg viewBox="0 0 24 24" width="16" height="16"><path d={arrow} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> : letter}
-    </kbd>
+    <div className="game-lesson" role="img" aria-label={t(`${hint}Hint`)} aria-hidden={!on} data-shown={on}>
+      <div>
+        {hint === "jump" && (
+          <kbd className="is-space">
+            <svg viewBox="0 0 48 12" width="48" height="12"><path d="M4 2v6h40V2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </kbd>
+        )}
+        <kbd><svg viewBox="0 0 24 24" width="18" height="18"><path d={ARROWS[hint]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></kbd>
+        <kbd>{LETTERS[hint]}</kbd>
+      </div>
+      <span>{t(DOES[hint])}</span>
+    </div>
   );
 }
 
 /**
- * The keys, drawn: no sentence on the screen, the label is for screen readers. All that work are
- * there, the ones he needs now brighter. Stays mounted, so it can fade away as softly as it came.
+ * The first screen's lesson (core/lesson.ts): the keys that do each thing, and what they do. Stays
+ * mounted once shown, so each fades away as softly as it came. The jump takes the place of the walk.
  */
-export function KeyHint({ hint }: { hint: Hint }) {
-  const t = useTranslations("game");
-  const [last, setLast] = useState<Hint>(null);
-  if (hint && hint !== last) setLast(hint);
-  const shown = hint ?? last;
-  if (!shown) return null;
+export function KeyHint({ hints }: { hints: Hint[] }) {
+  const [seen, setSeen] = useState<Hint[]>([]);
+  const fresh = hints.filter((h) => !seen.includes(h));
+  if (fresh.length) setSeen([...seen, ...fresh]);
+  const walk = (["left", "right"] as const).filter((h) => seen.includes(h));
   return (
-    <div className="game-keys" role="img" aria-label={t(shown === "walk" ? "walkHint" : "jumpHint")} aria-hidden={!hint} data-shown={hint !== null}>
-      <div className="game-cross">
-        <Key does="jump" hint={shown} arrow={UP} />
-        <Key does="walk" hint={shown} arrow={LEFT} />
-        <Key does="walk" hint={shown} arrow={RIGHT} />
-      </div>
-      <div className="game-cross">
-        <Key does="jump" hint={shown} letter="W" />
-        <Key does="walk" hint={shown} letter="A" />
-        <Key does="walk" hint={shown} letter="D" />
-      </div>
-      <kbd className="is-space" data-on={shown === "jump"}>
-        <svg viewBox="0 0 48 12" width="48" height="12"><path d="M4 2v6h40V2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </kbd>
-    </div>
+    <>
+      {walk.length > 0 && <div className="game-keys">{walk.map((h) => <Keys key={h} hint={h} on={hints.includes(h)} />)}</div>}
+      {seen.includes("jump") && <div className="game-keys is-jump"><Keys hint="jump" on={hints.includes("jump")} /></div>}
+    </>
   );
 }

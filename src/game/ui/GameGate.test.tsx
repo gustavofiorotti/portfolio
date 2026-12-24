@@ -1,5 +1,7 @@
 import { act, render } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import pt from "@/messages/pt.json";
 import { setGamePhase } from "./game-open";
 import { GameGate } from "./GameGate";
 
@@ -9,6 +11,7 @@ let arrived = false;
 vi.mock("./game-open", async (original) => ({ ...(await original<object>()), fetchGame: () => {}, gameArrived: () => arrived }));
 vi.mock("next/dynamic", () => ({ default: () => () => game() }));
 
+const Gate = () => <NextIntlClientProvider locale="pt" messages={pt}><GameGate /></NextIntlClientProvider>;
 const dark = () => document.querySelector(".game-blackout");
 
 beforeEach(() => void vi.useFakeTimers());
@@ -20,7 +23,7 @@ afterEach(() => {
 });
 
 it("keeps the page dark while the game loads, and gives the light back if it never does", () => {
-  render(<GameGate />);
+  render(<Gate />);
   act(() => setGamePhase("armed"));
   expect(dark()).toBeNull();
   act(() => setGamePhase("breaking"));
@@ -32,7 +35,7 @@ it("keeps the page dark while the game loads, and gives the light back if it nev
 
 it("waits longer for a slow phone that already has the game, though not forever", () => {
   arrived = true;
-  render(<GameGate />);
+  render(<Gate />);
   act(() => setGamePhase("open"));
   act(() => void vi.advanceTimersByTime(40_000));
   expect(dark()).not.toBeNull();
@@ -43,7 +46,7 @@ it("waits longer for a slow phone that already has the game, though not forever"
 it("a game that cannot start leaves the page standing", () => {
   const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
   game = () => { throw new Error("no WebGL"); };
-  const { getByText } = render(<><p>home</p><GameGate /></>);
+  const { getByText } = render(<><p>home</p><Gate /></>);
   act(() => setGamePhase("open"));
   expect(getByText("home")).not.toBeNull();
   expect(dark()).toBeNull();

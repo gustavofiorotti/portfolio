@@ -1,5 +1,5 @@
 import type { GameView, LevelData } from "../core/types";
-import { EAT_TIME } from "../core/reunion";
+import { SPARK_IN, SPARK_LANDS } from "../render/prowl";
 import { DEAD_TIME } from "../core/tuning";
 import { createAmbience } from "./ambience";
 import type { GameCue } from "./index";
@@ -34,6 +34,8 @@ const CUES: Record<GameCue, { pan?: number; gain: number; room: number }> = {
   flicker: { gain: 0.7, room: 0.3 },
   dark: { gain: 0.85, room: 0.6 },
   startle: { pan: -0.35, gain: 0.75, room: 0.3 },
+  spark: { pan: 0.4, gain: 0.8, room: 0.4 },
+  ember: { pan: -0.45, gain: 0.9, room: 0.6 },
   flight: { gain: 0.8, room: 0.6 },
   land: { gain: 0.9, room: 0.4 },
   relight: { gain: 1, room: 0.5 },
@@ -83,6 +85,8 @@ export function createEngine(ctx: BaseAudioContext, output: AudioNode = ctx.dest
         case "lamp": electric.breakLamp(stage, out, at); break;
         case "flicker": electric.flicker(stage, out, at); break;
         case "dark": electric.goDark(stage, out, at); break;
+        case "spark": electric.sparkRuns(stage, out, at); break;
+        case "ember": electric.emberFalls(stage, out, at, SPARK_LANDS - SPARK_IN); break;
         case "startle": voices.startle(stage, out, at); break;
         case "flight": music.flight(stage, out, at, lasts); break;
         case "relight": folk.relight(stage, at, lasts ?? 5); break;
@@ -214,7 +218,7 @@ function createRun(desk: Stage, level: LevelData) {
       case "key": electric.toggle(s, spot(s, { pan: -0.12, room: 0.5 }), at, true); break;
       case "eating":
         ended = true;
-        voices.munch(s, spot(s, { pan: 0.15, gain: 0.55, room: 0.15 }), at, view.bobby.joy, EAT_TIME);
+        voices.munch(s, spot(s, { pan: 0.15, gain: 0.55, room: 0.15 }), at, view.tokens.filter((t) => t.taken).length);
         break;
       case "happy":
         ended = true;

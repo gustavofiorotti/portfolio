@@ -86,37 +86,28 @@
   .game-button:hover { background: rgb(19 18 17 / 0.86); translate: 0 -1px; }
   .game-button.is-main:hover { background: #fafaf9; }
 }
-.game-keys {
-  position: absolute;
-  left: 50%;
-  bottom: 12%;
-  translate: -50% 0;
-  display: flex;
-  align-items: flex-end;
-  gap: 26px;
-  color: rgb(236 236 238 / 0.85);
-  opacity: 0;
-  transition: opacity 0.9s ease;
-  pointer-events: none;
-}
-.game-keys[data-shown="true"] { opacity: 1; }
-@starting-style { .game-keys[data-shown="true"] { opacity: 0; } }
-.game-keys kbd {
+/* the first screen's lesson: the keys, and what they do */
+.game-keys { position: absolute; left: 50%; bottom: 13%; translate: -50% 0; display: flex; gap: 44px; color: #ececee; pointer-events: none; }
+.game-lesson { display: grid; justify-items: center; gap: 10px; opacity: 0; transition: opacity 0.5s ease; }
+.game-lesson[data-shown="true"] { opacity: 1; transition-duration: 0.9s; }
+@starting-style { .game-lesson[data-shown="true"] { opacity: 0; } }
+.game-lesson > div { display: flex; gap: 8px; }
+.game-lesson span { font-size: 15px; font-weight: 600; }
+.game-lesson kbd {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid rgb(236 236 238 / 0.45);
-  border-radius: 9px;
-  background: rgb(0 0 0 / 0.4);
-  font: 600 13px/1 var(--font-sans, inherit);
-  transition: opacity 0.6s ease;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(236 236 238 / 0.55);
+  border-bottom-width: 3px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.5);
+  font: 600 15px/1 var(--font-sans, inherit);
 }
-.game-keys kbd[data-on="false"] { opacity: 0.45; }
-.game-keys .is-space { width: 132px; }
-/* as on the keyboard: up over left and right */
-.game-cross { display: grid; grid-template-columns: repeat(2, 36px); gap: 6px; }
-.game-cross kbd:first-child { grid-column: 1 / -1; justify-self: center; }
+.game-lesson .is-space { width: 148px; }
+/* the one he needs right now, pressing itself */
+.is-jump .game-lesson[data-shown="true"] kbd { border-color: #ffc37a; color: #ffdcae; animation: game-press 1.5s ease-in-out infinite; }
+@keyframes game-press { 0%, 45%, 100% { translate: 0 0; border-bottom-width: 3px; } 60%, 72% { translate: 0 2px; border-bottom-width: 1px; } }
 /* each thumb has a corner of the screen; only the arrows in it are drawn */
 .game-pad { display: none; position: absolute; inset: auto 0 0; height: min(62%, 300px); }
 .game-thumb {
@@ -141,6 +132,9 @@
   touch-action: none;
   transition: background 0.15s ease, scale 0.15s ease;
 }
+/* the lesson, where the buttons already are */
+.game-key[data-hint] { position: relative; border-color: #ffc37a; color: #ffdcae; }
+.game-key[data-hint]::after { content: attr(data-hint); position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; color: #ececee; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .game-key[data-on="true"] { background: rgb(120 120 128 / 0.6); scale: 0.94; }
 @media (pointer: coarse) {
   .game-pad { display: flex; }
@@ -153,4 +147,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .game-phone { animation: none; rotate: 90deg; }
+  .is-jump .game-lesson[data-shown="true"] kbd { animation: none; }
 }

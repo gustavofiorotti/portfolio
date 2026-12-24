@@ -105,8 +105,11 @@ const eyeVertex = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    gl_Position.z -= 0.0012 * gl_Position.w; // over the short fur of the face
+    vec4 seen = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * seen;
+    // over the short fur of the face: a hand's breadth nearer in meters, so from any distance what is in front of him hides them too
+    vec4 nearer = projectionMatrix * vec4(seen.xyz * (1.0 - 0.13 / length(seen.xyz)), 1.0);
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
   }`;
 const eyeFragment = /* glsl */ `
   #define STEPS 1
@@ -128,6 +131,9 @@ const eyeFragment = /* glsl */ `
     // his eyes are the last thing the dark takes
     gl_FragColor = vec4(mix(max(c.rgb, uInk * uSelf * 0.82 * ink), uInk * ink, uLogo), alpha);
   }`;
+
+/** The colour of the current. */
+const ICE = new THREE.Color("#bcd9ff");
 
 export type Look = {
   color: string;
@@ -175,9 +181,13 @@ export class Character {
   private readonly turn = new THREE.Quaternion();
 
   private readonly bends?: number;
+  private readonly coat: THREE.Color;
+  private readonly rim: THREE.Color;
 
   constructor(private readonly air: AirUniforms, look: Look) {
     this.bends = look.bends;
+    this.coat = new THREE.Color(look.color);
+    this.rim = new THREE.Color(look.rim ?? look.color);
     this.scale = look.height / DRAWN;
     this.own = {
       uRadius: { value: RADIUS },
@@ -285,6 +295,13 @@ export class Character {
     this.body.rotation.x = pitch;
     this.heart.copy(at);
     this.own.uLogo.value = logo;
+  }
+
+  /** Fur on end, and the current running through it, 0..1. */
+  bristle(k: number, charge: number) {
+    this.own.uLength.value = LENGTH * (1 + k * 0.9);
+    this.own.uColor.value.copy(this.coat).lerp(ICE, charge * 0.6);
+    this.own.uRim.value.copy(this.rim).lerp(ICE, charge * 0.8);
   }
 
   get center(): THREE.Vector3 {

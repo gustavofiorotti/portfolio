@@ -265,7 +265,7 @@ export function MascotStage() {
   }, [clickSwitchNow]);
   const sayOrBlow = useCallback<typeof say>((what, extra) => {
     say(what, extra);
-    if (what === "angry") preloadGame();
+    if (what === "eggStep") preloadGame();
     if (extra?.done) blowUp();
   }, [say, blowUp]);
   // ?jogo=abertura: straight to the opening, to review it

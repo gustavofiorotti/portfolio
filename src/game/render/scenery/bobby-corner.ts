@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Paint } from "../builder";
+import { starMark } from "../props";
 import { solidsOf } from "./ground";
 import type { Stage } from "./shared";
 import { wires } from "./under-page";
@@ -9,6 +10,10 @@ const CLOTH: Paint = { color: "#a9825f", wear: 0.5 };
 const SEAM: Paint = { color: "#7d5a3e", wear: 0.4 };
 const CLAY: Paint = { color: "#b9a08a", shine: 0.6, wear: 0.4 };
 const DARK: Paint = { color: "#2a1a11", wear: 0.5 };
+/** What the tokens are, everywhere else in the game: here only their print is left. */
+const MARK: Paint = { color: "#d97757", glow: 0.4, wear: 0.3 };
+const PAPER: Paint = { color: "#c2a27c", wear: 0.7 };
+const FOLD: Paint = { color: "#a88a67", wear: 0.8 };
 const FRAME: Paint = { color: "#54361f", wear: 0.6 };
 
 /** Where things stand around Bobby, so bobby.ts and the lamp agree with the set. */
@@ -37,6 +42,19 @@ export function bobbyCorner(stage: Stage) {
   // the bowl, empty
   const profile = [[0.02, 0.05], [0.3, 0.05], [0.4, BOWL.h], [0.44, BOWL.h], [0.36, 0], [0.02, 0]].map(([x, y]) => new THREE.Vector2(x, y));
   near.add(new THREE.LatheGeometry(profile.reverse(), 30), CLAY, { x: bx + BOWL.dx, y: by, z: BOWL.z });
+
+  // whose bowl it is, and what goes in it
+  starMark(near, 0.1, MARK, { x: bx + BOWL.dx, y: by + 0.14, z: BOWL.z + 0.4, rx: 0.3 });
+  // (one behind his way and one before it: nobody walks through them)
+  // the food itself: a sack with the token on it, sagging, and another on its side with its mouth to the bowl
+  const sack = bx - 2.15;
+  near.slab(1.05, 1.2, 0.5, 0.2, PAPER, { x: sack, y: by + 0.6, z: -1.55, rz: 0.05 });
+  near.slab(0.92, 0.3, 0.3, 0.08, FOLD, { x: sack - 0.05, y: by + 1.24, z: -1.6, rz: 0.16 });
+  near.slab(0.74, 0.1, 0.34, 0.04, DARK, { x: sack - 0.07, y: by + 1.37, z: -1.58, rz: 0.16 });
+  starMark(near, 0.32, MARK, { x: sack, y: by + 0.62, z: -1.28 }, 0.05);
+  near.slab(1.1, 0.4, 0.7, 0.16, PAPER, { x: bx - 1.95, y: by + 0.2, z: 1.65, rz: -0.03 });
+  near.slab(0.08, 0.32, 0.54, 0.03, DARK, { x: bx - 1.38, y: by + 0.18, z: 1.65 });
+  starMark(near, 0.15, MARK, { x: bx - 2.02, y: by + 0.21, z: 2.02 }, 1.2);
 
   // standing lamp
   const lx = bx + LAMP.dx;

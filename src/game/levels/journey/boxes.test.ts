@@ -109,3 +109,13 @@ it("the box that comes down keeps room behind it, even pushed back to the end", 
   p.push("box-descent", 4.8).run(5).stand(3.1).push("box-descent", 12).jump(p.x, 12.6).run(15).push("box-descent", 3.82);
   p.jump(p.x, 4.4).wind("fan-descent").until(() => !p.blows("fan-descent")).stand(3.2).push("box-descent", 26);
 });
+
+it("the two boxes of the depot, pushed together by mistake, still open the way", () => {
+  const p = at(alone("card-depot"), "pair");
+  const box = (id: string) => p.sim.boxes.find((b) => b.id === id)!;
+  // straight into the first one, which runs into the second: whoever does not think
+  p.until(() => box("box-filler").y < -0.1, { right: true });
+  expect(box("box-filler").y).toBeLessThan(0);
+  p.push("box-crosser", 70.3).jump(p.x, 70.9).climb(73).run(76);
+  expect(p.sim.view.respawns).toBe(0);
+});

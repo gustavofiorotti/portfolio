@@ -50,6 +50,35 @@ describe("useSpeech", () => {
     vi.restoreAllMocks();
   });
 
+  it("the secret's bar stays through the clicks, and nothing speaks over it", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const { result } = renderHook(() => useSpeech(), { wrapper });
+    const step = (filled: number, done = false) => act(() => result.current.say("eggStep", { filled, total: 5, done }));
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    wait(60_000);
+    step(1);
+    const id = result.current.line?.id;
+    for (let i = 0; i < 6; i++) {
+      wait(1000);
+      act(() => result.current.say("angry"));
+      act(() => result.current.say("held"));
+      step(2);
+      expect(result.current.line).toMatchObject({ id, egg: { filled: 2 } });
+      expect(result.current.line?.leaving).toBeUndefined();
+    }
+    step(5, true);
+    act(() => result.current.say("switchOff"));
+    expect(result.current.line?.text).toBe(pt.bobby.eggDone[0]);
+    wait(2500);
+    expect(result.current.line).toBeNull();
+    step(1);
+    wait(1500);
+    expect(result.current.line?.leaving).toBe(true); // the count is lost: so is the bar
+    wait(300);
+    expect(result.current.line).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("while held he complains with a new line each time", () => {
     vi.spyOn(performance, "now").mockReturnValue(40_000);
     const { result } = renderHook(() => useSpeech(), { wrapper });

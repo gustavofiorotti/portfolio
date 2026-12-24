@@ -189,3 +189,31 @@ describe("a way that folds back", () => {
     expect(sim.view.gufi).toMatchObject({ x: 9, facing: -1 });
   });
 });
+
+describe("two boxes together", () => {
+  const level = flat({
+    boxes: [{ id: "a", x: 3, y: 0, w: 1.2, h: 1.2 }, { id: "b", x: 4.2, y: 0, w: 1.2, h: 1.2 }, { id: "c", x: 7, y: 0, w: 1.2, h: 1.2 }],
+    solids: [{ x: -50, y: -6, w: 200, h: 6, kind: "ground" }, { x: 14, y: 0, w: 2, h: 5, kind: "wall" }],
+  });
+  it("go on together, pick up a third one and stop, side by side, at a wall", () => {
+    const sim = createSim(level);
+    run(sim, RIGHT, 12);
+    const [a, b, c] = sim.boxes.map((box) => box.x);
+    expect(c).toBeCloseTo(12.8, 3);
+    expect(b).toBeCloseTo(11.6, 3);
+    expect(a).toBeCloseTo(10.4, 3);
+  });
+  it("can be pushed back the other way as well", () => {
+    const sim = createSim(level);
+    Object.assign(sim.view.gufi, { x: 6 });
+    run(sim, { ...NO_INPUT, left: true }, 2);
+    expect(sim.boxes[1].x).toBeLessThan(3.5);
+    expect(sim.boxes[0].x).toBeCloseTo(sim.boxes[1].x - 1.2, 3);
+  });
+  it("are back in their places at the last checkpoint", () => {
+    const sim = createSim(level);
+    run(sim, RIGHT, 6);
+    respawn(sim);
+    expect(sim.boxes.map((box) => box.x)).toEqual([3, 4.2, 7]);
+  });
+});

@@ -14,6 +14,8 @@ export type GufiPose = {
   /** Tilt in the plane of play, radians: + is forwards for whoever faces right. */
   lean: Spring;
   yaw: number;
+  /** Where something has caught his eye (attention.ts); null: he faces where he goes. */
+  look: number | null;
   /** Drawn this far from his collision box while he pushes, so his face does not sink into the crate. */
   back: number;
   gait: number;
@@ -48,6 +50,7 @@ export const newPose = (facing = 1): GufiPose => ({
   tall: spring(1),
   lean: spring(0),
   yaw: facing * SIDE_YAW,
+  look: null,
   back: 0,
   gait: 0,
   furX: spring(0),
@@ -109,7 +112,7 @@ export function movePose(p: GufiPose, g: GufiView, landed: boolean, dt: number, 
 
   // rests looking half towards us, turns to where he goes
   const side = g.pushing ? 0.62 : p.stillFor > 1.1 ? 0.42 : SIDE_YAW;
-  p.yaw = ease(p.yaw, g.facing * side, 9, dt);
+  p.yaw = ease(p.yaw, p.look !== null && !g.pushing ? p.look : g.facing * side, p.look !== null ? 7 : 9, dt);
 
   p.back = ease(p.back, g.pushing ? -g.facing * 0.17 : 0, 16, dt);
 

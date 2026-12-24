@@ -1,4 +1,5 @@
 import { bell, clamp, hiss, hz, tone, WOOD, type Stage } from "./synth";
+import { answer, key, ring, stream } from "./terminal";
 import { coo } from "./voices";
 
 /**
@@ -22,12 +23,14 @@ export function chime(s: Stage, out: AudioNode, at: number, note: number, gain: 
   hiss(s, out, { at, freq: Math.min(9000, f * 5), q: 2, gain: gain * 0.35, attack: 0.001, decay: 0.018 });
 }
 
+/** A token, found: Enter and the bell on the next note of the tune, then the answer climbs to the same note, higher. */
 export function token(s: Stage, out: AudioNode, at: number, count: number) {
   const note = TUNE[(count - 1) % TUNE.length];
-  tone(s, out, { at, freq: hz(note - 12) * 0.7, to: hz(note - 12), glide: 0.05, gain: 0.13, attack: 0.004, decay: 0.1 });
-  chime(s, out, at + 0.03, note, 0.17, 1.5);
-  chime(s, out, at + 0.13, note + 12, 0.05, 0.8);
-  hiss(s, out, { at: at + 0.05, filter: "highpass", freq: 7000, gain: 0.02, attack: 0.06, decay: 0.35 });
+  key(s, out, at, 0.2, true);
+  ring(s, out, at + 0.012, note, 0.11);
+  chime(s, out, at + 0.012, note, 0.12, 1.5);
+  const last = stream(s, out, at + 0.24, answer(note + 12, count), 0.095);
+  chime(s, out, last, note + 12, 0.055, 1.2);
 }
 
 function pad(s: Stage, out: AudioNode, at: number, notes: number[], len: number, gain: number) {

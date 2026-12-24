@@ -4,30 +4,34 @@ import { useTranslations } from "next-intl";
 import type { Say, SayExtra } from "./MascotScene";
 import type { Layout } from "./ViewRig";
 import { placeBubble } from "./bubble-place";
+import { EGG_PAUSE_S } from "./feelings";
 
 const SHOW_MS = 2400;
+const EGG_MS = EGG_PAUSE_S * 1000; // the bar stays while the clicks still count
+const LEAVE_MS = 250;
 const CALM_GAP_MS = 6000; // between chatty lines (idle, switch)
 const REACT_GAP_MS = 900; // reactions (a poke, a stroke, a throw, his naps) can come quicker
 // petting is a reaction too: "hehe" right after a poke must still show
 const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "held", "yawn", "doze", "jolt", "asleep", "wake"];
 // "soothed" is the first happy stroke after the pokes: it answers at once, with the pet lines
 // "thrown" replaces the "held" complaint at once, however quick the throw (the hand let go)
-const URGENT: Say[] = ["hello", "angry", "egg", "eggStep", "wake", "soothed", "held", "thrown"]; // always replace what he was saying
+const URGENT: Say[] = ["hello", "angry", "eggStep", "wake", "soothed", "held", "thrown"]; // always replace what he was saying
 const BULB_LEFT = 2; // px from his middle to the light bulb he holds on phones: the words stay on its left
 const SPIN = "✻ "; // lines starting with it get Claude Code's spinner in front
-const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry face
+const CROSS: Say[] = ["poke", "angry"]; // lines that belong to the angry face
 
 /**
  * Small, quiet speech bubble above Bobby. It follows his head (the scene writes the screen
  * point into layout every frame) and fades out by itself. Decorative: screen readers skip it.
  */
-type Line = { text: string; id: number; egg?: SayExtra; kind?: Say };
+type Line = { text: string; id: number; egg?: SayExtra; kind?: Say; leaving?: boolean };
 
 export function useSpeech() {
   const t = useTranslations("bobby");
   const [line, setLine] = useState<Line | null>(null);
   const last = useRef(-Infinity);
   const turn = useRef<Record<string, number>>({});
+  const eggUntil = useRef(-Infinity); // until then the bubble is the secret's alone
 
   const say = useCallback(
     (what: Say, extra?: SayExtra) => {
@@ -37,11 +41,14 @@ export function useSpeech() {
         return;
       }
       const now = performance.now();
+      if (what !== "eggStep" && now < eggUntil.current) return;
       if (!URGENT.includes(what) && now - last.current < (REACTIONS.includes(what) ? REACT_GAP_MS : CALM_GAP_MS)) return;
       last.current = now;
       if (what === "eggStep" && extra) {
-        // the secret filling up: 🥚 ▰▰▱▱▱, then the hatch
-        setLine(extra.done ? { text: (t.raw("eggDone") as string[])[0], id: now } : { text: "🥚", id: now, egg: extra });
+        // the secret filling up: 🥚 ▰▰▱▱▱, then the hatch. The same bubble goes on from click to
+        // click (same id): one that starts over each time never gets to be read
+        eggUntil.current = now + (extra.done ? SHOW_MS : EGG_MS);
+        setLine((l) => (extra.done ? { text: (t.raw("eggDone") as string[])[0], id: now } : { text: "🥚", id: l?.egg ? l.id : now, egg: extra }));
         return;
       }
       const key = what === "soothed" ? "pet" : what; // same words, only the timing differs
@@ -59,6 +66,10 @@ export function useSpeech() {
 
   useEffect(() => {
     if (!line) return;
+    if (line.egg) {
+      const timer = setTimeout(() => setLine(line.leaving ? null : { ...line, leaving: true }), line.leaving ? LEAVE_MS : EGG_MS);
+      return () => clearTimeout(timer);
+    }
     const timer = setTimeout(() => setLine(null), line.text.startsWith(SPIN) ? SHOW_MS + 1200 : SHOW_MS);
     return () => clearTimeout(timer);
   }, [line]);
@@ -102,7 +113,7 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
   if (!line) return null;
   const spin = line.text.startsWith(SPIN);
   return (
-    <div ref={el} className={`bobby-bubble ${spin ? "is-long" : ""}`} aria-hidden="true" key={line.id}>
+    <div ref={el} className={`bobby-bubble ${spin ? "is-long" : line.egg ? "is-egg" : ""}`} data-leaving={line.leaving} aria-hidden="true" key={line.id}>
       {line.egg ? (
         <>
           {line.text}

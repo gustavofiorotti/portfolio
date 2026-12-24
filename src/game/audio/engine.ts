@@ -181,7 +181,11 @@ function createRun(desk: Stage, level: LevelData) {
       case "switch": electric.toggle(s, spot(s, { pan: sideOf(e.x - g.x), gain: 0.85, room: 0.3 }), at, e.on); break;
       case "veil": foley.veil(s, his(1, 0.2), at, e.open); break;
       case "dock": far(e, (o) => foley.dock(s, o, at)); break;
-      case "arrive": music.arrive(tender, spot(tender, { gain: 0.9, room: 0.8 }), at + 0.2, e.place); break;
+      case "arrive":
+        // nothing greets him while the silence after the dark lasts
+        if (at < emptyUntil) break;
+        music.arrive(tender, spot(tender, { gain: 0.9, room: 0.8 }), at + 0.2, e.place);
+        break;
       case "darkWakes":
         // it came back before the silence was over
         aloneAt = Infinity;

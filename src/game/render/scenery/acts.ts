@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { Builder, Paint } from "../builder";
+import { extrasOf } from "../cast";
+import { WALK_Z, walkOf } from "../glimpse";
 import type { Glow } from "./fuse-room";
 import type { Stage } from "./shared";
 
@@ -112,9 +114,19 @@ function circuits(stage: Stage): Glow[] {
     }
   }
   // the whole back wall is them, row over row, getting bigger as they go away
+  const [seen] = extrasOf(stage.level, "bobby-far");
+  if (seen) {
+    // the walk Bobby is seen on, far behind: long, on thin legs, with a wall at its end to vanish behind
+    const { x, y } = walkOf(seen);
+    far.block(x - 9, y - 0.3, WALK_Z, 24, 0.3, 2.6, STEEL);
+    for (let i = 0; i < 6; i++) far.block(x - 8 + i * 4.4, y - 14, WALK_Z - 0.6, 0.24, 13.8, 0.24, DARK);
+    far.block(x + 9.4, y - 0.3, WALK_Z + 1.8, 5.4, 9, 0.4, DARK);
+  }
   for (const [z, s, step, rows] of [[-9, 1.7, 3.4, 3], [-16, 3, 6, 3]]) {
     for (let x = section.fromX - 2, i = 0; x < section.toX + 3; x += step * rnd.range(0.92, 1.12), i++) for (let j = 0; j < rows; j++) {
       if (rnd() < 0.24) continue;
+      // nothing hangs between us and that walk
+      if (seen && z > WALK_Z && x > seen.x - 11 && x < seen.x + 13) continue;
       SWITCHES[(i + j * 2) % 4](far, x + rnd.range(-0.2, 0.2), 0.6 + j * step * 0.82 + (i % 2) * 0.5, z, s, rnd() > 0.5);
     }
   }

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { GameView, LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
+import { Rebirth } from "./rebirth";
 import type { Puffs } from "./particles";
 import { halo } from "./props";
 import { random } from "./random";
@@ -36,20 +37,22 @@ export class Crumbles {
       const mesh = new THREE.Mesh(b.build(), world);
       mesh.layers.enable(CASTS);
       this.group.add(mesh);
-      return { mesh, x: c.x, y: c.y, w: c.w, h: c.h, dust: 0, tilt: rnd.range(0.12, 0.3) * (rnd() > 0.5 ? 1 : -1) };
+      return { mesh, back: new Rebirth(), x: c.x, y: c.y, w: c.w, h: c.h, dust: 0, tilt: rnd.range(0.12, 0.3) * (rnd() > 0.5 ? 1 : -1) };
     });
   }
-  draw(prev: GameView, next: GameView, alpha: number, cut: boolean, time: number, puffs: Puffs, still: boolean) {
+  draw(prev: GameView, next: GameView, alpha: number, cut: boolean, time: number, dt: number, puffs: Puffs, still: boolean) {
     this.items.forEach((it, i) => {
       const b = next.crumbles[i];
       if (!b) return;
       const a = cut ? b : (prev.crumbles[i] ?? b);
-      // back in its place it does not travel up: it is simply there again
+      // back in its place it does not travel up: it grows in there again
+      if (b.y > a.y + 0.5) it.back.begin();
       const y = b.y > a.y ? b.y : lerp(a.y, b.y, alpha);
       const fallen = Math.max(0, it.y - y);
       const shake = b.shaking && !still ? Math.sin(time * 71) * 0.022 : 0;
       it.mesh.position.set(it.x + shake, y + (b.shaking ? -0.03 + shake * 0.5 : 0), 0);
       it.mesh.rotation.z = Math.min(1, fallen * 0.3) * it.tilt + shake * 0.35;
+      it.back.apply(it.mesh, { x: it.w / 2, y: it.h / 2 }, dt, still);
       if (b.shaking && time > it.dust) {
         it.dust = time + 0.07;
         puffs.dust(time, it.x + ((time * 7.3) % 1) * it.w, it.y - 0.15, 0.12);

@@ -1,4 +1,3 @@
-import { rollerAt } from "../core/machines";
 import type { GameView, LevelData } from "../core/types";
 
 /** How he goes, each way with its own picture. The game only says that he did. */
@@ -12,7 +11,7 @@ export function causeOf(level: LevelData, view: GameView): Cause {
   const { x, y } = view.gufi;
   const touches = (h: { x: number; y: number; w: number; h: number }) => x + HALF > h.x - NEAR && x - HALF < h.x + h.w + NEAR && y + 1 > h.y - NEAR && y < h.y + h.h + NEAR;
   if (level.hazards.some((h, i) => h.kind === "sparks" && view.hazards[i]?.active && touches(h))) return "shock";
-  if (level.rollers.some((r) => { const at = rollerAt(r, view.time); return at.active && Math.hypot(at.x - x, at.y - y - HALF) < r.r + 1; })) return "crush";
+  if (level.rollers.some((r, i) => { const at = view.rollers[i]; return at?.active && Math.hypot(at.x - x, at.y - y - HALF) < r.r + 1; })) return "crush";
   if (view.dark && (x - view.dark.x) * view.dark.dir < 1.5) return "dark";
   return "fall";
 }

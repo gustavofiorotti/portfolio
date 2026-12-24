@@ -1,3 +1,4 @@
+import { homeward } from "./9b-homeward";
 import { corner } from "./10-corner";
 import { depot } from "./2-depot";
 import { narrow } from "./3-narrow";
@@ -14,4 +15,4 @@ import type { Stretch } from "./stretch";
 import { underPage } from "./1-under-page";
 
 /** Every stretch, in the order they are walked. */
-export const ACTS: Stretch[] = [underPage, depot, narrow, rollers, well, fuses, circuits, descent, ducts, hoist, dark, quiet, corner];
+export const ACTS: Stretch[] = [underPage, depot, narrow, rollers, well, fuses, circuits, descent, ducts, hoist, dark, quiet, homeward, corner];

@@ -53,6 +53,7 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
       .jump(116.2, 119).jump(119.5, 122).jump(122.4, 125).jump(125.4, 128).jump(128.7, 132).run(145),
   quiet: (p) =>
     p.stand(27.2).bump().push("box-last", 51.78).jump(p.x, 52.2).leap(54).run(69),
+  homeward: (p) => p.run(45),
   "bobby-corner": (p) => p.run(10.2),
 };
 

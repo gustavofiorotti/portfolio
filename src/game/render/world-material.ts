@@ -30,9 +30,9 @@ const fragment = /* glsl */ `
     #ifdef FADES
     if (grain(gl_FragCoord.xy) < uGone) discard;
     #endif
-    // the front of the ground is nearly black: a quarter of the screen that needs no light worked out
-    if (vP.z > 1.5 && vP.y < uFloor - 1.2) {
-      gl_FragColor = finish(vC * mix(uLow, uHigh, 0.2) * 0.16, 1.0);
+    // what the ground is made of (VOID, in builder.ts): a quarter of the screen that needs no light worked out
+    if (vS.z < 0.002 && vS.x < 0.002) {
+      gl_FragColor = finish(vC * mix(uLow, uHigh, 0.2) * 0.16 * sunk(vP), 1.0);
       return;
     }
     vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
@@ -95,7 +95,7 @@ const backdropFragment = /* glsl */ `
     vec3 col = haze(gl_FragCoord.xy / uView);
     float cloud = texture2D(uNoise, vec2(p.x * 0.011 - uTime * 0.004, p.y * 0.02)).g;
     col *= 0.86 + cloud * 0.3;
-    gl_FragColor = finish(col + shafts(p), 1.0);
+    gl_FragColor = finish((col + shafts(p)) * sunk(p), 1.0);
   }`;
 
 /** The empty air behind everything, drawn last and only where nothing else is. */

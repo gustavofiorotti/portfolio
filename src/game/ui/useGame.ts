@@ -9,7 +9,6 @@ import { bindKeyboard } from "../input/keyboard";
 import { createPresses, type Presses } from "../input/presses";
 import { JOURNEY } from "../levels/journey";
 import { createRenderer } from "../render";
-import { ARRIVAL, LOOK } from "../render/arrival";
 import { CLOSE_S, homeward, type Leaving } from "./home";
 import { readProgress, writeProgress, type Progress } from "./progress";
 
@@ -217,7 +216,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
           home.swapped = true;
           replace(createSim(JOURNEY, { dark: true }));
           gameAudio.cue("flight");
-        } else if (home.swapped && trip.stage !== "closing") renderer.arrive(home.corner, LOOK + (ARRIVAL - LOOK) * trip.left * 0.999);
+        } else if (home.swapped && trip.stage !== "closing") renderer.home(home.corner, trip.left);
       }
       if (arriving && !paused) {
         const spot = renderer.arrive(from!, since);

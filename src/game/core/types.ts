@@ -197,6 +197,8 @@ export type GameRenderer = {
    * Once `landed`, it is not called again.
    */
   arrive(from: Spot, seconds: number): Spot & { landed: boolean };
+  /** The way back: he is `left` of the flight away from `to` (1 on the floor, 0 there). Before each draw, like `arrive`. */
+  home(to: Spot, left: number): void;
 };
 
 export type CreateRenderer = (canvas: HTMLCanvasElement, level: LevelData, options: RenderOptions) => GameRenderer;

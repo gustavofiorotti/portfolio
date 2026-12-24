@@ -75,3 +75,20 @@ export function flight(from: Spot, to: Spot, s: number): Flight {
     landed: s >= ARRIVAL,
   };
 }
+
+/**
+ * The same way back, `left` of it to go (1 on the floor, 0 home): everything the opening does before
+ * it lets go of the logo is folded away, so he ends on it to the pixel, in its shape and its light.
+ */
+export function flightHome(from: Spot, to: Spot, left: number): Flight {
+  const f = flight(from, to, LOOK + FALL * clamp(left) * 0.999);
+  const home = 1 - smooth(0, 0.45, left);
+  const back = (v: number, rest: number) => v + (rest - v) * home;
+  return {
+    ...f,
+    x: back(f.x, from.x), y: back(f.y, from.y), size: back(f.size, from.size),
+    logo: back(f.logo, 1), look: back(f.look, 0), nod: back(f.nod, 0), lean: back(f.lean, 0), tall: back(f.tall, 1), lids: back(f.lids, 1),
+    trail: { x: back(f.trail.x, 0), y: back(f.trail.y, 0) },
+    landed: false,
+  };
+}

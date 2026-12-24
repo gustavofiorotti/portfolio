@@ -113,6 +113,10 @@ html[data-home="back"] .bobby-box[data-shown="true"] .bobby-canvas { animation: 
   87% { translate: 0 -1.4vh; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
   100% { translate: none; }
 }
-/* his scene has the wall switch in it too, along the right edge: that one stays where it is */
-html[data-home="back"] .mascot-canvas.is-shown { animation: game-hop-home 1.15s 0.15s both, game-hop-alone 1.15s 0.15s both; }
-@keyframes game-hop-alone { 0%, 99% { clip-path: inset(0 88px 0 0); } 100% { clip-path: none; } }
+/* his scene has the wall switch in it too, along the right edge: until he is home the page's own stays
+   in sight and that one is cut off, and they change places in one frame (home.ts) */
+html[data-home="back"] .mascot-canvas.is-shown { animation: game-hop-home 1.15s 0.15s both; clip-path: inset(0 88px 0 0); }
+/* on a phone there is no wall switch, only the bulb he holds */
+@media (max-width: 1023px) { .mascot-stage.is-waiting { display: none; } }
+/* the logo looks straight ahead until the game is gone: the 3D one fades out over it, eye on eye */
+html:has(.game) .brand-logo :is(.logo-glance, .logo-blink) { animation: none; }

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { CreateRenderer, GameView, GufiView, Spot } from "../core/types";
 import { LAMPS, airUniforms } from "./air";
-import { ARRIVAL, flight, LOGO_FACE } from "./arrival";
+import { ARRIVAL, flight, flightHome, LOGO_FACE } from "./arrival";
 import { Cable } from "./cable";
 import { extrasOf } from "./cast";
 import { lightReturns } from "./ending";
@@ -125,7 +125,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const dark = new DarkFront();
   const front3 = new THREE.Vector3();
   /** The opening: set by `arrive` right before each `draw`, and the thud he lands with. */
-  let arriving: { from: Spot; seconds: number } | null = null;
+  let arriving: { from: Spot; seconds: number; left?: number } | null = null;
   let touchdown = false;
   const hung = new THREE.Vector3();
   const aura = new Aura();
@@ -300,9 +300,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   /** Deep enough towards the lens to be in front of all the scenery. */
   const FRONT = 8;
   /** Puts him where the opening has him now, between the logo and the pose the game just gave him. */
-  const hang = (from: Spot, seconds: number) => {
+  const hang = (from: Spot, seconds: number, left?: number) => {
     const to = onScreen(camera, g.x, g.y, GUFI_SIZE, size.width, size.height);
-    const f = flight(from, to, seconds);
+    const f = left === undefined ? flight(from, to, seconds) : flightHome(from, to, left);
     const z = FRONT * (1 - f.turn);
     hung.set((f.x / size.width) * 2 - 1, 1 - (f.y / size.height) * 2, 0.5).unproject(camera).sub(camera.position);
     hung.multiplyScalar((z - camera.position.z) / hung.z).add(camera.position);
@@ -322,6 +322,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
   return {
     prepare: () => (preparing ??= prepare()),
+    home(to, left) { arriving = { from: to, seconds: 0, left }; },
     arrive(from: Spot, seconds: number) {
       const over = still || seconds >= ARRIVAL;
       if (over && arriving) touchdown = !still;
@@ -449,7 +450,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       // the cables were hung for a wide screen: on a tall one they go up with its top edge
       front.position.y = Math.max(0, view.height - 18) / 2 + (camera.aspect < 1 ? 3 : 0);
       front.updateMatrixWorld();
-      if (arriving) hang(arriving.from, arriving.seconds);
+      if (arriving) hang(arriving.from, arriving.seconds, arriving.left);
       aura.draw(arriving !== null, dt);
       front3.copy(gufi.center).project(camera);
       curtain.draw(last ? last.shut : null, front3, camera.aspect, dt);

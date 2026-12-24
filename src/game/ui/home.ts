@@ -22,5 +22,12 @@ export function homeward(s: number): { stage: Exclude<Leaving, null>; left: numb
 export function hopHome() {
   const html = document.documentElement;
   html.dataset.home = "back";
-  setTimeout(() => { delete html.dataset.home; }, 6000);
+  const done = (e?: AnimationEvent) => {
+    if (e && e.animationName !== "game-hop-home") return;
+    clearTimeout(late);
+    document.removeEventListener("animationend", done);
+    delete html.dataset.home;
+  };
+  const late = setTimeout(done, 8000);
+  document.addEventListener("animationend", done);
 }

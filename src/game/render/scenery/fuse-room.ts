@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Builder, Paint } from "../builder";
 import { solidsOf } from "./ground";
+import { ACT_BACKS } from "./acts";
 import { hangs, type Stage } from "./shared";
 import { wires } from "./under-page";
 
@@ -55,6 +56,13 @@ export function fuseRoom(stage: Stage): Glow[] {
       near.slab(0.12, 0.2, 0.16, 0.03, PORCELAIN, { x, y: s.y + s.h * 0.45 + (i % 3 ? -0.1 : 0.1), z: 0.99, rx: i % 3 ? 0.4 : -0.4 });
     }
   });
+
+  const back = ACT_BACKS[section.id];
+  if (back) {
+    near.block(fromX, ceiling, -5, toX - fromX, 0.25, 3, STEEL);
+    wires(stage, 14);
+    return back(stage);
+  }
 
   for (let x = fromX + 2, i = 0; x < toX - 1; x += rnd.range(3.4, 5), i++) {
     const y = floorAt(x);

@@ -167,14 +167,6 @@ export const AIR = /* glsl */ `
     float fear = 1.0 - 0.45 * exp(-max(d, 0.0) * 0.09);
     return mix(1.0, mix(0.012, 1.0, k * k) * falter * fear, uDark.z);
   }
-  // what it has cleaned away: only a pale line is left round where each thing stood
-  vec3 outline(vec3 n) {
-    if (uDark.z <= 0.0) return vec3(0.0);
-    vec2 screen = gl_FragCoord.xy / uView;
-    float gone = smoothstep(0.5, -2.5, (screen.x - uDark.x) * uDark.y * uDarkWay);
-    float edge = smoothstep(0.25, 0.55, n.z) * smoothstep(0.98, 0.85, n.z);
-    return vec3(0.34, 0.37, 0.4) * edge * gone * uDark.z;
-  }
 
   vec4 finishAt(vec3 col, float alpha, float power) {
     col *= spared(gl_FragCoord.xy / uView);

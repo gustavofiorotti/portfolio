@@ -154,8 +154,47 @@ const retired: Relic = (set, at, rnd, watchers) => {
   }
 };
 
+/** The torch from an early 404, still leaking a little light. */
+const torch: Relic = (set, at) => {
+  const y = at.y + 0.62;
+  set.cylinder(0.36, 2.5, FRAME, { x: at.x - 0.5, y, z: at.z, rz: Math.PI / 2 - 0.05 }, 0.36, 22);
+  set.cylinder(0.38, 0.85, MUTE, { x: at.x + 1.1, y: y + 0.08, z: at.z, rz: -Math.PI / 2 - 0.05 }, 0.62, 24);
+  set.cylinder(0.56, 0.06, { color: "#ffdf9e", glow: 0.7, wear: 0 }, { x: at.x + 1.54, y: y + 0.1, z: at.z, rz: -Math.PI / 2 - 0.05 }, 0.56, 24);
+  set.slab(0.5, 0.2, 0.12, 0.08, RED, { x: at.x - 0.2, y: y + 0.36, z: at.z + 0.1 });
+};
+
+/** The bed that looked like a pool ring. */
+const ring: Relic = (set, at) => {
+  const place = { x: at.x, y: at.y + 1.55, z: at.z, rx: 0.22 };
+  set.add(new THREE.TorusGeometry(1.12, 0.44, 14, 40), CLAY, place);
+  for (let i = 0; i < 4; i++) set.add(new THREE.TorusGeometry(1.12, 0.45, 14, 8, 0.42), RED, { ...place, rz: i * (Math.PI / 2) + 0.3 });
+};
+
+/** Speech balloons with nothing said in them. */
+const balloons: Relic = (set, at, rnd) => {
+  for (const [dx, dy, s] of [[-1.1, 0.75, 1], [0.7, 0.62, 0.8], [-0.2, 1.95, 0.9]]) {
+    const tilt = rnd.range(-0.22, 0.22);
+    const b = new Leaning(set, { x: at.x + dx, y: at.y + dy, z: at.z + dx * 0.15 }, s, tilt);
+    b.slab(1.9, 1.05, 0.14, 0.42, PALE, 0, 0).shape(poly([[-0.5, -0.45], [-0.1, -0.45], [-0.62, -0.85]]), 0.1, PALE, 0, 0);
+    for (const x of [-0.42, 0, 0.42]) b.slab(0.17, 0.17, 0.05, 0.085, MUTE, x, 0, 0.09);
+  }
+};
+
+/** The paper plane that was to carry the messages: it came down on its nose. */
+const plane: Relic = (set, at) => {
+  const p = new Leaning(set, { ...at, y: at.y + 0.1 }, 2.1, -0.5);
+  p.shape(poly([[0, 0], [-1.3, 1.25], [-0.42, 0.95]]), 0.03, PALE, 0.5, 0).shape(poly([[0, 0], [-0.42, 0.95], [0.1, 1.45]]), 0.03, FRAME, 0.5, 0, 0.06);
+};
+
+/** A phone wide enough to walk past, its screen long gone. */
+const phone: Relic = (set, at, rnd) => {
+  const p = new Leaning(set, at, 1.35, rnd.pick([-1, 1]) * 0.16);
+  p.slab(1.5, 2.9, 0.18, 0.26, FRAME, 0, 1.45).slab(1.34, 2.72, 0.05, 0.2, DARK, 0, 1.45, 0.08).slab(0.42, 0.13, 0.03, 0.06, MUTE, 0, 2.62, 0.12);
+  p.shape(poly([[-0.6, 0.4], [0.1, 1.3], [-0.2, 1.5], [0.62, 2.6], [0.05, 1.56], [0.3, 1.36]]), 0.02, PALE, 0, 0, 0.1);
+};
+
 /** In this order along the whole way, so nothing comes back before everything has been seen. */
-const RELICS: Relic[] = [browser, cursor, covered, retired, dock, picture, loading, retired, clock, commits, covered, lost];
+const RELICS: Relic[] = [browser, cursor, torch, retired, dock, balloons, covered, picture, ring, loading, retired, clock, plane, commits, phone, lost];
 
 /** Bobby has been here: switches he tore off long before that one, more of them the nearer he is. */
 function traces({ near, section, level, floorAt, rnd }: Stage) {

@@ -17,6 +17,7 @@ import { frightened, movePose, newPose } from "./gufi-motion";
 import { Fans, Lifts } from "./machines";
 import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
+import { outlineMaterial } from "./outlines";
 import { Puffs, motes } from "./particles";
 import { Boxes, Meal, Tokens } from "./props";
 import { buildScenery } from "./scenery";
@@ -64,7 +65,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const air = airUniforms(cookie, noise, shadow.texture);
   const world = worldMaterial(air, q.steps);
   const wall = backdrop(air, q.steps);
-  const scenery = buildScenery(level, world);
+  const chalk = outlineMaterial(air);
+  const scenery = buildScenery(level, world, chalk);
   const boxes = new Boxes(level, world);
   const tokens = new Tokens(level, world, air);
   const meal = new Meal(new THREE.Vector3(level.bobby.x + BOWL.dx, level.bobby.y, BOWL.z), level.tokens.length, world);
@@ -89,7 +91,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -405,6 +407,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       front3.set(dark.x, view.y + view.offset, 0).project(camera);
       air.uDark.value.set((front3.x + 1) / 2, across, dark.power, view.x - across / 2);
       air.uDarkWay.value = dark.way;
+      scenery.outlines.visible = dark.power > 0.01;
       air.uCookie.value = cookie.follow(view.x);
       moodAt(level.sections, view.x, mood, view.y);
       air.uLow.value.copy(mood.low);
@@ -438,7 +441,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

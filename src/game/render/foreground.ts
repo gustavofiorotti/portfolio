@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { random } from "./random";
+import { baseOf, ceilingOf } from "./scenery";
 
 const vertex = /* glsl */ `
   attribute float aAcross; // -1..1 over the ribbon's width
@@ -31,7 +32,9 @@ export function foreground(level: LevelData, air: AirUniforms): THREE.Mesh {
     const z = rnd.range(4.2, 6.2);
     const w = rnd.range(5, 10);
     const sag = rnd.range(1.6, 3);
-    const top = 8.6;
+    const here = level.sections.find((s) => x < s.toX) ?? level.sections[level.sections.length - 1];
+    // over the top of the widest view there, and over its highest floor
+    const top = baseOf(level, here) + ceilingOf(level, here) - 13 + Math.max(8.6, (here.camera?.height ?? 0) / 2 + (here.camera?.offsetY ?? 0) + 0.8);
     ribbons.push({ z, w: rnd.range(0.06, 0.14), soft: 0.8, points: Array.from({ length: 33 }, (_, i) => [x + (i / 32) * w, top - sag * 4 * (i / 32) * (1 - i / 32)]) });
     // and now and then a cut end, hanging straight
     if (rnd() > 0.5) ribbons.push({ z, w: 0.05, soft: 0.8, points: Array.from({ length: 9 }, (_, i) => [x + w * 0.4 + Math.sin(i * 0.4) * 0.12, top - i * 0.42]) });

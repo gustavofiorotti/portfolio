@@ -64,7 +64,6 @@ const fragment = /* glsl */ `
     col += (uHigh * 0.5 * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 2.5) * ao + uKey * pow(max(dot(n, h), 0.0), 40.0) * open * 0.5) * wet;
     col += vC * vS.x;
     gl_FragColor = finish(through(col, vP), 1.0);
-    gl_FragColor.rgb += outline(n) * uLight;
   }`;
 
 /** `fades`: dissolves with `uGone` 0..1, which the caller adds to the uniforms. */

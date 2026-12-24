@@ -1,0 +1,30 @@
+/* No box and no color of its own: only the speaker and the word, in the empty strip between the
+   header and the name. It stays there, at the top of the page, or it would pass over the content */
+.sound-toggle {
+  position: absolute;
+  z-index: 18; /* over Bobby's canvas (16) and his hearts (17), under his bubble (21) and the header (20) */
+  top: 90px;
+  right: calc(16px + env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.3s ease, color 0.3s ease;
+}
+.sound-toggle[aria-pressed="true"] { color: var(--fg); }
+@media (hover: hover) {
+  .sound-toggle:hover { transform: translateY(-1px); color: var(--fg); }
+}
+.sound-toggle:active { transform: scale(0.98); }
+/* room beside the header and the content (1120 px): it lines up with the header and stays on screen */
+@media (min-width: 1360px) {
+  .sound-toggle { position: fixed; top: 29px; right: 20px; }
+}
+html[data-intro="wait"] .sound-toggle { opacity: 0; }
+html[data-intro="play"] .sound-toggle { animation: intro-focus-flat 0.75s cubic-bezier(0.25, 0.7, 0.25, 1) 1.25s backwards; }

@@ -5,6 +5,7 @@
     "shareTitle": "Gustavo Fiorotti"
   },
   "nav": {
+    "sound": "Sound",
     "skipToContent": "Skip to content",
     "switchLanguage": "Português",
     "backToTop": "gus.poke.site, back to top",
@@ -207,6 +208,9 @@
     "madeWith": "Made with Next.js some time past midnight"
   },
   "bobby": {
+    "sound": [
+      "hey, turn on the portfolio's sound?"
+    ],
     "hello": [
       "hi, I'm Bobby 👋"
     ],

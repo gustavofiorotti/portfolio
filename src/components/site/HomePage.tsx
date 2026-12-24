@@ -9,6 +9,7 @@ import { Projects } from "@/components/sections/Projects";
 import { HeroActions } from "./HeroActions";
 import { Intro } from "./Intro";
 import { MAIN_ID, SkipLink } from "./SkipLink";
+import { SoundToggle } from "./SoundToggle";
 import { MascotStage } from "@/components/mascot/MascotStage";
 
 export async function HomePage({ locale }: { locale: Locale }) {
@@ -18,6 +19,7 @@ export async function HomePage({ locale }: { locale: Locale }) {
       <SkipLink label={t("nav.skipToContent")} />
       <Intro />
       <Header />
+      <SoundToggle />
       <MascotStage />
       <main id={MAIN_ID} tabIndex={-1} className="outline-none">
         <section id="topo" className="mx-auto flex max-w-[1120px] flex-col items-center gap-7 px-6 pt-40 pb-24 text-center">

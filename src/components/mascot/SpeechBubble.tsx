@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { Say, SayExtra } from "./MascotScene";
 import type { Layout } from "./ViewRig";
 import { placeBubble } from "./bubble-place";
+import { soundChosen } from "@/lib/sound";
 
 const SHOW_MS = 2400;
 const CALM_GAP_MS = 6000; // between chatty lines (idle, switch)
@@ -21,13 +22,14 @@ const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry
  * Small, quiet speech bubble above Bobby. It follows his head (the scene writes the screen
  * point into layout every frame) and fades out by itself. Decorative: screen readers skip it.
  */
-type Line = { text: string; id: number; egg?: SayExtra; kind?: Say };
+type Line = { text: string; id: number; egg?: SayExtra; kind?: Say; long?: boolean };
 
 export function useSpeech() {
   const t = useTranslations("bobby");
   const [line, setLine] = useState<Line | null>(null);
   const last = useRef(-Infinity);
   const turn = useRef<Record<string, number>>({});
+  const invited = useRef(false);
 
   const say = useCallback(
     (what: Say, extra?: SayExtra) => {
@@ -42,6 +44,12 @@ export function useSpeech() {
       if (what === "eggStep" && extra) {
         // the secret filling up: 🥚 ▰▰▱▱▱, then the hatch
         setLine(extra.done ? { text: (t.raw("eggDone") as string[])[0], id: now } : { text: "🥚", id: now, egg: extra });
+        return;
+      }
+      // his first idle line, once per visit: an invitation, only for who never chose about the sounds
+      if (what === "idle" && !invited.current && !soundChosen()) {
+        invited.current = true;
+        setLine({ text: (t.raw("sound") as string[])[0], id: now, kind: what, long: true });
         return;
       }
       const key = what === "soothed" ? "pet" : what; // same words, only the timing differs
@@ -59,7 +67,7 @@ export function useSpeech() {
 
   useEffect(() => {
     if (!line) return;
-    const timer = setTimeout(() => setLine(null), line.text.startsWith(SPIN) ? SHOW_MS + 1200 : SHOW_MS);
+    const timer = setTimeout(() => setLine(null), line.long || line.text.startsWith(SPIN) ? SHOW_MS + 1200 : SHOW_MS);
     return () => clearTimeout(timer);
   }, [line]);
 
@@ -102,7 +110,7 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
   if (!line) return null;
   const spin = line.text.startsWith(SPIN);
   return (
-    <div ref={el} className={`bobby-bubble ${spin ? "is-long" : ""}`} aria-hidden="true" key={line.id}>
+    <div ref={el} className={`bobby-bubble ${spin || line.long ? "is-long" : ""}`} aria-hidden="true" key={line.id}>
       {line.egg ? (
         <>
           {line.text}

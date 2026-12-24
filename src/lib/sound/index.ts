@@ -44,6 +44,15 @@ let started = false; // the audio has run on this page: from here on, sounds do 
 let waking = false; // this press found the sounds chosen but not started yet
 let tried = false; // a click already asked for the audio: if it is not running, it may never run
 
+/** Whether the visitor ever chose, here or in the game, to have the sounds on or off. */
+export function soundChosen(): boolean {
+  try {
+    return localStorage.getItem(KEY) !== null;
+  } catch {
+    return true; // storage blocked: no way to tell
+  }
+}
+
 /** Read live, not cached: the game may have changed it on this same page. */
 export function soundOn(): boolean {
   if (typeof window === "undefined") return false;

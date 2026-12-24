@@ -64,9 +64,9 @@ describe("the place", () => {
     ],
   } as never;
   it("blends at the border and always adds up to one", () => {
-    expect([...mixAt(level, 10, 0).themes]).toEqual([["under-page", 1]]);
-    expect(mixAt(level, 24, 0).themes.get("under-page")).toBeCloseTo(0.5);
-    for (let x = -3; x < 60; x += 0.7) expect([...mixAt(level, x, 0).themes.values()].reduce((a, b) => a + b)).toBeCloseTo(1);
+    expect([...mixAt(level, 10, 0).mix].map(([s, share]) => [s.id, share])).toEqual([["1", 1]]);
+    expect([...mixAt(level, 24, 0).mix.values()][0]).toBeCloseTo(0.5);
+    for (let x = -3; x < 60; x += 0.7) expect([...mixAt(level, x, 0).mix.values()].reduce((a, b) => a + b)).toBeCloseTo(1);
   });
 });
 

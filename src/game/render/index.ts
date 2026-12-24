@@ -378,13 +378,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (charge > 0.3) puffs.sparks(time, gufi.center.x, gufi.center.y, 3, 3.4);
       if (pose.puff && !still && !last) puffs.dust(time, g.x - g.facing * 0.1, g.y, pose.puff);
 
-      boxes.draw(from, next, alpha, cut);
+      boxes.draw(from, next, alpha, cut, dt, still);
       tokens.draw(next, time, dt, gufi.center, still);
       if (tokens.taken && !still) puffs.sparks(time, tokens.taken.x, tokens.taken.y, 12, 1.7);
       sparks.draw(next, time, dt, puffs, still);
       const got = next.tokens.filter((t) => t.taken).length;
       const { joy } = next.bobby;
-      crumbles.draw(from, next, alpha, cut, time, puffs, still);
+      crumbles.draw(from, next, alpha, cut, time, dt, puffs, still);
       doors.draw(from, next, alpha, cut, time, dt, puffs, still);
       rollers.draw(from, next, alpha, cut, time, puffs, still);
       fans.draw(next, dt);

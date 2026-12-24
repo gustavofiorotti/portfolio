@@ -12,7 +12,7 @@ const MIDDLE = -4.5;
 export const descent: Stretch = {
   width: 60,
   rise: BOTTOM,
-  section: { id: "descent", theme: "fuse-room", camera: { height: 18, offsetY: 1 } },
+  section: { id: "descent", theme: "fuse-room", camera: { height: 15, offsetY: 2.4 } },
   solids: [
     shelf(0, 36, 0),
     { x: 0, y: BOTTOM, w: 2, h: 8.7, kind: "wall" },

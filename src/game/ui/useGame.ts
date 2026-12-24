@@ -9,6 +9,8 @@ import { bindKeyboard } from "../input/keyboard";
 import { createPresses, type Presses } from "../input/presses";
 import { JOURNEY } from "../levels/journey";
 import { createRenderer } from "../render";
+import { ARRIVAL, LOOK } from "../render/arrival";
+import { CLOSE_S, homeward, type Leaving } from "./home";
 import { readProgress, writeProgress, type Progress } from "./progress";
 
 const MAX_DPR = 1.5;
@@ -31,10 +33,12 @@ type Options = {
   onStatus: (s: GameStatus) => void;
   /** It could not get ready. */
   onFail: () => void;
+  /** He is back beside the site's name. */
+  onHome: () => void;
 };
 
 /** `moved`: he has left the place where he started. */
-export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hint: Hint; paused: boolean; checkpoint: number };
+export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hint: Hint; paused: boolean; checkpoint: number; leaving: Leaving };
 
 /** Nobody is told what to do. Only who seems lost sees the keys, as a drawing, for a moment. */
 export type Hint = "walk" | "jump" | null;
@@ -49,6 +53,8 @@ export type GameControls = {
   pause(on: boolean): void;
   /** From where the last visit stopped. */
   resume(): void;
+  /** Flies him back to `corner`, his place on the page; `onHome` when he is there. */
+  leave(corner: Spot): void;
 };
 
 const indexOf = (p: Progress | null) => (p ? JOURNEY.checkpoints.findIndex((c) => c.id === p.checkpoint) : -1);
@@ -96,6 +102,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let stuck = 0;
     let paused = false;
     let relit = false;
+    let home: { corner: Spot; since: number; swapped: boolean } | null = null;
     const mark = () => `${sim.checkpoint}/${tokensTaken(sim)}/${sim.view.ending === 1}`;
     let saved = mark();
     // walking on without choosing "continue" must not cost anyone a longer way already made
@@ -135,6 +142,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         farthest = -1;
         replace(fresh);
       },
+      leave: (corner) => { home ??= { corner, since: 0, swapped: false }; },
     };
 
     const fit = () => renderer.resize(el.clientWidth, el.clientHeight, Math.min(MAX_DPR, window.devicePixelRatio || 1));
@@ -202,7 +210,15 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         gameAudio.start(JOURNEY);
       }
       // the game's own time starts when he lands
-      const alpha = arriving || paused ? 1 : advance(dt);
+      const alpha = arriving || paused || home?.swapped ? 1 : advance(dt);
+      const trip = home && homeward((home.since += Math.min(dt, 0.05)));
+      if (home && trip) {
+        if (!home.swapped && home.since >= CLOSE_S) {
+          home.swapped = true;
+          replace(createSim(JOURNEY, { dark: true }));
+          gameAudio.cue("flight");
+        } else if (home.swapped && trip.stage !== "closing") renderer.arrive(home.corner, LOOK + (ARRIVAL - LOOK) * trip.left * 0.999);
+      }
       if (arriving && !paused) {
         const spot = renderer.arrive(from!, since);
         since += Math.min(dt, 0.05); // a hiccup must not make him jump ahead
@@ -228,13 +244,14 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       const status: GameStatus = {
         moved, tokens: tokensTaken(sim), ended: (sim.endingFor ?? 0) >= END_AT,
         hint: sim.endingFor !== null ? null : !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
-        paused, checkpoint: sim.checkpoint,
+        paused, checkpoint: sim.checkpoint, leaving: trip?.stage ?? null,
       };
       const key = JSON.stringify(status);
       if (key !== told) {
         told = key;
         live.current.onStatus(status);
       }
+      if (trip?.over) return live.current.onHome();
       if (mark() !== saved) {
         saved = mark();
         if (next.ending === 1) writeProgress(null);

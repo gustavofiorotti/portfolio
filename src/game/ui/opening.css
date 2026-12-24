@@ -98,3 +98,18 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
 
 /* the number of the place, for whoever is testing; never in production */
 .game-mark { position: absolute; z-index: 2; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); margin: 0; padding: 7px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; font: 600 14px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
+
+/* the way back (home.ts): the dark closes round them, and the page lights up when he is home */
+@property --iris { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.game-iris { position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, transparent calc(var(--iris) - 12%), #000 var(--iris)); animation: game-iris 0.9s cubic-bezier(0.5, 0, 0.3, 1) both; }
+@keyframes game-iris { from { --iris: 125%; } to { --iris: 0%; } }
+.game[data-leaving="flying"] .game-iris, .game[data-leaving="lit"] .game-iris { display: none; }
+.game[data-leaving="lit"] { opacity: 0; transition: opacity 0.85s ease; pointer-events: none; }
+html[data-home="back"] :is(.mascot-canvas.is-shown, .bobby-box[data-shown="true"] .bobby-canvas) { animation: game-hop-home 1.15s 0.15s both; }
+@keyframes game-hop-home {
+  0% { translate: 0 70vh; animation-timing-function: cubic-bezier(0.15, 0.7, 0.4, 1); }
+  52% { translate: 0 -5vh; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  74% { translate: 0 0; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  87% { translate: 0 -1.4vh; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  100% { translate: none; }
+}

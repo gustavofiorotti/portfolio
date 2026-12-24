@@ -7,6 +7,8 @@ import { JOURNEY } from "../levels/journey";
 import { EndScreen } from "./EndScreen";
 import "./game.css";
 import { holdPage } from "./hold-page";
+import { hopHome } from "./home";
+import { headerCorner } from "./Pool";
 import { keepKeys, PauseMenu } from "./PauseMenu";
 import { readProgress } from "./progress";
 import { TouchPad } from "./TouchPad";
@@ -43,7 +45,7 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false, checkpoint });
+  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false, checkpoint, leaving: null });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
   // on a slow machine the picture takes a while: no controls over plain black
   const [drawn, setDrawn] = useState(false);
@@ -51,11 +53,11 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
     setDrawn(true);
     onPlace();
   };
-  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, running, ready, onPlace: place, onMove, onLand, onStatus: setStatus, onFail: onExit });
+  const { touch, controls } = useGame(canvas, { dark, checkpoint, from, running, ready, onPlace: place, onMove, onLand, onStatus: setStatus, onFail: onExit, onHome: onExit });
 
   const upright = useUpright();
   const [stay, setStay] = useState(false);
-  const live = running && ready && drawn;
+  const live = running && ready && drawn && !status.leaving;
   const turning = live && upright && !stay && !status.ended;
   const pausable = live && !status.ended && !turning;
 
@@ -69,6 +71,19 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };
   }, [running]);
+
+  // the page lights up under him: Bobby hops back to his place as it does
+  const lit = status.leaving === "lit";
+  useEffect(() => { if (lit) hopHome(); }, [lit]);
+
+  /** Out through the scene of the way back; at once for who asked for less motion, or with no logo to go to. */
+  const leave = () => {
+    const corner = headerCorner()?.gufi;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!corner || corner.y < 0 || still || !controls.current) return onExit();
+    controls.current.pause(false);
+    controls.current.leave(corner);
+  };
 
   // before the screen is painted: an Esc pressed as the pause shows up must pause, not leave
   useLayoutEffect(() => {
@@ -105,8 +120,9 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
   const menu = status.paused && pausable;
   const playing = pausable && !status.paused;
   return (
-    <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-waiting={!running || undefined} data-lenis-prevent>
+    <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-waiting={!running || undefined} data-leaving={status.leaving ?? undefined} data-lenis-prevent>
       <canvas ref={canvas} className="game-canvas" aria-hidden="true" />
+      {status.leaving && <div className="game-iris" aria-hidden="true" />}
       {/* out of production: the number that brings anyone back to this place, by ?jogo=N */}
       {process.env.BOBBY_METER && live && <p className="game-mark" aria-hidden="true">Tela {status.checkpoint}</p>}
       {playing && status.hint && <KeyHint kind={status.hint} label={t(status.hint === "walk" ? "walkHint" : "jumpHint")} />}
@@ -121,11 +137,11 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
         <PauseMenu
           onContinue={then(() => pause(false))}
           onBack={then(() => { controls.current?.back(); pause(false); })}
-          onExit={onExit}
+          onExit={leave}
         />
       )}
-      {status.ended && (
-        <EndScreen tokens={status.tokens} total={JOURNEY.tokens.length} onAgain={then(() => controls.current?.again())} onExit={onExit} />
+      {status.ended && !status.leaving && (
+        <EndScreen tokens={status.tokens} total={JOURNEY.tokens.length} onAgain={then(() => controls.current?.again())} onExit={leave} />
       )}
       {/* a click leaves the focus with the game, or the next Space would press the button again */}
       <div className="game-corner" onKeyDown={keepKeys} onClick={(e) => e.detail > 0 && root.current?.focus()}>
@@ -137,7 +153,7 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
           </button>
         )}
         {/* while it loads, he is still flying in or the phone is upright, there is no pause to leave from */}
-        {(!live || turning) && <button type="button" className="game-button" onClick={onExit}>{t("exit")}</button>}
+        {(!live || turning) && !status.leaving && <button type="button" className="game-button" onClick={onExit}>{t("exit")}</button>}
         {live && <SoundButton />}
       </div>
     </div>

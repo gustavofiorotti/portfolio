@@ -10,6 +10,8 @@ export class Pilot {
   readonly sim: Sim;
   /** Added to every x: orders are written from the left edge of a stretch, like the levels. */
   origin = 0;
+  /** The same for y: the height the stretch starts at. */
+  base = 0;
   jumps = 0;
   /** Presses jump number `at` this many seconds early (< 0) or late (> 0): measures how forgiving it is. */
   slip: { at: number; seconds: number } | null = null;
@@ -27,7 +29,7 @@ export class Pilot {
   }
 
   get x() { return this.sim.view.gufi.x - this.origin; }
-  get y() { return this.sim.view.gufi.y; }
+  get y() { return this.sim.view.gufi.y - this.base; }
   get time() { return this.sim.view.time; }
 
   fail(what: string): never {
@@ -156,6 +158,12 @@ export class Pilot {
   wind(id: string) {
     const i = this.level.fans.findIndex((f) => f.id === id);
     return this.until(() => !this.sim.view.fans[i].active).until(() => this.sim.view.fans[i].active);
+  }
+
+  /** Where a box or a lift is now, measured like the orders. */
+  at(id: string) {
+    const o = [...this.sim.boxes, ...this.sim.view.lifts].find((i) => i.id === id) ?? this.fail(`no ${id}`);
+    return { x: o.x - this.origin, y: o.y - this.base };
   }
 
   /** Waits until no roller is between two places. */

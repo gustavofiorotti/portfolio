@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pt from "@/messages/pt.json";
@@ -9,9 +9,14 @@ vi.mock("../render", () => ({
   createRenderer: () => ({ draw() {}, resize() {}, dispose() {}, locate: () => ({ x: 0, y: 0, size: 1 }) }),
 }));
 
+let turned: () => void = () => {};
+const upright = (on: boolean) =>
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: on && q.includes("portrait"), addEventListener: (_: string, l: () => void) => { turned = l; }, removeEventListener() {} }));
+const button = (name: string) => screen.queryByRole("button", { name });
+
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  upright(false);
 });
 
 afterEach(cleanup);
@@ -34,18 +39,50 @@ describe("GameOverlay", () => {
     expect(document.documentElement.style.overflow).toBe("");
   });
 
-  it("shows the controls only after Gufi has landed", () => {
+  it("shows the controls only after Gufi has landed", async () => {
     const { unmount } = open(vi.fn(), false);
     expect(screen.queryByRole("button", { name: pt.game.jump })).toBeNull();
     unmount();
     open();
-    expect(screen.queryByRole("button", { name: pt.game.jump })).not.toBeNull();
+    await screen.findByRole("button", { name: pt.game.jump });
   });
 
-  it("leaves with Esc and with the button", () => {
-    const { onExit } = open();
+  it("leaves with Esc and with the button while he is still arriving", () => {
+    const { onExit } = open(vi.fn(), false);
     fireEvent.keyDown(window, { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: pt.game.exit }));
+    fireEvent.click(button(pt.game.exit)!);
     expect(onExit).toHaveBeenCalledTimes(2);
+  });
+
+  it("Esc pauses, and leaving is a choice in the pause", async () => {
+    const { onExit } = open();
+    await screen.findByRole("button", { name: pt.game.pause });
+    fireEvent.keyDown(window, { key: "Escape" });
+    const go = await screen.findByRole("button", { name: pt.game.continue });
+    expect(document.activeElement).toBe(go);
+    expect(button(pt.game.jump)).toBeNull();
+    fireEvent.keyDown(go, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(button(pt.game.back));
+    fireEvent.click(go);
+    await waitFor(() => expect(button(pt.game.continue)).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    expect(onExit).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: pt.game.leave }));
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the phone to be turned, or for whoever prefers it upright", async () => {
+    upright(true);
+    const { unmount } = open();
+    expect(button(pt.game.jump)).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: pt.game.stay }));
+    await screen.findByRole("button", { name: pt.game.jump });
+    unmount();
+    open();
+    await screen.findByRole("button", { name: pt.game.stay });
+    upright(false);
+    act(() => turned());
+    await screen.findByRole("button", { name: pt.game.jump });
   });
 });

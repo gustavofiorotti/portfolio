@@ -13,27 +13,51 @@
 }
 .game[data-waiting] { visibility: hidden; pointer-events: none; }
 .game-canvas { display: block; width: 100%; height: 100%; }
-.game-words, .game-turn {
+.game-words {
   position: absolute;
+  top: 20%;
   left: 50%;
   translate: -50% 0;
-  width: max-content;
-  max-width: calc(100% - 48px);
-  margin: 0;
-  text-align: center;
-  pointer-events: none;
+  animation: game-word 1.6s ease both;
 }
-.game-words { top: 20%; font-size: 18px; }
-.game-words p { margin: 0; text-shadow: 0 0 14px rgb(0 0 0 / 0.9); animation: game-word 1.6s ease both; }
-.game-words .game-aside { margin-top: 6px; font-size: 15px; opacity: 0.8; animation-delay: 1.4s; }
 @keyframes game-word { from { opacity: 0; } }
-.game-choices { display: flex; justify-content: center; gap: 10px; }
-.game-words .game-button { margin-top: 20px; pointer-events: auto; }
-.game-turn { display: none; top: calc(env(safe-area-inset-top) + 72px); padding: 8px 16px; border-radius: 999px; background: rgb(19 18 17 / 0.62); font-size: 14px; }
+/* pause and "turn the phone": the picture stays behind, further away */
+.game-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 16px) 24px calc(env(safe-area-inset-bottom) + 16px);
+  background: rgb(8 8 9 / 0.72);
+  animation: game-word 0.25s ease both;
+}
+.game-screen .game-button { min-width: 230px; background: rgb(58 58 64 / 0.72); }
+.game-screen .game-button.is-main { background: #ececee; }
+.game-screen p { margin: 6px 0 14px; font-size: 16px; text-align: center; }
+.game-phone { animation: game-turn 3.2s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
+@keyframes game-turn { 0%, 25% { rotate: 0deg; } 55%, 88% { rotate: 90deg; } 100% { rotate: 0deg; } }
+/* they had their moment first; until it shows it cannot be pressed by a thumb still on the screen */
+.game-end {
+  position: absolute;
+  inset: calc(env(safe-area-inset-top) + 13%) 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  animation: game-end 1.6s ease 2.4s both;
+}
+@keyframes game-end { from { opacity: 0; visibility: hidden; } }
+.game-found { display: flex; gap: 9px; }
+.game-found i { width: 9px; height: 9px; border: 1px solid rgb(236 236 238 / 0.5); border-radius: 50%; background: rgb(0 0 0 / 0.4); }
+.game-found i[data-on="true"] { border-color: #ffd98a; background: #ffd98a; }
+.game-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .game-corner {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 16px);
   right: calc(env(safe-area-inset-right) + 16px);
+  z-index: 1; /* sound and exit stay within reach over the pause */
   display: flex;
   gap: 8px;
 }
@@ -53,7 +77,6 @@
   .game-button:hover { background: rgb(19 18 17 / 0.86); translate: 0 -1px; }
   .game-button.is-main:hover { background: #fafaf9; }
 }
-.game-pad { display: none; }
 .game-keys {
   position: absolute;
   left: 50%;
@@ -67,31 +90,40 @@
 }
 .game-keys kbd { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgb(236 236 238 / 0.4); border-radius: 9px; background: rgb(0 0 0 / 0.35); }
 .game-keys .is-space { width: 132px; }
-.game-pad {
-  position: absolute;
-  inset: auto calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 24px);
-  justify-content: space-between;
-  pointer-events: none;
+/* each thumb has a corner of the screen; only the arrows in it are drawn */
+.game-pad { display: none; position: absolute; inset: auto 0 0; height: min(62%, 300px); }
+.game-thumb {
+  display: flex;
+  align-items: flex-end;
+  width: min(44%, 340px);
+  padding: 0 calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 28px) calc(env(safe-area-inset-left) + 20px);
+  touch-action: none;
 }
-.game-pad-side { display: flex; gap: 14px; }
+.game-thumb.is-right { justify-content: flex-end; margin-left: auto; }
+.game-arrows { display: flex; gap: 10px; }
 .game-key {
   display: grid;
   place-items: center;
-  width: 68px;
-  height: 68px;
+  width: 64px;
+  height: 64px;
   border-radius: 999px;
   /* a rim, so it shows on the black ground as well as over the light */
   border: 1px solid rgb(236 236 238 / 0.28);
-  background: rgb(58 58 64 / 0.5);
-  pointer-events: auto;
+  background: rgb(58 58 64 / 0.42);
+  color: rgb(236 236 238 / 0.85);
   touch-action: none;
   transition: background 0.15s ease, scale 0.15s ease;
 }
-.game-key:active { background: rgb(120 120 128 / 0.6); scale: 0.96; }
+.game-key[data-on="true"] { background: rgb(120 120 128 / 0.6); scale: 0.94; }
 @media (pointer: coarse) {
   .game-pad { display: flex; }
   .game-keys { display: none; } /* the buttons are already on the screen */
 }
-@media (pointer: coarse) and (orientation: portrait) {
-  .game-turn { display: block; }
+@media (orientation: landscape) and (max-height: 500px) {
+  /* low and small: he walks right above them */
+  .game-thumb { padding-bottom: calc(env(safe-area-inset-bottom) * 0.5 + 8px); }
+  .game-key { width: 58px; height: 58px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-phone { animation: none; rotate: 90deg; }
 }

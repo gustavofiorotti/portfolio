@@ -37,7 +37,6 @@ describe("what needs a box cannot be passed without it", () => {
     ["circuits", "box-circuit", 84],
     ["descent", "descent-box", 46], // the wall over the door: back over the cards he can reach it
     ["glass", "glass-box", 68],
-    ["heave", "gust-box", 26],
     ["quiet", "quiet", 53],
   ])("%s, from %s: stops before %s", (act, checkpoint, wall) => {
     const p = at(alone(act, { boxes: [] }), checkpoint);
@@ -51,6 +50,9 @@ describe("nor what needs the page's own things, without them", () => {
     ["glass", "glass", 16, { docks: [] }],
     ["glass", "glass-over", 39, { docks: [] }],
     ["glass", "glass-out", 110.2, { docks: [] }],
+    ["menu", "menu-first", 14, { morphs: [] }],
+    ["icons", "plus", 14.8, { morphs: [] }],
+    ["icons", "menu-shuts", 27, { morphs: [] }],
     ["neon", "neon", 29.8, { tubes: [] }],
     ["neon", "neon-arrow", 56, { tubes: [] }],
   ])("%s, from %s: stops before %s", (act, checkpoint, wall, over) => {

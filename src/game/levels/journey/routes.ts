@@ -51,11 +51,9 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
       .climb(20).stand(20.4).bump().stand(18.2).push("box-hoist", 32.63).run(33).until(() => p.y < 1.3).stand(31.6).wind("fan-hoist").until(() => !p.blows("fan-hoist"))
       .push("box-hoist", 40.38).climb(41).climb(42.6).run(61),
   timer: (p) => p.run(16.8).run(21),
-  updraft: (p) => p.run(9).jump(9.8, 13).run(16).until(() => p.y > 4.6).drift(18).run(26.4).until(() => p.sim.view.gufi.grounded).run(33),
-  heave: (p) =>
-    p.jump(3.7, 5.2).jump(5.5, 6.9).stand(7.2).jump(7.4, 8.8, 0.05).push("box-gust", 16.38)
-      .run(10.9).jump(10.7, 9.4).jump(8.7, 7).stand(6.9).jump(7.2, 10).run(12.2).until(() => p.at("box-gust").y > 3.19, () => (p.x < 15.2 ? { right: true } : {}))
-      .push("box-gust", 24.78).climb(25.6).climb(27).run(32.4).until(() => p.y === 0).run(39),
+  menu: (p) => p.stand(11).bump().run(6).jump(7.3, 9.6).jump(9.8, 11.2).jump(11.3, 12.6).jump(12.8, 14.8).run(33),
+  icons: (p) =>
+    p.jump(6.6, 9).stand(9.6).wait(0.9).jump(9.8, 10.9).jump(11, 12).jump(12.1, 13.2).jump(13.3, 15.6).run(18.6).until(() => p.y === 0).run(20.6).jump(20.8, 22.6).jump(22.7, 24.2).jump(24.3, 25.7).jump(25.8, 27.8).run(39),
   neon: (p) =>
     p.stand(7.4).glow("four-1").jump(7.6, 10).stand(12.9).glow("zero-low").jump(13.2, 15.9).stand(18.1).glow("four-2").jump(18.3, 21).stand(24).glow("dot").jump(24.2, 26.9).jump(27.8, 30.4)
       .stand(36.6).glow("arrow-1").jump(36.8, 39).jump(39.8, 42.2).jump(42.8, 45.2).jump(45.8, 48.2).jump(48.8, 51.2).jump(51.8, 54.2).jump(54.8, 57).run(63),

@@ -9,12 +9,21 @@ import type { Sound } from "./recipes";
  */
 const KEY = "game-muted";
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
+const MOVES = ["pointermove", "pointerdown", "keydown", "scroll"] as const;
+/** The second is cmdk's own: Enter on an item of the ⌘K menu, which is not a click. */
+const CLICKS = ["click", "cmdk-item-select"] as const;
 /** Nothing to play for this long: the audio of the device is let go. */
 const IDLE_MS = 8000;
 /** A sound later than this (engine or device still waking up) is worse than none. */
 const LATE_MS = 400;
 /** Except the answer to turning the sounds on: it may wait for the download. */
 const ANSWER_LATE_MS = 4000;
+/** What goes on by itself (the snore, the faulty sign) stops this long after the visitor's last move. */
+const ALONE_MS = 90_000;
+/** What answers a click with the short click of the filters, unless it has a sound of its own. */
+const CLICKABLE = 'a[href], button, [role="button"], [role="option"]';
+/** The light switches: they sound when the light changes, not when they are clicked. */
+const SWITCHES = ".mascot-switch, .bobby-bulb";
 
 type Wanted = { name: Sound; amount: number; at: number };
 
@@ -26,6 +35,8 @@ let create: ((ctx: BaseAudioContext) => Engine) | null = null;
 let loading: Promise<void> | null = null;
 let idle: ReturnType<typeof setTimeout> | undefined;
 let waiting: Wanted[] = [];
+let movedAt = 0;
+let answered = false; // something played since the last click
 
 /** Read live, not cached: the game may have changed it on this same page. */
 export function soundOn(): boolean {
@@ -97,10 +108,33 @@ function gesture() {
 
 /** Plays a sound now or never: with the sounds off, the tab hidden or no gesture yet, nothing happens. */
 export function play(name: Sound, amount = 1) {
+  answered = true;
   if (!ctx || !soundOn() || document.hidden) return;
   waiting.push({ name, amount, at: performance.now() });
   wake();
   flush();
+}
+
+/** Plays something nobody asked for, only while there seems to be somebody there. */
+export function ambient(name: Sound, amount = 1) {
+  if (performance.now() - movedAt < ALONE_MS) play(name, amount);
+}
+
+/** Stops `name` halfway, if it is what Bobby is saying. */
+export const hush = (name: Sound) => engine?.hush(name);
+
+const moved = () => {
+  movedAt = performance.now();
+};
+
+/** Every button clicks. It waits for the button's own answer to the click, which wins. */
+function click(e: Event) {
+  const button = e.target instanceof Element ? e.target.closest(CLICKABLE) : null;
+  if (!button || button.matches(SWITCHES)) return;
+  answered = false;
+  setTimeout(() => {
+    if (!answered) play("tick");
+  });
 }
 
 /** Call it from a click or a key: turning the sounds on is what starts the audio. */
@@ -128,10 +162,15 @@ export function armSound(): () => void {
   const hidden = () => {
     if (document.hidden) rest(0);
   };
+  moved();
   GESTURES.forEach((g) => window.addEventListener(g, gesture, options));
+  MOVES.forEach((m) => window.addEventListener(m, moved, options));
+  CLICKS.forEach((c) => window.addEventListener(c, click, options));
   document.addEventListener("visibilitychange", hidden);
   return () => {
     GESTURES.forEach((g) => window.removeEventListener(g, gesture, options));
+    MOVES.forEach((m) => window.removeEventListener(m, moved, options));
+    CLICKS.forEach((c) => window.removeEventListener(c, click, options));
     document.removeEventListener("visibilitychange", hidden);
   };
 }

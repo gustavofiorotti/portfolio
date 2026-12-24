@@ -7,6 +7,8 @@ import type { Throw, ThrowMode } from "./throw";
 const STEP_S = Math.PI / 16;
 /** Slower than this (units/s) he was put down, not thrown. */
 const THROWN = 3;
+/** From here on it is a flight worth a shout. */
+const FLIGHT = 9;
 /** The charge towards the secret is heard only on its last clicks. */
 const TENSE_FROM = EGG_GOAL * 0.6;
 
@@ -20,6 +22,7 @@ export function throwSounds(h: Heard, th: Throw, t: number) {
   if (before === "held" && th.mode === "flying") {
     const speed = Math.hypot(th.vx, th.vy);
     if (speed > THROWN) play("throw", speed);
+    if (speed > FLIGHT) play("woohoo", speed);
   }
   if (th.impact > 0) play("thud", th.impact);
   if (th.mode !== "running") return;

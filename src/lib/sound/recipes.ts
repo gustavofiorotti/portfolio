@@ -1,9 +1,13 @@
-import { bell, clamp, GLASS, hiss, hz, METAL, say, tone, until, vary, WOOD, type Stage } from "./synth";
+import { bell, buzz, clamp, GLASS, hiss, hz, METAL, say, tone, vary, WOOD, type Stage } from "./synth";
 
 type Make = (s: Stage, out: AudioNode, at: number, amount: number) => void;
-type Recipe = { gain: number; room: number; make: Make };
+/**
+ * `voice`: it comes out of Bobby's one mouth, for this long (s), so it cuts whatever he was saying;
+ * `polite`: it waits for its turn instead, and is dropped if he is already busy.
+ */
+export type Recipe = { gain: number; room: number; voice?: number; polite?: boolean; make: Make };
 
-/** Every sound of the site but the purr, which lasts as long as the petting. All original, made by code. */
+/** Every sound of the site. All original, made by code. */
 export const RECIPES = {
   /** The sounds were turned on: two wooden notes, to show that it worked. */
   on: { gain: 0.8, room: 0.2, make: (s, out, at) => [74, 81].forEach((n, i) => bell(s, out, at + i * 0.11, hz(n), 0.28, 0.32, WOOD)) },
@@ -18,7 +22,7 @@ export const RECIPES = {
   } },
 
   /** Bobby pokes back with a grumble: `level` 1 (hurt) to 4 (furious), lower, longer and rougher. */
-  poke: { gain: 1.3, room: 0.08, make: (s, out, at, level) => {
+  poke: { gain: 1.3, room: 0.08, voice: 0.6, make: (s, out, at, level) => {
     const k = clamp((level - 1) / 3, 0, 1);
     const f = (250 - 125 * k) * vary(0.94, 1.07);
     hiss(s, out, { at, color: "pink", filter: "lowpass", freq: 900, gain: 0.2, attack: 0.004, decay: 0.07 }); // the plush
@@ -34,6 +38,52 @@ export const RECIPES = {
   throw: { gain: 1.6, room: 0.1, make: (s, out, at, speed) => {
     const k = clamp(speed / 38, 0.1, 1);
     hiss(s, out, { at, color: "pink", freq: 420 + 300 * k, to: 1100 + 1500 * k, q: 0.9, gain: 0.16 + 0.3 * k, attack: 0.07, decay: 0.16 + 0.2 * k });
+  } },
+
+  /** Bobby in the air, having the time of his life: a short "u" and a long "huuu", higher the faster he goes. */
+  woohoo: { gain: 0.62, room: 0.2, voice: 0.95, make: (s, out, at, speed) => {
+    const k = clamp(speed / 38, 0.2, 1);
+    const f = vary(0.95, 1.05) * (1 + 0.18 * k);
+    say(s, out, { at: at + 0.04, from: 265 * f, top: 330 * f, to: 300 * f, len: 0.15, gain: 0.5, mouth: 430, hold: 0.5 });
+    hiss(s, out, { at: at + 0.18, color: "pink", freq: 900, to: 1300, q: 1.2, gain: 0.12, attack: 0.03, decay: 0.07 }); // the h
+    say(s, out, { at: at + 0.21, from: 345 * f, top: 560 * f, to: 390 * f, len: 0.5 + 0.2 * k, gain: 0.6, mouth: 620, peak: 0.4, hold: 0.6 });
+  } },
+
+  /** Petted: he hums with his mouth shut, one of three ways, for as long as the strokes go on. */
+  coo: { gain: 0.75, room: 0.12, voice: 0.95, polite: true, make: (s, out, at) => {
+    const f = vary(0.96, 1.05);
+    const hum = (d: number, from: number, top: number, to: number, len: number, open = 0.95) =>
+      say(s, out, { at: at + d, from: from * f, top: top * f, to: to * f, len, gain: 0.5, mouth: 360, open, peak: 0.45, hold: 0.55 });
+    const way = Math.floor(Math.random() * 3);
+    if (way === 0) {
+      hum(0, 205, 228, 200, 0.24); // "mm-hmm"
+      hum(0.27, 226, 292, 250, 0.42);
+    } else if (way === 1) hum(0, 215, 280, 196, 0.75); // "hmmm"
+    else {
+      hum(0, 240, 262, 236, 0.2); // "hm, aah"
+      hum(0.24, 262, 300, 208, 0.55, 1.6);
+    }
+  } },
+
+  /** One breath asleep: the rattle going in, a little whistle coming out. */
+  snore: { gain: 1, room: 0.12, voice: 2.3, polite: true, make: (s, out, at) => {
+    const f = vary(0.93, 1.07);
+    // a buzz this low is heard as a flutter, which is what a snore is
+    say(s, out, { at, from: 40 * f, top: 58 * f, to: 47 * f, len: 1.05, gain: 0.8, mouth: 430, open: 1.25, peak: 0.7, hold: 0.75 });
+    hiss(s, out, { at, color: "pink", freq: 480, to: 820, q: 1.1, gain: 0.12, attack: 0.75, decay: 0.3 });
+    hiss(s, out, { at: at + 1.3, color: "pink", freq: 900, to: 500, q: 0.9, gain: 0.12, attack: 0.12, decay: 0.75 });
+    tone(s, out, { at: at + 1.36, freq: 880 * f, to: 590 * f, glide: 0.7, gain: 0.035, attack: 0.15, decay: 0.6 });
+  } },
+
+  /** 404: the light woke him up and he says so, with no words; the second time (2) he has had enough. */
+  complain: { gain: 1.1, room: 0.2, voice: 1.1, make: (s, out, at, level) => {
+    const mad = level > 1 ? 1 : 0;
+    const f = vary(0.96, 1.05) * (1 - 0.14 * mad);
+    // [when, from, top, to, how long, mouth]: a mouth that changes shape is what makes it speech
+    const said = [[0, 250, 330, 270, 0.17, 760], [0.21, 230, 245, 200, 0.12, 460], [0.35, 235, 265, 205, 0.14, 680], [0.52, 240, 262, 138, 0.34, 520], [0.88, 215, 225, 130, 0.2, 640]];
+    for (const [d, from, top, to, len, mouth] of said.slice(0, 4 + mad))
+      say(s, out, { at: at + d, from: from * f, top: top * f, to: to * f, len, gain: 0.55 + 0.15 * mad, mouth, open: 1.1, hold: 0.55 });
+    if (mad) hiss(s, out, { at: at + 0.5, color: "crackle", freq: 480, q: 0.9, gain: 0.3, attack: 0.05, decay: 0.45 });
   } },
 
   /** A ball of plush hits something at `speed`. */
@@ -63,13 +113,13 @@ export const RECIPES = {
   } },
 
   /** 20 s alone: a long breath in, a longer one out. */
-  yawn: { gain: 0.72, room: 0.15, make: (s, out, at) => {
+  yawn: { gain: 0.72, room: 0.15, voice: 1.4, make: (s, out, at) => {
     hiss(s, out, { at, color: "pink", freq: 600, to: 1300, q: 1.2, gain: 0.12, attack: 0.4, decay: 0.12 });
     say(s, out, { at: at + 0.45, from: 250, top: 330, to: 150, len: 0.95, gain: 0.42, mouth: 520, open: 1.6 });
   } },
 
   /** "Huh?!" */
-  wake: { gain: 1.7, room: 0.1, make: (s, out, at) => {
+  wake: { gain: 1.7, room: 0.1, voice: 0.3, make: (s, out, at) => {
     hiss(s, out, { at, freq: 1500, to: 2600, q: 1.2, gain: 0.08, attack: 0.05, decay: 0.04 });
     say(s, out, { at: at + 0.07, from: 230, top: 400, to: 520, len: 0.2, gain: 0.5, mouth: 760, open: 1.4 });
   } },
@@ -105,14 +155,37 @@ export const RECIPES = {
     bell(s, out, at, k < 1 ? 262 : 233, 0.16 * k, 0.6, METAL);
   } },
 
-  /** 404: the sign fails under the flashlight: a drop (1) or a sag (less). */
+  /** 404: a digit of the sign fails: a drop (1) or a sag (less). */
   led: { gain: 1, room: 0.1, make: (s, out, at, k) => {
     hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2200, gain: 0.5 * k, attack: 0.001, decay: 0.07 });
     hiss(s, out, { at, freq: vary(3000, 4200), q: 2, gain: 0.16 * k, attack: 0.001, decay: 0.012 });
     tone(s, out, { at, type: "sawtooth", freq: 120, gain: 0.03 * k, attack: 0.004, decay: 0.09 });
   } },
 
-  /** The projects' counter: `count` notches of a wheel while the number rolls. */
+  /** 404: the sign's current failing for `seconds`, while a digit drops out. */
+  neon: { gain: 1.6, room: 0.12, make: (s, out, at, seconds) => {
+    const len = clamp(seconds, 0.3, 2);
+    buzz(s, out, { at, len, gain: 0.16 });
+    hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2600, gain: 0.12, attack: len * 0.5, decay: len * 0.5 });
+  } },
+
+  /** 404: the flashlight of a phone's camera: the button, and the lamp charging. */
+  flash: { gain: 1, room: 0.08, make: (s, out, at) => {
+    hiss(s, out, { at, freq: 3600, q: 1.6, gain: 0.3, attack: 0.001, decay: 0.014 });
+    hiss(s, out, { at: at + 0.045, freq: 2100, q: 1.4, gain: 0.45, attack: 0.001, decay: 0.022 });
+    tone(s, out, { at: at + 0.045, freq: 520, to: 300, glide: 0.02, gain: 0.2, attack: 0.001, decay: 0.03 });
+    tone(s, out, { at: at + 0.06, freq: 1900, to: 4600, glide: 0.2, gain: 0.03, attack: 0.05, decay: 0.2 });
+  } },
+
+  /** The download button coming off "Ver currículo": it stretches, lets go and settles (resume.css, 0.42 s). */
+  detach: { gain: 0.8, room: 0.08, make: (s, out, at) => {
+    tone(s, out, { at, freq: 210, to: 520, glide: 0.13, gain: 0.2, attack: 0.05, decay: 0.12 });
+    tone(s, out, { at: at + 0.14, freq: 900, to: 430, glide: 0.035, gain: 0.26, attack: 0.001, decay: 0.06 });
+    hiss(s, out, { at: at + 0.14, freq: 1900, q: 1.2, gain: 0.14, attack: 0.001, decay: 0.02 });
+    bell(s, out, at + 0.3, 660, 0.07, 0.14, WOOD);
+  } },
+
+  /** Any button of the site, one notch; the projects' counter, `count` notches of a wheel while the number rolls. */
   tick: { gain: 1, room: 0.05, make: (s, out, at, count) => {
     for (let i = 0; i < clamp(count, 1, 4); i++) {
       const t = at + i * (0.05 + i * 0.012); // it slows down as it arrives
@@ -144,75 +217,4 @@ export const RECIPES = {
   } },
 } satisfies Record<string, Recipe>;
 
-export type Sound = keyof typeof RECIPES | "purr";
-
-/** How long he goes on after a stroke (s), and how softly he stops. */
-const PURR_FOR = 0.9;
-const PURR_FADE = 0.22;
-
-/** Bobby purring: each stroke keeps him going a little longer, and it fades by itself after the last one. */
-export function createPurr(s: Stage) {
-  let voice: { level: GainNode; sources: AudioScheduledSourceNode[] } | null = null;
-
-  const start = (at: number) => {
-    const { ctx } = s;
-    const level = ctx.createGain();
-    const pulse = ctx.createGain(); // the flutter of the throat, on noise and buzz alike
-    const breath = ctx.createGain();
-    const mouth = ctx.createBiquadFilter();
-    const flutter = ctx.createOscillator();
-    const slow = ctx.createOscillator();
-    const slowDepth = ctx.createGain();
-    const depth = ctx.createGain();
-    const buzz = ctx.createOscillator();
-    const buzzLevel = ctx.createGain();
-    const air = ctx.createBufferSource();
-    level.gain.value = 0;
-    flutter.frequency.value = 23;
-    depth.gain.value = 0.5;
-    pulse.gain.value = 0.5;
-    flutter.connect(depth).connect(pulse.gain);
-    slow.frequency.value = 0.75; // in and out
-    slowDepth.gain.value = 0.3;
-    breath.gain.value = 0.7;
-    slow.connect(slowDepth).connect(breath.gain);
-    buzz.type = "sawtooth";
-    buzz.frequency.value = 92;
-    buzzLevel.gain.value = 0.35;
-    air.buffer = s.noise.pink;
-    air.loop = true;
-    mouth.type = "lowpass";
-    mouth.frequency.value = 520;
-    buzz.connect(buzzLevel).connect(mouth);
-    air.connect(mouth);
-    mouth.connect(pulse).connect(breath).connect(level).connect(s.dry);
-    const sources = [air, buzz, flutter, slow];
-    sources.forEach((o) => o.start(at));
-    const mine = { level, sources };
-    until(air, level, s.dry, () => {
-      if (voice === mine) voice = null;
-    });
-    voice = mine;
-    return mine;
-  };
-
-  const fade = (v: NonNullable<typeof voice>, at: number, soft: number) => {
-    v.level.gain.setTargetAtTime(0, at, soft);
-    v.sources.forEach((o) => o.stop(at + soft * 7));
-  };
-
-  return {
-    go(at: number) {
-      const v = voice ?? start(at);
-      v.level.gain.cancelScheduledValues(at);
-      v.level.gain.setTargetAtTime(0.22, at, 0.12);
-      fade(v, at + PURR_FOR, PURR_FADE);
-    },
-    hush(at: number) {
-      if (!voice) return;
-      voice.level.gain.cancelScheduledValues(at);
-      fade(voice, at, 0.03);
-      voice = null;
-    },
-  };
-}
+export type Sound = keyof typeof RECIPES;

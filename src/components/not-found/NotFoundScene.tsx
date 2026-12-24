@@ -16,6 +16,8 @@ import { useBobbySlam } from "./useBobbySlam";
 import { boxIn, noSubscribe, onTheFloor, useMedia } from "./scene-utils";
 import { useDarkRoom } from "./useDarkRoom";
 import { useLedFlicker } from "./useLedFlicker";
+import { useSnore } from "./useSnore";
+import { play } from "@/lib/sound";
 import { useSwitchDrag } from "./useSwitchDrag";
 import "@/components/mascot/switch.css";
 import { ButtonLight } from "@/components/ui/ButtonLight";
@@ -96,8 +98,17 @@ export function NotFoundScene() {
   const held = useRef(new Set<number>());
   const focusLight = useRef(false);
   const beamOn = useCallback(() => held.current.size > 0 || focusLight.current, []);
-  const beam = () => setBeam(beamOn());
-  const blink = useLedFlicker(root, { lit, reduce, fallen, watched: beamOn });
+  const wasOn = useRef(false);
+  const stir = useSnore(lit);
+  const beam = () => {
+    const on = beamOn();
+    setBeam(on);
+    if (on === wasOn.current) return;
+    wasOn.current = on;
+    if (on) play("flash");
+    stir(on);
+  };
+  const blink = useLedFlicker(root, { lit, reduce, fallen });
   const onMove = (e: PointerEvent) => aim(e.clientX, e.clientY, held.current.size === 0);
   const onDown = (e: PointerEvent) => {
     aim(e.clientX, e.clientY, true);

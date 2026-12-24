@@ -3,7 +3,7 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
-import { play } from "@/lib/sound";
+import { ambient, play } from "@/lib/sound";
 import type { PressRequest } from "./press";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { PRESS_UP, SW } from "./switch-spot";
@@ -30,7 +30,7 @@ import type { Mood } from "./moods";
 import { COAT } from "./phone";
 import { angerAt, calm, createFeel, EGG_EMPTY, eggProgress, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, stroke } from "./feelings";
 import { heartsDue } from "./heart-burst";
-import { BREATH_SWELL, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
+import { BREATH_SWELL, breathOf, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
 
 export type { PressRequest } from "./press";
 export type Pointer = { x: number; y: number; lastMove: number; speed: number };
@@ -56,7 +56,7 @@ type State = {
   holdUntil: number; framed: boolean; walking: number; talk: ThrowTalk; nextIdle: number; petSaid: number;
   /** poked since the last time a stroke made him happy: that first happy stroke speaks at once */
   needsSoothe: boolean; petFace: boolean; heartsAt: number; pressDark: boolean;
-  sleep: SleepStage | null; idleSaid: number;
+  sleep: SleepStage | null; idleSaid: number; breath: number;
 };
 
 type SceneProps = {
@@ -100,7 +100,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
   const expr = useRef<EyeShape>({ ...MOODS.normal });
   const st = useRef<State>({
     squash: 1, vel: 0, hurtT: 0, pet: 0, surpriseT: 0, glanceT: 0,
-    glance: [0, 0], mood: "normal", shake: 0, pressT0: -10, pressed: false, happyT: 0, pokeAt: false, behind: false, shade: 1, holdUntil: 0, framed: false, walking: 0, talk: createThrowTalk(), nextIdle: 18, petSaid: -100, needsSoothe: false, petFace: false, heartsAt: -100, pressDark: false, sleep: null, idleSaid: 0,
+    glance: [0, 0], mood: "normal", shake: 0, pressT0: -10, pressed: false, happyT: 0, pokeAt: false, behind: false, shade: 1, holdUntil: 0, framed: false, walking: 0, talk: createThrowTalk(), nextIdle: 18, petSaid: -100, needsSoothe: false, petFace: false, heartsAt: -100, pressDark: false, sleep: null, idleSaid: 0, breath: -1,
   });
 
   useFrame((state, delta) => {
@@ -221,6 +221,9 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const said = sleepLine(s.sleep, stage);
     if (said && said !== "asleep") onSay?.(said);
     if (said === "yawn") play("yawn");
+    const breath = stage === "asleep" ? breathOf(idleFor) : idleFor < SLEEPY_AFTER ? -1 : s.breath;
+    if (breath > s.breath) ambient("snore");
+    s.breath = breath;
     if (zzzNow(zzz.current, stage, said, idleFor < SLEEPY_AFTER, t)) onSay?.("asleep"); // at most 3 per nap (sleep.ts)
     s.sleep = stage;
     if (mood !== s.mood) {
@@ -357,7 +360,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     if (stroke(feel.current, ev.nativeEvent.clientX, ev.nativeEvent.clientY) && pettable(feel.current, wallS())) {
       s.pet = Math.min(1.4, s.pet + 0.3);
       calm(feel.current, clock.elapsedTime);
-      if (s.pet > 0.35) play("purr"); // each stroke keeps it going
+      if (s.pet > 0.35) play("coo"); // he hums while the strokes go on
       // he likes it: hearts float up with the happy face, now and then (heart-burst.ts)
       if (s.pet > 0.35 && heartsDue(s.heartsAt, clock.elapsedTime)) {
         s.heartsAt = clock.elapsedTime;

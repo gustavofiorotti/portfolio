@@ -152,7 +152,10 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
       setMood("calm");
       later(() => setMood("shock"), wait);
     } else setMood("shock");
-    later(() => setMood("angry"), wait + ANGRY_MS);
+    later(() => {
+      setMood("angry");
+      play("complain", slam ? 2 : 1);
+    }, wait + ANGRY_MS);
     later(() => {
       if (!reduce) {
         setLean(true);

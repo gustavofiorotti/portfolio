@@ -1,5 +1,5 @@
 import { makeNoise, makeRoom, spot, type Stage } from "./synth";
-import { createPurr, RECIPES, type Sound } from "./recipes";
+import { RECIPES, type Recipe, type Sound } from "./recipes";
 
 /** The site speaks lower than the game. */
 const LEVEL = 0.6;
@@ -22,18 +22,31 @@ export function createEngine(ctx: BaseAudioContext) {
   room.connect(master);
   master.connect(limiter).connect(ctx.destination);
   const stage: Stage = { ctx, noise: makeNoise(ctx), dry: master, wet: room };
-  const purr = createPurr(stage);
+  let mouth: { name: Sound; level: GainNode; until: number } | null = null;
   const last = new Map<Sound, number>();
+
+  const shut = (at: number) => {
+    mouth?.level.gain.setTargetAtTime(0, at, 0.025);
+    mouth = null;
+  };
 
   return {
     play(name: Sound, amount = 1) {
       const at = ctx.currentTime + 0.005;
       if (at - (last.get(name) ?? -1) < GAP) return;
+      const { gain, room: share, voice, polite, make }: Recipe = RECIPES[name];
+      if (polite && mouth && mouth.until > at) return;
       last.set(name, at);
-      if (name === "purr") return purr.go(at);
-      if (name === "poke") purr.hush(at); // hit in the middle of a stroke
-      const { gain, room: share, make } = RECIPES[name];
-      make(stage, spot(stage, { gain, room: share }), at, amount);
+      const out = spot(stage, { gain, room: share });
+      if (voice) {
+        shut(at);
+        mouth = { name, level: out, until: at + voice };
+      }
+      make(stage, out, at, amount);
+    },
+    /** Stops `name` if it is what Bobby is saying. */
+    hush(name: Sound) {
+      if (mouth?.name === name) shut(ctx.currentTime);
     },
     mute(on: boolean) {
       master.gain.cancelScheduledValues(ctx.currentTime);

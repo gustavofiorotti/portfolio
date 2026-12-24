@@ -107,9 +107,9 @@ export const GLASS: Partials = [[1, 1, 1], [2.76, 0.32, 0.45], [5.4, 0.14, 0.22]
 export const WOOD: Partials = [[1, 1, 1], [3.93, 0.28, 0.3], [9.2, 0.08, 0.12]];
 export const METAL: Partials = [[1, 0.8, 1], [1.51, 0.5, 0.8], [2.43, 0.45, 0.65], [3.87, 0.3, 0.4], [5.12, 0.2, 0.3]];
 
-type Syllable = { at: number; from: number; top: number; to: number; len: number; gain: number; mouth: number; open?: number };
+type Syllable = { at: number; from: number; top: number; to: number; len: number; gain: number; mouth: number; open?: number; peak?: number; hold?: number };
 
-/** A tiny throat: a buzz through a mouth that opens. Nobody says words here. */
+/** A tiny throat: a buzz through a mouth that opens. Nobody says words here. `peak` and `hold` (0…1 of it): when it is highest, and until when it stays loud. */
 export function say(s: Stage, out: AudioNode, v: Syllable) {
   const osc = s.ctx.createOscillator();
   const wobble = s.ctx.createOscillator();
@@ -118,13 +118,14 @@ export function say(s: Stage, out: AudioNode, v: Syllable) {
   const end = v.at + v.len;
   osc.type = "sawtooth";
   osc.frequency.setValueAtTime(v.from, v.at);
-  osc.frequency.exponentialRampToValueAtTime(v.top, v.at + v.len * 0.35);
+  osc.frequency.exponentialRampToValueAtTime(v.top, v.at + v.len * (v.peak ?? 0.35));
   osc.frequency.exponentialRampToValueAtTime(v.to, end);
   wobble.frequency.value = vary(6, 8);
   depth.gain.value = v.top * 0.012;
   wobble.connect(depth).connect(osc.frequency);
   amp.gain.setValueAtTime(0.0001, v.at);
   amp.gain.linearRampToValueAtTime(v.gain, v.at + v.len * 0.25);
+  if (v.hold) amp.gain.setValueAtTime(v.gain, v.at + v.len * v.hold);
   amp.gain.exponentialRampToValueAtTime(0.0001, end);
   for (const [ratio, q, level] of [[1, 5, 1], [2.3, 7, 0.4]]) {
     const mouth = s.ctx.createBiquadFilter();
@@ -142,6 +143,25 @@ export function say(s: Stage, out: AudioNode, v: Syllable) {
     o.start(v.at);
     o.stop(end + 0.02);
   }
+}
+
+/** Mains current through a tube that fails: a buzz that stutters for `len` seconds. */
+export function buzz(s: Stage, out: AudioNode, { at, len, gain }: { at: number; len: number; gain: number }) {
+  const osc = s.ctx.createOscillator();
+  const tube = s.ctx.createBiquadFilter();
+  const amp = s.ctx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.value = 120;
+  tube.type = "bandpass";
+  tube.frequency.value = 1300;
+  tube.Q.value = 0.6;
+  amp.gain.setValueAtTime(0, at);
+  for (let t = at; t < at + len; t += vary(0.03, 0.11)) amp.gain.setTargetAtTime(gain * vary(0.15, 1), t, 0.006);
+  amp.gain.setTargetAtTime(0, at + len, 0.05);
+  osc.connect(tube).connect(amp).connect(out);
+  until(osc, amp, out);
+  osc.start(at);
+  osc.stop(at + len + 0.35);
 }
 
 function buffer(ctx: BaseAudioContext, seconds: number, channels: number, fill: (data: Float32Array, rate: number) => void) {

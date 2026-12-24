@@ -34,11 +34,25 @@ describe("Bobby's sounds", () => {
     expect(th.mode).toBe("home");
     expect(heardNames[0]).toBe("throw");
     expect(heardNames.filter((n) => n === "throw")).toHaveLength(1);
+    expect(heardNames.filter((n) => n === "woohoo")).toHaveLength(1);
     expect(heardNames.indexOf("thud")).toBeGreaterThan(0);
     expect(heardNames.indexOf("step")).toBeGreaterThan(heardNames.lastIndexOf("thud"));
     vi.mocked(play).mockClear();
     run(th, heard, 9, 2);
     expect(names()).toEqual([]);
+  });
+
+  it("put down gently, he does not shout", () => {
+    const th = createThrow();
+    const heard = createHeard();
+    press(th, 0, 0, 0);
+    for (let i = 1; i <= 10; i++) {
+      move(th, -i * 0.06, 0, i / 60);
+      run(th, heard, i / 60, 1 / 60);
+    }
+    release(th, 0.2);
+    run(th, heard, 0.2, 1);
+    expect(names()).not.toContain("woohoo");
   });
 
   it("the last clicks before the secret get tenser, and the last one lets go", () => {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const played: [string, number][] = [];
-vi.mock("./engine", () => ({ createEngine: () => ({ play: (n: string, a: number) => played.push([n, a]), mute: () => {} }) }));
+vi.mock("./engine", () => ({ createEngine: () => ({ play: (n: string, a: number) => played.push([n, a]), mute: () => {}, hush: () => {} }) }));
 
 let made = 0;
 class FakeContext {
@@ -78,5 +78,69 @@ describe("site sounds", () => {
     localStorage.setItem("game-muted", "1");
     s.play("switch");
     expect(played).toHaveLength(1);
+  });
+
+  describe("buttons", () => {
+    const opened = async (html: string) => {
+      const s = await open();
+      const stop = s.armSound();
+      s.setSound(true);
+      await settle();
+      played.length = 0;
+      document.body.innerHTML = html;
+      const hit = async (event: Event = new MouseEvent("click", { bubbles: true, cancelable: true })) => {
+        (document.querySelector("i") ?? document.body.firstElementChild!).dispatchEvent(event);
+        await settle();
+        const heard = played.map(([name]) => name);
+        played.length = 0;
+        return heard;
+      };
+      return { s, stop, hit };
+    };
+    afterEach(() => (document.body.innerHTML = ""));
+
+    it.each(["<button><i></i></button>", '<a href="#x"><i></i></a>', '<div role="option"><i></i></div>'])("%s clicks", async (html) => {
+      const { stop, hit } = await opened(html);
+      expect(await hit()).toEqual(["tick"]);
+      stop();
+      expect(await hit()).toEqual([]);
+    });
+
+    it("Enter on an item of the ⌘K menu clicks too", async () => {
+      const { stop, hit } = await opened('<div role="option"></div>');
+      expect(await hit(new Event("cmdk-item-select"))).toEqual(["tick"]);
+      stop();
+    });
+
+    it("the button's own sound takes the place of the click", async () => {
+      const { s, stop, hit } = await opened("<button></button>");
+      document.querySelector("button")!.onclick = () => s.play("paper");
+      expect(await hit()).toEqual(["paper"]);
+      stop();
+    });
+
+    it.each(["<p><i></i></p>", '<button class="mascot-switch"><i></i></button>'])("%s does not click", async (html) => {
+      const { stop, hit } = await opened(html);
+      expect(await hit()).toEqual([]);
+      stop();
+    });
+  });
+
+  it("what goes on by itself stops when nobody has moved for a while", async () => {
+    const s = await open();
+    const stop = s.armSound();
+    s.setSound(true);
+    await settle();
+    played.length = 0;
+    const now = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 60_000);
+    s.ambient("snore");
+    now.mockReturnValue(performance.now() + 60_000);
+    s.ambient("snore");
+    expect(played).toEqual([["snore", 1]]);
+    window.dispatchEvent(new Event("pointermove"));
+    s.ambient("snore");
+    expect(played).toHaveLength(2);
+    now.mockRestore();
+    stop();
   });
 });

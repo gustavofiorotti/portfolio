@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BREATH_NOD, BREATH_SWELL, IDLE_LINE_CLEAR, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, ZZZ_AFTER, zzzNow } from "./sleep";
+import { BREATH_NOD, BREATH_SWELL, IDLE_LINE_CLEAR, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, ZZZ_AFTER, zzzNow, breathOf } from "./sleep";
 
 describe("sleepPose", () => {
   it("is awake before getting sleepy", () => {
@@ -85,5 +85,14 @@ describe("idle lines and the yawn", () => {
     expect(idleLineFits(25)).toBe(false); // already sleepy
     // the bubble (2.4 s) plus a beat must fit before the yawn
     expect(IDLE_LINE_CLEAR).toBeGreaterThan(2.4 + 1);
+  });
+});
+
+describe("breathOf", () => {
+  it("starts at 0 as he drops off and counts one breath every 4.5 s", () => {
+    expect(breathOf(ZZZ_AFTER)).toBe(0);
+    const seen = new Set<number>();
+    for (let t = 0; t < 18; t += 0.1) seen.add(breathOf(ZZZ_AFTER + t));
+    expect([...seen]).toEqual([0, 1, 2, 3, 4]);
   });
 });

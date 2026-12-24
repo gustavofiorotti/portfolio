@@ -24,15 +24,21 @@ export type Machines = {
   from: number;
   /** Seconds each roller has been running; null: nobody is in its way, so it waits inside its pipe. */
   rollers: (number | null)[];
+  /** The dark is behind him where he came back, and waits for him to set off. */
+  waits: boolean;
   /** Chases already outrun. */
   outrun: Set<number>;
+  /** Doors that came down behind him. */
+  shut: Set<number>;
+  /** Panes already broken: they stay so, also when he comes back. */
+  shattered: Set<number>;
 };
 
-export const createMachines = (level: LevelData, circuits: Iterable<string> = []): Machines => {
+export const createMachines = (level: LevelData, circuits: Iterable<string> = [], shattered = new Set<number>()): Machines => {
   const on = new Set(circuits);
   return {
   crumbles: level.crumbles.map((c) => ({ since: null, y: c.y, vy: 0 })),
-  doors: level.doors.map(() => 0),
+  doors: level.doors.map((d) => (d.shutsPast === undefined ? 0 : 1)),
   waited: level.doors.map(() => 0),
   plates: level.plates.map(() => 0),
   lifts: createLifts(level),
@@ -42,17 +48,39 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
   chase: null,
   from: -Infinity,
   rollers: level.rollers.map(() => null),
+  waits: false,
   outrun: new Set(),
+  shut: new Set(),
+  shattered,
   };
 };
+
+/** Puts the machines in the state they are in for whoever starts at `at`: what is behind him stays behind him. */
+export function startFrom(level: LevelData, m: Machines, at: { x: number; y: number }) {
+  m.from = at.x;
+  level.doors.forEach((d, i) => { if (d.shutsPast !== undefined && at.x > d.shutsPast) { m.shut.add(i); m.doors[i] = 0; } });
+  level.chases.forEach((c, i) => { if (beyondChase(c, at)) m.outrun.add(i); });
+  // halfway through one: it is there already, and follows as soon as he moves
+  const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && hunts(c, at.x, at.y));
+  if (index < 0) return;
+  m.chase = { index, x: behind(level.chases[index], at.x) };
+  m.waits = true;
+}
 
 const doorRect = (d: Door, open: number): Rect => ({ x: d.x, y: d.y + open * (d.sinks ? -d.h : d.h), w: d.w, h: d.h });
 const firm = (c: Machines["crumbles"][number]) => c.since === null || c.since < T.CRUMBLE_SHAKE;
 
+/** Breaks one there and then: under him, or against his head (`up`), which sends the card flying. */
+export function shatter(m: Machines, i: number, up = false) {
+  Object.assign(m.crumbles[i], { since: T.CRUMBLE_SHAKE, vy: up ? T.CRUMBLE_FLIES : 0 });
+}
+/** Those still whole, by their place in the level. */
+export const wholeCrumbles = (level: LevelData, m: Machines) => level.crumbles.flatMap((c, i) => (!m.shattered.has(i) && firm(m.crumbles[i]) ? [{ c, i }] : []));
+
 /** Everything the machines put in the way right now. */
 export function machineSolids(level: LevelData, m: Machines): Rect[] {
   return [
-    ...level.crumbles.filter((_, i) => firm(m.crumbles[i])),
+    ...wholeCrumbles(level, m).map(({ c }) => c),
     ...level.doors.map((d, i) => doorRect(d, m.doors[i])),
     ...level.lifts.map((l, i) => liftRect(l, m.lifts[i])),
     ...level.phantoms.filter((_, i) => m.phantoms[i]),
@@ -69,12 +97,14 @@ const standsOn = (r: Rect, top: number, x: number, w: number, margin: number) =>
 export function stepMachines(level: LevelData, m: Machines, movers: readonly Rect[]): Ride[] {
   level.crumbles.forEach((c, i) => {
     const s = m.crumbles[i];
+    if (m.shattered.has(i)) return;
     if (s.since === null) {
       if (movers.some((r) => standsOn(r, c.y + c.h, c.x, c.w, 0))) s.since = 0;
       return;
     }
     s.since += T.STEP;
     if (firm(s)) return;
+    if (c.look === "glass") return void m.shattered.add(i);
     s.vy -= T.GRAVITY * T.STEP;
     s.y += s.vy * T.STEP;
     if (s.since > T.CRUMBLE_SHAKE + T.CRUMBLE_BACK && !movers.some((r) => overlaps(r, c))) {
@@ -91,7 +121,8 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
       const near = Math.abs(movers[0].x + movers[0].w / 2 - (d.x + d.w / 2)) < d.opensNear;
       m.waited[i] = near ? m.waited[i] + T.STEP : 0;
     }
-    const held = m.waited[i] >= T.HELP_TIME || level.plates.some((p, k) => p.door === d.id && m.plates[k] > 0);
+    if (d.shutsPast !== undefined && movers[0].x > d.shutsPast) m.shut.add(i);
+    const held = (d.shutsPast !== undefined && !m.shut.has(i)) || m.waited[i] >= T.HELP_TIME || level.plates.some((p, k) => p.door === d.id && m.plates[k] > 0);
     const next = Math.max(0, Math.min(1, m.doors[i] + ((held ? 1 : -1) * T.STEP) / T.DOOR_TIME));
     // coming down, it waits for whoever is under it
     if (next < m.doors[i] && movers.some((r) => overlaps(r, doorRect(d, next)))) return;
@@ -128,11 +159,11 @@ const blows = (level: LevelData, m: Machines, f: Fan, time: number) => (f.plate 
 export const inFan = (level: LevelData, m: Machines, time: number, body: Rect) =>
   level.fans.some((f) => overlaps(body, f) && blows(level, m, f, time));
 
-/** How high the wind under a box takes it, or null: all of it has to be in there, or it would catch on the edge of a floor beside the wind. */
-export function windUnder(level: LevelData, m: Machines, time: number, box: Rect): number | null {
-  const inside = (o: Fan) => box.x >= o.x - EPS && box.x + box.w <= o.x + o.w + EPS;
+/** How high the wind under a box takes it, and how far it still has to go sideways to be all in; null: too little of it is in there. */
+export function windUnder(level: LevelData, m: Machines, time: number, box: Rect): { top: number; aside: number } | null {
+  const inside = (o: Fan) => Math.min(box.x + box.w, o.x + o.w) - Math.max(box.x, o.x) >= box.w * T.FAN_BOX_IN - EPS;
   const f = level.fans.find((o) => inside(o) && box.y <= o.y + o.h && box.y + box.h > o.y && blows(level, m, o, time));
-  return f ? f.y + f.h : null;
+  return f ? { top: f.y + f.h, aside: Math.max(0, f.x - box.x) + Math.min(0, f.x + f.w - box.x - box.w) } : null;
 }
 
 /** Between the ends of its run, or over it; to set it off he must also have come as far as `trip`. */
@@ -170,20 +201,16 @@ export function rollerHits(r: Roller, time: number | null, body: Rect): boolean 
 /** Moves the dark; true when it got him. */
 export function stepChase(level: LevelData, m: Machines, x: number, y: number): boolean {
   if (!m.chase) {
-    if (Math.abs(x - m.from) < T.SET_OFF) return false;
-    const index = level.chases.findIndex((c, i) => {
-      const dir = chaseDir(c);
-      return !m.outrun.has(i) && onFloor(c, y) && x * dir >= c.triggerX * dir && x * dir < c.endX * dir;
-    });
+    const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && hunts(c, x, y));
     if (index < 0) return false;
-    // from a checkpoint halfway, it starts as far behind him as it did at the trigger
-    const c = level.chases[index];
-    const dir = chaseDir(c);
-    m.chase = { index, x: dir * Math.max(c.startX * dir, (x - (c.triggerX - c.startX)) * dir) };
+    m.chase = { index, x: behind(level.chases[index], x) };
   }
+  m.waits &&= Math.abs(x - m.from) < T.SET_OFF;
+  if (m.waits) return false;
   const c = level.chases[m.chase.index];
   const dir = chaseDir(c);
-  m.chase.x += dir * c.speed * T.STEP;
+  const gap = (x - m.chase.x) * dir;
+  m.chase.x += dir * (c.speed + Math.max(0, gap - T.DARK_LEASH) * T.DARK_HURRY) * T.STEP;
   if (m.chase.x * dir >= c.endX * dir) {
     m.outrun.add(m.chase.index);
     m.chase = null;
@@ -193,6 +220,13 @@ export function stepChase(level: LevelData, m: Machines, x: number, y: number): 
 }
 
 const chaseDir = (c: Chase): 1 | -1 => (c.endX < c.triggerX ? -1 : 1);
+/** Whether whoever is there is on its way. */
+const hunts = (c: Chase, x: number, y: number) => onFloor(c, y) && (x - c.triggerX) * chaseDir(c) >= 0 && (c.endX - x) * chaseDir(c) > 0;
+/** Where its front starts: from halfway, as far behind him as it does at the trigger. */
+const behind = (c: Chase, x: number) => {
+  const dir = chaseDir(c);
+  return dir * Math.max(c.startX * dir, (x - (c.triggerX - c.startX)) * dir);
+};
 const onFloor = (c: Chase, y: number) => y >= (c.fromY ?? -Infinity) && y <= (c.toY ?? Infinity);
 /** Whoever starts here has already left this chase behind. */
 export const beyondChase = (c: Chase, at: { x: number; y: number }) => onFloor(c, at.y) && (at.x - c.endX) * chaseDir(c) >= 0;
@@ -200,7 +234,7 @@ export const beyondChase = (c: Chase, at: { x: number; y: number }) => onFloor(c
 export function publishMachines(level: LevelData, m: Machines, view: GameView, body: Rect) {
   view.crumbles = level.crumbles.map((c, i) => {
     const s = m.crumbles[i];
-    return { id: c.id, y: s.y, shaking: s.since !== null && firm(s) };
+    return { id: c.id, y: s.y, shaking: s.since !== null && firm(s), broken: m.shattered.has(i) || !firm(s) };
   });
   view.doors = level.doors.map((d, i) => ({ id: d.id, open: m.doors[i] }));
   view.plates = level.plates.map((p, i) => ({ id: p.id, down: m.plates[i] > 0, ...(p.holds && { left: m.plates[i] / p.holds }) }));

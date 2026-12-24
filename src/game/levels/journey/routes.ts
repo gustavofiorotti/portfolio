@@ -40,7 +40,7 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
       .lift("lift-city").run(35.7).stand(36).until(() => p.y > 5.99).run(39).jump(39.8, 43).jump(43.4, 46.3).jump(46.6, 50).run(52).run(53.5).run(62),
   descent: (p) =>
     p.jump(8.95, 11.8).stand(16.8).gate("curtain-descent").run(20).jump(27.95, 30.8).run(37).stand(40)
-      .jump(28.4, 25.3).jump(24.8, 21.7).jump(21.2, 18).push("box-descent", 4.8).run(5).stand(3.1)
+      .jump(28.4, 25.3).jump(24.8, 21.7).jump(4.7, 2.9).stand(2.7).wind("fan-descent").until(() => p.y > -2).drift(7).jump(12.7, 14.6).run(15.8).stand(16).push("box-descent", 4.8).run(5).stand(3.1)
       .push("box-descent", 26).jump(p.x, 26.6).run(32).jump(32.95, 35.8).run(59),
   ducts: (p) =>
     p.run(9.6).until(() => p.y > 3.8).drift(12).run(17).run(21).run(25).wind("fan-hole-2").drift(36).stand(43)

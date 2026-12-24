@@ -29,7 +29,7 @@ const smooth = (a: number, b: number, t: number) => {
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** The black takes this long to close, and is shut a little before the game puts him back. */
-const CLOSING: Record<Fate, number> = { fall: 0.6, shock: 0.5, crush: 0.45, dark: 0.6 };
+const CLOSING: Record<Fate, number> = { fall: 0.6, shock: 0.5, crush: 0.5, box: 0.5, dark: 0.7 };
 const SHUT_FOR = 0.08;
 
 /** The current has him until here; then he drops, smoking. */

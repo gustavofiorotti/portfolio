@@ -72,6 +72,7 @@ export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bo
     level.rollers.push(...(s.rollers ?? []).map((r) => ({ ...r, y: r.y + up, fromX: r.fromX + by, toX: r.toX + by, ...(r.trip !== undefined && { trip: r.trip + by }) })));
     level.lifts.push(...(s.lifts ?? []).map((l) => ({ ...l, x: l.x + by, y: l.y + up, toX: l.toX + by, toY: l.toY + up })));
     level.chases.push(...(s.chases ?? []).map((c) => ({ ...c, triggerX: c.triggerX + by, startX: c.startX + by, endX: c.endX + by })));
+    level.doors.forEach((d, k) => { if (k >= level.doors.length - (s.doors?.length ?? 0) && d.shutsPast !== undefined) d.shutsPast += by; });
     level.width = by + s.width;
     level.sections.push({ ...s.section, fromX, toX: level.width });
   }

@@ -27,7 +27,7 @@ export const COYOTE = 0.09;
 export const JUMP_BUFFER = 0.12;
 export const FALL_LIMIT = -5;
 /** How long each way to go lasts before he is back, seconds; and from when on the jump button cuts it short. */
-export const DEAD_TIME = { fall: 1, shock: 2.35, crush: 2.2, dark: 1.6 };
+export const DEAD_TIME = { fall: 1, shock: 2.35, crush: 3.4, box: 3.2, dark: 3 };
 export const DEAD_LEAST = 0.9;
 /** Cut short, what is left of it: the black still has to close. */
 export const DEAD_REST = 0.42;
@@ -50,6 +50,11 @@ export const TOKEN_REACH = 0.75;
 export const HAPPY_TIME = 0.8;
 export const CRUMBLE_SHAKE = 0.45;
 export const CRUMBLE_BACK = 3;
+/** Through a card with his head: what is left of his speed, and how fast the card flies up. */
+export const CRUMBLE_BUTT = 0.97;
+export const CRUMBLE_FLIES = 4;
+/** What a pane of glass that breaks under him leaves of his fall. */
+export const GLASS_KEEPS = 0.35;
 export const ROLLER_FLOOR = 5; // how far over its floor he still counts as in its way
 export const DOOR_TIME = 0.6;
 /** How long he waits by an `opensNear` door before someone opens it. */
@@ -60,6 +65,9 @@ export const FUR = 0.1;
 export const ROLLER_GRACE = 0.08;
 /** Back in the middle of a chase, it leaves him alone until he is this far from the checkpoint. */
 export const SET_OFF = 1;
+/** The dark never falls much further behind than this, in meters: past it, it runs this much faster for each one. */
+export const DARK_LEASH = 5.5;
+export const DARK_HURRY = 0.55;
 /** The dark this close behind scares him. */
 export const DARK_NEAR = 6;
 /** Warm air: how hard it pushes him up, and the speed he settles at. */
@@ -70,5 +78,11 @@ export const FAN_BOB = 0.5;
 /** A box is another matter: it takes its time to leave the floor, and goes up slower. */
 export const FAN_BOX_PUSH = 7;
 export const FAN_BOX_RISE = 2.8;
+/** This share of the box in the wind is enough: it draws in the rest, this fast. */
+export const FAN_BOX_IN = 0.7;
+export const FAN_BOX_DRAW = 1.5;
+/** A box coming down on him at this speed, over this much of him, is the end of him. */
+export const CRUSH_SPEED = 2.4;
+export const CRUSH_OVER = 0.22;
 /** A checkpoint counts only this near it, in x past it and in y. */
 export const CHECKPOINT_REACH = 4;

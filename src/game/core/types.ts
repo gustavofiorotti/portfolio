@@ -22,14 +22,18 @@ export type Hazard = Rect & { id: string; kind: HazardKind; period?: number; onF
 
 /** `look`: only how it is drawn. */
 export type BoxSpawn = Rect & { id: string; look?: "zero" };
-/** Shakes under Gufi's feet, then falls; it is back a few seconds later. */
-export type Crumble = Rect & { id: string; /** Only how it looks and sounds. */ look?: "glass" };
+/**
+ * Shakes under Gufi's feet, then falls; it is back a few seconds later. From below, his head goes through it.
+ * Glass does not come back; `brittle`: nor does it hold him even for an instant.
+ */
+export type Crumble = Rect & { id: string; look?: "glass"; brittle?: boolean };
 /**
  * Slides up while its plate is down. The rect is the closed door. `opensNear`: someone on the other
  * side opens it for good once Gufi has waited a moment closer than this (meters, along x). `sinks`:
- * it goes down into the ground instead, where there is another floor right over it.
+ * it goes down into the ground instead, where there is another floor right over it. `shutsPast`: open
+ * until Gufi is past this x, and then it comes down behind him for good.
  */
-export type Door = Rect & { id: string; opensNear?: number; sinks?: boolean };
+export type Door = Rect & { id: string; opensNear?: number; sinks?: boolean; shutsPast?: number };
 /**
  * Flat on the floor (it never blocks): down while a box or Gufi is on it. `door`: the id it opens, ""
  * when it works something else. `holds`: seconds it takes to come back up once let go of, and until then it counts as down.
@@ -42,8 +46,8 @@ export type Plate = { id: string; x: number; y: number; w: number; door: string;
 export type Roller = { id: string; y: number; r: number; fromX: number; toX: number; speed: number; every: number; delay?: number; trip?: number };
 /**
  * The dark comes after him: the lights die from the left. Starts when Gufi passes `triggerX`, with
- * its front at `startX`, and dies at `endX`, where there is light it cannot put out. With `endX` left
- * of `triggerX` it runs the other way. `fromY`/`toY`: only on the floor between them, for levels
+ * its front at `startX`, and dies at `endX`, against something it cannot go through. Falls too far
+ * behind and it hurries. With `endX` left of `triggerX` it runs the other way. `fromY`/`toY`: only on the floor between them, for levels
  * whose way folds back over itself.
  */
 export type Chase = { id: string; triggerX: number; startX: number; endX: number; speed: number; fromY?: number; toY?: number };
@@ -127,7 +131,7 @@ export type GufiMood = "calm" | "scared" | "happy" | "strain";
 export type BobbyMood = "sad" | "amazed" | "eating" | "happy";
 
 /** What got him. */
-export type Fate = "fall" | "shock" | "crush" | "dark";
+export type Fate = "fall" | "shock" | "crush" | "box" | "dark";
 
 export type GufiView = {
   x: number;
@@ -159,8 +163,8 @@ export type GameView = {
   tokens: { id: string; taken: boolean }[];
   /** Same order and ids as `LevelData.hazards`; a pit is always active. */
   hazards: { id: string; active: boolean }[];
-  /** `y` is where it is now; `shaking` just before it falls. Same order as `LevelData.crumbles`. */
-  crumbles: { id: string; y: number; shaking: boolean }[];
+  /** `y` is where it is now; `shaking` just before it falls; `broken`: from then until it is back. Same order as `LevelData.crumbles`. */
+  crumbles: { id: string; y: number; shaking: boolean; broken: boolean }[];
   /** 0 = closed, 1 = all the way up. Same order as `LevelData.doors`. */
   doors: { id: string; open: number }[];
   /** Same order as `LevelData.plates`. */

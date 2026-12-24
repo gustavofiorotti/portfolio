@@ -129,6 +129,7 @@ describe("the dark", () => {
     run(sim, NO_INPUT, 1.5);
     expect(sim.view.gufi.mood).toBe("scared");
     run(sim, NO_INPUT, 2.5);
+    run(sim, NO_INPUT, 1.5);
     expect(sim.view.respawns).toBe(1);
     expect(sim.view.dark).toBeNull();
   });
@@ -146,9 +147,9 @@ describe("the dark", () => {
     sim.checkpoint = 1;
     respawn(sim);
     for (let i = 0; i < 120; i++) step(sim, NO_INPUT);
-    expect(sim.view.dark).toBeNull(); // nothing moves while he is still looking around
-    for (let i = 0; i < 90 && !sim.view.dark; i++) step(sim, { ...NO_INPUT, right: true });
-    expect(sim.view.gufi.x - sim.view.dark!.x).toBeGreaterThan(6);
+    expect(sim.view.dark!.x).toBe(11); // there, and still while he looks around
+    run(sim, RIGHT, 1);
+    expect(sim.view.dark!.x).toBeGreaterThan(11);
   });
 });
 
@@ -310,9 +311,64 @@ describe("a key that comes back up by itself", () => {
       expect(sim.view.gufi.grounded).toBe(true);
     }
   });
-  it("a box that comes down on him stays on his head", () => {
+  it("a box that falls on him is the end of him, and goes on down to the floor", () => {
     const sim = createSim(flat({ boxes: [{ id: "b", x: -0.6, y: 3, w: 1.2, h: 1.2 }] }));
-    run(sim, NO_INPUT, 2);
-    expect(sim.boxes[0].y).toBeCloseTo(0.9, 2);
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.gufi).toMatchObject({ dead: true, fate: "box" });
+    expect(sim.boxes[0].y).toBe(0);
+  });
+  it("one that only comes to rest on his head, or brushes him, is not", () => {
+    for (const box of [{ x: -0.6, y: 0.95 }, { x: 0.25, y: 3 }]) {
+      const sim = createSim(flat({ boxes: [{ id: "b", w: 1.2, h: 1.2, ...box }] }));
+      run(sim, NO_INPUT, 1);
+      expect(sim.view.gufi.dead).toBe(false);
+    }
+  });
+  it("takes up a box that is mostly in the wind, and draws it all in; less of it stays where it is", () => {
+    for (const [x, goes] of [[5.65, true], [7.1, true], [5.5, false]] as const) {
+      const sim = createSim({ ...level, boxes: [{ id: "b", x, y: 0, w: 1.2, h: 1.2 }], fans: [{ ...fan, plate: undefined }] });
+      run(sim, NO_INPUT, 3);
+      expect(sim.boxes[0].y, `from ${x}`).toBeCloseTo(goes ? 3 : 0, 2);
+      if (goes) expect(sim.boxes[0].x >= 6 - 1e-6 && sim.boxes[0].x + 1.2 <= 8 + 1e-6).toBe(true);
+    }
+  });
+});
+
+it("whoever stands on a box on a lift goes up and down with it, on top", () => {
+  const sim = createSim(flat({ lifts: [{ id: "l", x: -2, y: 0, w: 4, h: 0.3, toX: -2, toY: 5, seconds: 2, rest: 0.5 }], boxes: [{ id: "b", x: -0.6, y: 0.3, w: 1.2, h: 1.2 }], start: { x: 0, y: 1.5 } }));
+  let high = 0;
+  for (let i = 0; i < 600; i++) {
+    step(sim, NO_INPUT);
+    expect(sim.view.gufi.y - sim.boxes[0].y, `step ${i}`).toBeCloseTo(1.2, 5);
+    high = Math.max(high, sim.view.gufi.y);
+  }
+  expect(high).toBeCloseTo(6.5, 1);
+});
+
+describe("what gives way", () => {
+  const card = { id: "c", x: -1, y: 1, w: 2, h: 0.3 };
+  it("a card over his head breaks with one jump, and he goes through it", () => {
+    const sim = createSim(flat({ crumbles: [card] }));
+    let high = 0;
+    for (let i = 0; i < 40; i++) {
+      step(sim, { ...NO_INPUT, jump: true });
+      high = Math.max(high, sim.view.gufi.y);
+    }
+    expect(high).toBeGreaterThan(1.05);
+    expect(sim.view.crumbles[0].broken).toBe(true);
+    run(sim, NO_INPUT, 4);
+    expect(sim.view.crumbles[0]).toMatchObject({ broken: false, y: 1 });
+  });
+  it("brittle glass does not hold him, not even for a jump pressed as he lands, and never comes back", () => {
+    const sim = createSim(flat({ crumbles: [{ ...card, look: "glass", brittle: true }], start: { x: 0, y: 3 } }));
+    sim.view.gufi.grounded = false;
+    for (let i = 0; sim.view.gufi.y > 0.5; i++) {
+      step(sim, { ...NO_INPUT, jump: i % 4 < 2 });
+      expect(sim.view.gufi.vy).toBeLessThan(0.01);
+    }
+    expect(sim.view.crumbles[0].broken).toBe(true);
+    respawn(sim);
+    run(sim, NO_INPUT, 5);
+    expect(sim.view.crumbles[0].broken).toBe(true);
   });
 });

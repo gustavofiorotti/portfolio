@@ -1,4 +1,4 @@
-import { beyondChase, createMachines, inFan, machineSolids, publishMachines, rollerHits, rollOn, stepChase, stepMachines, windUnder, type Machines } from "./machines";
+import { createMachines, inFan, machineSolids, publishMachines, rollerHits, rollOn, shatter, startFrom, stepChase, stepMachines, wholeCrumbles, windUnder, type Machines } from "./machines";
 import { isOn, type Ride } from "./lifts";
 import { overlaps, sweep } from "./physics";
 import * as T from "./tuning";
@@ -88,10 +88,8 @@ export const tokensTaken = (sim: Sim) => sim.view.tokens.filter((t) => t.taken).
 export function respawn(sim: Sim) {
   const at = sim.level.checkpoints[sim.checkpoint] ?? sim.level.start;
   sim.boxes = spawnBoxes(sim.level);
-  sim.machines = createMachines(sim.level, sim.circuits);
-  sim.machines.from = at.x;
-  // the dark is behind whoever starts past it, also when a saved game goes on
-  sim.level.chases.forEach((c, i) => { if (beyondChase(c, at)) sim.machines.outrun.add(i); });
+  sim.machines = createMachines(sim.level, sim.circuits, sim.machines.shattered);
+  startFrom(sim.level, sim.machines, at);
   sim.coyote = sim.buffer = 0;
   sim.rising = false;
   Object.assign(sim.view.gufi, {
@@ -127,6 +125,8 @@ export function step(sim: Sim, input: Input) {
     // seen before, and in a hurry
     if (pressed && g.deadFor > T.DEAD_LEAST) g.deadFor = Math.max(g.deadFor, last - T.DEAD_REST);
     rollOn(sim.machines);
+    // so does the box over him, down to the floor
+    if (g.fate === "box") moveBoxes(sim, false);
     if (g.deadFor >= last) respawn(sim);
     publish(sim);
     return;
@@ -135,15 +135,16 @@ export function step(sim: Sim, input: Input) {
   const ending = sim.endingFor !== null;
   const rides = stepMachines(level, sim.machines, [bodyOf(sim), ...sim.boxes]);
   ride(sim, rides);
-  moveBoxes(sim);
-  moveGufi(sim, ending ? NO_INPUT : input, pressed && !ending);
+  const struck = moveBoxes(sim) && !ending;
+  if (!struck) moveGufi(sim, ending ? NO_INPUT : input, pressed && !ending);
 
   const body = bodyOf(sim);
   // only his fur brushes the edge of the sparks: that is forgiven
   const skin = { ...body, x: body.x + T.FUR, w: body.w - T.FUR * 2 };
   const caught = !ending && stepChase(level, sim.machines, g.x, g.y);
   const hazard = level.hazards.find((h) => hazardActive(h, view.time) && overlaps(skin, h));
-  const fate: Fate | null = caught ? "dark"
+  const fate: Fate | null = struck ? "box"
+    : caught ? "dark"
     : hazard ? (hazard.kind === "sparks" ? "shock" : "fall")
     : level.rollers.some((r, i) => rollerHits(r, sim.machines.rollers[i], body)) ? "crush"
     : g.y < T.FALL_LIMIT ? "fall" : null;
@@ -175,15 +176,15 @@ export function step(sim: Sim, input: Input) {
   publish(sim);
 }
 
-/** Lifts carry whoever stands on them, Gufi and boxes alike. */
+/** Lifts carry whoever stands on them, Gufi and boxes alike, and whoever stands on those. */
 function ride(sim: Sim, rides: Ride[]) {
   const solids = solidsOf(sim);
   for (const { rect, dx, dy } of rides) {
     if (!dx && !dy) continue;
     const g = sim.view.gufi;
-    const onIt = isOn(bodyOf(sim), rect) && g.vy <= 0;
-    for (const box of sim.boxes) {
-      if (!isOn(box, rect)) continue;
+    const carried = sim.boxes.filter((b) => isOn(b, rect));
+    const onIt = g.vy <= 0 && [rect, ...carried].some((r) => isOn(bodyOf(sim), r));
+    for (const box of carried) {
       box.y += dy;
       box.x += sweep(box, "x", dx, [...solids, ...sim.boxes.filter((b) => b !== box)]);
     }
@@ -200,17 +201,22 @@ const solidsOf = (sim: Sim): Rect[] => {
   return [...sim.level.solids.filter(near), ...machineSolids(sim.level, sim.machines).filter(near)];
 };
 
-function moveBoxes(sim: Sim) {
+/** True when one of them came down on him. `alive`: false when he no longer holds anything up. */
+function moveBoxes(sim: Sim, alive = true): boolean {
   const solids = solidsOf(sim);
+  let struck = false;
   sim.boxes.forEach((box, i) => {
     if (Math.abs(box.x - sim.view.gufi.x) > T.AWAKE) return; // asleep
     const others = sim.boxes.filter((b) => b !== box);
     const body = bodyOf(sim);
-    const top = windUnder(sim.level, sim.machines, sim.view.time, box);
+    const wind = windUnder(sim.level, sim.machines, sim.view.time, box);
+    const top = wind && wind.top;
+    // half out of the wind it goes in first, and only up as far as nothing holds its edge
+    if (wind?.aside) box.x += sweep(box, "x", Math.sign(wind.aside) * Math.min(Math.abs(wind.aside), T.FAN_BOX_DRAW * T.STEP), [...solids, ...others, body]);
     box.vy = top === null ? Math.max(-T.MAX_FALL, box.vy - T.GRAVITY * T.STEP) : Math.min(T.FAN_BOX_RISE, box.vy + T.FAN_BOX_PUSH * T.STEP);
     const wanted = Math.min(box.vy * T.STEP, top === null ? Infinity : top - box.y);
     // coming down it rests on his head; going up it takes along whoever is on top
-    const under = wanted < 0 && !overlaps(body, box) ? [body] : [];
+    const under = alive && wanted < 0 && !overlaps(body, box) ? [body] : [];
     const rides = wanted > 0 && isOn(body, box);
     const over = wanted > 0 && body.y >= box.y + box.h;
     const moved = sweep(box, "y", wanted, [...solids, ...others, ...under]);
@@ -218,9 +224,15 @@ function moveBoxes(sim: Sim) {
     if (rides) sim.view.gufi.y += sweep(body, "y", moved, [...solids, ...others]);
     // on his way down to it as it came up: it meets him, or he would fall through it
     else if (over && overlaps(body, box)) sim.view.gufi.y += sweep(body, "y", box.y + box.h - body.y, [...solids, ...others]);
+    const lap = Math.min(box.x + box.w, body.x + body.w) - Math.max(box.x, body.x);
+    if (under.length && moved !== wanted && -box.vy > T.CRUSH_SPEED && lap > T.CRUSH_OVER && Math.abs(box.y - body.y - body.h) < 0.01) {
+      struck = true;
+      return; // it goes on down, over him
+    }
     if (moved !== wanted) box.vy = 0;
     if (box.y < T.FALL_LIMIT) Object.assign(box, sim.level.boxes[i], { vy: 0 });
   });
+  return struck;
 }
 
 /** How many boxes there are in a row from this one on, each touching the next. */
@@ -299,7 +311,15 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
   if (inFan(sim.level, sim.machines, sim.view.time, bodyOf(sim))) g.vy = Math.min(Math.max(g.vy, T.FAN_RISE), g.vy + T.FAN_PUSH * T.STEP);
   else g.vy = Math.max(-T.MAX_FALL, g.vy - (g.vy > 0 ? T.GRAVITY : T.FALL_GRAVITY) * T.STEP);
   const wantedY = g.vy * T.STEP;
-  const movedY = sweep(bodyOf(sim), "y", wantedY, [...solids, ...sim.boxes]);
+  let movedY = sweep(bodyOf(sim), "y", wantedY, [...solids, ...sim.boxes]);
+  if (movedY !== wantedY && breakThrough(sim, wantedY, movedY)) {
+    g.vy *= wantedY > 0 ? T.CRUMBLE_BUTT : T.GLASS_KEEPS;
+    movedY = sweep(bodyOf(sim), "y", g.vy * T.STEP, [...solidsOf(sim), ...sim.boxes]);
+    sim.coyote = 0;
+    g.y += movedY;
+    g.grounded = false;
+    return;
+  }
   g.y += movedY;
   const blocked = movedY !== wantedY;
   g.grounded = blocked && wantedY < 0;
@@ -309,6 +329,20 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
     if (g.landSpeed > T.HARD_LANDING) g.vx *= T.HARD_LANDING_KEEP;
   }
   if (blocked) g.vy = 0;
+}
+
+/**
+ * What stops him gives way: cards over his head, or the glass he comes down on. Not when something
+ * firmer stops him too. True when the way is open.
+ */
+function breakThrough(sim: Sim, wanted: number, moved: number): boolean {
+  const body = bodyOf(sim);
+  const reached = { ...body, y: body.y + moved + (wanted > 0 ? 0.01 : -0.01) };
+  const weak = wholeCrumbles(sim.level, sim.machines).filter(({ c }) => (wanted > 0 || c.brittle) && overlaps(reached, c));
+  const firm = [...sim.level.solids, ...machineSolids(sim.level, sim.machines), ...sim.boxes].some((r) => overlaps(reached, r) && !weak.some(({ c }) => c === r));
+  if (!weak.length || firm) return false;
+  for (const { i } of weak) shatter(sim.machines, i, wanted > 0);
+  return true;
 }
 
 function finish(sim: Sim) {

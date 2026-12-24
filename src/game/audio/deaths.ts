@@ -2,6 +2,15 @@ import type { Fate } from "../core/types";
 import { bell, hiss, tone, vary, WOOD, type Stage } from "./synth";
 import { say } from "./voices";
 
+/** A sheet of paper peels off the floor and goes off swinging, further and further down. */
+function paper(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at, freq: 900, to: 3900, q: 1.3, gain: 0.34, attack: 0.14, decay: 0.1 });
+  for (const [d, g] of [[0.42, 0.2], [0.85, 0.18], [1.28, 0.14], [1.7, 0.09], [2.1, 0.05]]) {
+    hiss(s, out, { at: at + d, color: "pink", freq: 850, to: 2100, q: 0.8, gain: g, attack: 0.13, decay: 0.22 });
+    hiss(s, out, { at: at + d + 0.1, color: "crackle", filter: "highpass", freq: 2600, gain: g * 1.5, attack: 0.03, decay: 0.1 });
+  }
+}
+
 /** Each way to go sounds like itself; the times are the picture's (render/dying.ts). */
 export const deaths: Record<Fate, (s: Stage, out: AudioNode, at: number) => void> = {
   /** A cry that gets smaller as he goes down, and the air of the hole. */
@@ -48,14 +57,14 @@ export const deaths: Record<Fate, (s: Stage, out: AudioNode, at: number) => void
     }
     // what air he had left
     hiss(s, out, { at: at + 0.24, freq: 2600, to: 700, q: 2, gain: 0.13, attack: 0.03, decay: 0.32 });
-    // the sheet peels off the floor and swings down, once to each side
-    const free = at + 0.52;
-    hiss(s, out, { at: free, freq: 900, to: 3900, q: 1.3, gain: 0.34, attack: 0.14, decay: 0.1 });
-    for (const [d, g] of [[0.42, 0.2], [0.78, 0.17], [1.08, 0.12]]) {
-      hiss(s, out, { at: free + d, color: "pink", freq: 850, to: 2100, q: 0.8, gain: g, attack: 0.13, decay: 0.2 });
-      hiss(s, out, { at: free + d + 0.1, color: "crackle", filter: "highpass", freq: 2600, gain: g * 1.5, attack: 0.03, decay: 0.1 });
-    }
-    hiss(s, out, { at: free + 1.27, color: "pink", filter: "lowpass", freq: 1300, gain: 0.2, attack: 0.003, decay: 0.09 });
+    paper(s, out, at + 0.5);
+  },
+  /** Under a box: the thud of all its weight, a squeak cut short, and the sheet that gets out from under it. */
+  box(s, out, at) {
+    tone(s, out, { at, freq: 96, to: 34, glide: 0.16, gain: 0.9, attack: 0.003, decay: 0.42 });
+    hiss(s, out, { at, color: "brown", filter: "lowpass", freq: 700, to: 140, gain: 1.1, attack: 0.002, decay: 0.28 });
+    say(s, out, { at: at + 0.01, from: 900, top: 1400, to: 700, len: 0.13, gain: 0.34, mouth: 1500, open: 0.4 });
+    paper(s, out, at + 0.75);
   },
   /** Taken by the dark: a breath held, a heart that slows down, and nothing. */
   dark(s, out, at) {

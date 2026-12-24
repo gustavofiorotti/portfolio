@@ -33,9 +33,10 @@ export const descent: Stretch = {
   ],
   crumbles: [
     { id: "descent-card-1", x: 24.4, y: MIDDLE - 0.3, w: 1.8, h: 0.3 },
-    { id: "descent-card-2", x: 20.8, y: MIDDLE - 0.3, w: 1.8, h: 0.3 },
+    // nobody gets to the box over it: it gives way at a touch, and he has to come up behind the box
+    { id: "descent-glass", x: 20.8, y: MIDDLE - 0.3, w: 1.8, h: 0.3, look: "glass", brittle: true },
   ],
-  fans: [{ id: "fan-descent", x: 2, y: BOTTOM, w: 1.4, h: 5.4, period: 5, onFor: 2 }],
+  fans: [{ id: "fan-descent", x: 2, y: BOTTOM, w: 1.4, h: 8, period: 5, onFor: 2.4 }],
   boxes: [{ id: "box-descent", x: 14, y: MIDDLE, w: 1.2, h: 1.2 }],
   plates: [{ id: "plate-descent", x: 26, y: BOTTOM, w: 1.4, door: "door-descent" }],
   doors: [{ id: "door-descent", x: 44.4, y: BOTTOM, w: 0.6, h: 4.2, sinks: true }],

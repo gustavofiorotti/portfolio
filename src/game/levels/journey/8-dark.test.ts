@@ -25,18 +25,55 @@ describe("the dark behind him", () => {
 
   it("is close enough to feel and far enough to forgive a stumble", () => {
     for (const s of closest()) {
-      expect(s).toBeGreaterThan(1);
-      expect(s).toBeLessThan(2.4);
+      expect(s).toBeGreaterThan(0.7);
+      expect(s).toBeLessThan(1.3);
     }
   });
 
-  it.each(dark.chases!.map((c, i) => [c.id, i] as const))("%s catches who stops", (_, i) => {
+  it("comes once: never out of the picture nor gone from its start to the shutter", () => {
+    const p = new Pilot(level);
+    let began = 0, ended = 0, far = 0;
+    p.watch = () => {
+      const { dark: now } = p.sim.view;
+      if (now && !began) began = p.x;
+      if (now && ended) throw new Error("it came back");
+      if (!now && began && !ended) ended = p.x;
+      if (now) far = Math.max(far, p.x - now.x);
+    };
+    ROUTES.dark(p);
+    expect(began).toBeCloseTo(9, 0);
+    expect(ended).toBeGreaterThan(dark.doors![0].shutsPast!);
+    expect(far).toBeLessThan(8);
+  });
+
+  it.each(level.checkpoints.slice(0, 3).map((c, i) => [c.id, i] as const))("from %s it catches who stops", (_, i) => {
     const p = new Pilot(level, i);
-    expect(() => p.run(dark.chases![i].triggerX + 0.5).wait(4)).toThrow(/died/);
+    expect(() => p.run(Math.max(p.x + 1.5, 9.5)).wait(4)).toThrow(/died/);
+  });
+
+  it("waits, already there, for who comes back halfway to set off", () => {
+    const p = new Pilot(level, 1);
+    p.wait(3);
+    const { x } = p.sim.view.dark!;
+    expect(p.x - x).toBeLessThan(8);
+    p.run(57).wait(0.5);
+    expect(p.sim.view.dark!.x).toBeGreaterThan(x);
+  });
+
+  it("ends at a shutter that falls behind him, and there is no way back past it", () => {
+    const p = new Pilot(level);
+    ROUTES.dark(p);
+    const door = dark.doors![0];
+    expect(p.sim.view.doors[0].open).toBe(0);
+    for (const at of [p, new Pilot(level, 3)]) {
+      for (let i = 0; i < 600; i++) at.tick({ left: true, jump: i % 50 < 26 });
+      expect(at.x).toBeGreaterThan(door.x + door.w);
+      expect(at.sim.view.dark).toBeNull();
+    }
   });
 });
 
 it("the second flight can also be run high, over the sparks", () => {
   const p = new Pilot(join([dark], { start: { x: 55, y: 0 }, bobby: { x: 1e6, y: 0 } }));
-  p.run(60).jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.6).jump(76.6, 80).jump(81, 84).drift(95).run(103);
+  p.jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.6).jump(76.6, 80).jump(81, 84).drift(95).run(103);
 });

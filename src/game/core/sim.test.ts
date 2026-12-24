@@ -170,6 +170,25 @@ describe("reaching Bobby in the air", () => {
   });
 });
 
+describe("a box out of the stretch it belongs to", () => {
+  it("does not go back onto another box, and goes once that one is out of the way", () => {
+    const level: LevelData = {
+      ...FIRST_LEVEL, start: { x: 0, y: 0 }, bobby: { x: 80, y: 0 }, hazards: [], solids: [{ x: -50, y: -6, w: 200, h: 6, kind: "ground" }],
+      sections: [{ id: "1", fromX: -50, toX: 12, theme: "under-page" }, { id: "2", fromX: 12, toX: 100, theme: "under-page" }],
+      boxes: [{ id: "strayed", x: 5, y: 0, w: 1.2, h: 1.2 }, { id: "other", x: 8, y: 0, w: 1.2, h: 1.2 }],
+    };
+    const sim = createSim(level);
+    const [strayed, other] = sim.boxes;
+    strayed.x = 20;
+    other.x = 5.6;
+    run(sim, NO_INPUT, 3);
+    expect(strayed.x).toBe(20);
+    other.x = 8;
+    run(sim, NO_INPUT, 0.1);
+    expect(strayed.x).toBe(5);
+  });
+});
+
 describe("snapshot", () => {
   it("does not change with the steps that follow", () => {
     const sim = createSim(FIRST_LEVEL);

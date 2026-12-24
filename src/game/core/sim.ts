@@ -250,10 +250,11 @@ function moveBoxes(sim: Sim, alive = true): boolean {
     }
     if (moved !== wanted) box.vy = 0;
     if (box.y < T.FALL_LIMIT) Object.assign(box, sim.level.boxes[i], { vy: 0 });
-    // not from under his feet, nor onto him
+    // not from under his feet, nor onto him or another box
     const rests = box.vy === 0 && box.x === was && !isOn(bodyOf(sim), box);
     box.astray = rests && strayed(sim.level, box, i) ? box.astray + T.STEP : 0;
-    if (box.astray >= T.STRAY_TIME && !overlaps(bodyOf(sim), sim.level.boxes[i])) Object.assign(box, sim.level.boxes[i], { astray: 0 });
+    const free = ![bodyOf(sim), ...others].some((o) => overlaps(o, sim.level.boxes[i]));
+    if (box.astray >= T.STRAY_TIME && free) Object.assign(box, sim.level.boxes[i], { astray: 0 });
     sim.lay[i] = box.x;
   });
   return struck;

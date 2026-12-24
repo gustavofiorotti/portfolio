@@ -24,11 +24,15 @@ describe("what Gufi looks at", () => {
     expect(gazeAt(interestOf(JOURNEY, v), v, 0.8, false)).toEqual({ turn: null, side: 0, up: 0 });
   });
 
-  it("puts the dark before anything else, and glances back at it on the run", () => {
-    const v = at(lift.x - 2, lift.y, { ...placed(lift.toY), dark: { x: lift.x - 9, dir: 1 }, time: 1.9 * 4 + 0.1 });
-    const target = interestOf(JOURNEY, v);
+  it("puts the dark before anything else once it is close, and glances back at it now and then on the run", () => {
+    const behind = (d: number) => at(lift.x - 2, lift.y, { ...placed(lift.toY), dark: { x: lift.x - 2 - d, dir: 1 } });
+    expect(interestOf(JOURNEY, behind(8))?.dread).toBe(false);
+    const target = interestOf(JOURNEY, behind(4));
     expect(target?.dread).toBe(true);
-    expect(gazeAt(target, v, 0.8, false).turn).toBeLessThan(0);
-    expect(gazeAt(target, { ...v, time: 1.9 * 4 + 1 }, 0.8, false).turn).toBeNull();
+    const turns = Array.from({ length: 400 }, (_, i) => gazeAt(target, { ...behind(4), time: i / 20 }, 0.8, false).turn);
+    const looking = turns.filter((t) => t !== null);
+    expect(looking.every((t) => t < 0)).toBe(true);
+    expect(looking.length / turns.length).toBeGreaterThan(0.08);
+    expect(looking.length / turns.length).toBeLessThan(0.3);
   });
 });

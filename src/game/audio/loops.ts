@@ -114,8 +114,9 @@ export function createLoops(s: Stage, out: AudioNode, level: LevelData) {
       const dt = Math.max(1e-3, view.time - was.time);
 
       const effort = g.pushing && !g.dead ? clamp(Math.abs(g.x - was.gufi.x) / dt / 1.9, 0, 1) : 0;
-      drag.level.to(effort * 0.17, now, effort ? 0.05 : 0.035);
-      scrape.level.to(effort * 0.3, now, 0.05);
+      // only a bed: what one hears of it are the pulls, one a step (foley.drag)
+      drag.level.to(effort * 0.08, now, effort ? 0.05 : 0.035);
+      scrape.level.to(effort * 0.12, now, 0.05);
       drag.bend.to(290 + effort * 90 + Math.sin(view.time * 3.1) * 45, now);
       drag.pan.to(g.facing * 0.12, now);
 

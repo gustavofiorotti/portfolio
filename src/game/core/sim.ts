@@ -1,8 +1,8 @@
-import { beyondChase, createMachines, inFan, machineSolids, publishMachines, rollerHits, stepChase, stepMachines, type Machines } from "./machines";
+import { beyondChase, createMachines, inFan, machineSolids, publishMachines, rollerHits, rollOn, stepChase, stepMachines, type Machines } from "./machines";
 import { isOn, type Ride } from "./lifts";
 import { overlaps, sweep } from "./physics";
 import * as T from "./tuning";
-import type { GameView, Hazard, LevelData, Rect } from "./types";
+import type { Fate, GameView, Hazard, LevelData, Rect } from "./types";
 
 export type Input = { left: boolean; right: boolean; jump: boolean };
 export const NO_INPUT: Input = { left: false, right: false, jump: false };
@@ -23,7 +23,6 @@ export type Sim = {
   /** Rising because of a jump whose button is still down. */
   rising: boolean;
   risingFor: number;
-  deadFor: number;
   happyFor: number;
   /** Seconds since Gufi reached Bobby; null while he is on his way. */
   endingFor: number | null;
@@ -46,14 +45,13 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
     jumpHeld: false,
     rising: false,
     risingFor: 0,
-    deadFor: 0,
     happyFor: 0,
     endingFor: null,
     view: {
       time: 0,
       gufi: {
         ...level.start, vx: 0, vy: 0, facing: 1, grounded: true, landSpeed: 0, sinceLand: 10,
-        pushing: false, mood: dark ? "scared" : "calm", dead: false,
+        pushing: false, mood: dark ? "scared" : "calm", dead: false, fate: "fall", deadFor: 0, load: 0,
       },
       boxes: [],
       tokens: level.tokens.map((t) => ({ id: t.id, taken: false })),
@@ -93,10 +91,10 @@ export function respawn(sim: Sim) {
   sim.machines.from = at.x;
   // the dark is behind whoever starts past it, also when a saved game goes on
   sim.level.chases.forEach((c, i) => { if (beyondChase(c, at)) sim.machines.outrun.add(i); });
-  sim.deadFor = sim.coyote = sim.buffer = 0;
+  sim.coyote = sim.buffer = 0;
   sim.rising = false;
   Object.assign(sim.view.gufi, {
-    x: at.x, y: at.y, vx: 0, vy: 0, facing: ("facing" in at && at.facing) || 1, grounded: true, pushing: false, dead: false, mood: "calm",
+    x: at.x, y: at.y, vx: 0, vy: 0, facing: ("facing" in at && at.facing) || 1, grounded: true, pushing: false, dead: false, deadFor: 0, mood: "calm",
   });
   sim.view.respawns += 1;
 }
@@ -123,8 +121,12 @@ export function step(sim: Sim, input: Input) {
   }
 
   if (g.dead) {
-    sim.deadFor += T.STEP;
-    if (sim.deadFor >= T.DEAD_TIME) respawn(sim);
+    const last = T.DEAD_TIME[g.fate];
+    g.deadFor += T.STEP;
+    // seen before, and in a hurry
+    if (pressed && g.deadFor > T.DEAD_LEAST) g.deadFor = Math.max(g.deadFor, last - T.DEAD_REST);
+    rollOn(sim.machines);
+    if (g.deadFor >= last) respawn(sim);
     publish(sim);
     return;
   }
@@ -139,10 +141,13 @@ export function step(sim: Sim, input: Input) {
   // only his fur brushes the edge of the sparks: that is forgiven
   const skin = { ...body, x: body.x + T.FUR, w: body.w - T.FUR * 2 };
   const caught = !ending && stepChase(level, sim.machines, g.x, g.y);
-  const hit = caught || level.hazards.some((h) => hazardActive(h, view.time) && overlaps(skin, h)) || level.rollers.some((r, i) => rollerHits(r, sim.machines.rollers[i], body));
-  if (hit || g.y < T.FALL_LIMIT) {
-    Object.assign(g, { dead: true, vx: 0, vy: 0, pushing: false, mood: "scared" });
-    sim.deadFor = 0;
+  const hazard = level.hazards.find((h) => hazardActive(h, view.time) && overlaps(skin, h));
+  const fate: Fate | null = caught ? "dark"
+    : hazard ? (hazard.kind === "sparks" ? "shock" : "fall")
+    : level.rollers.some((r, i) => rollerHits(r, sim.machines.rollers[i], body)) ? "crush"
+    : g.y < T.FALL_LIMIT ? "fall" : null;
+  if (fate) {
+    Object.assign(g, { dead: true, fate, deadFor: 0, vx: 0, vy: 0, pushing: false, mood: "scared" });
     publish(sim);
     return;
   }
@@ -208,6 +213,12 @@ function moveBoxes(sim: Sim) {
   });
 }
 
+/** How many boxes there are in a row from this one on, each touching the next. */
+function rowOf(box: Box, dir: number, boxes: readonly Box[]): number {
+  const next = boxes.find((b) => b !== box && overlaps({ ...box, x: box.x + dir * 0.02 }, b) && (b.x - box.x) * dir > 0);
+  return next ? 1 + rowOf(next, dir, boxes) : 1;
+}
+
 /** Pushes a box, and through it any other it runs into: two of them together must never close the way. */
 function shove(box: Box, distance: number, solids: readonly Rect[], boxes: readonly Box[]): number {
   let free = sweep(box, "x", distance, solids);
@@ -256,7 +267,8 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
     probe.x += dir * 0.01;
     const box = sim.boxes.find((b) => overlaps(probe, b));
     if (box && !solids.some((s) => overlaps(probe, s))) {
-      const rest = Math.min(Math.abs(wantedX - movedX), T.PUSH_SPEED * T.STEP) * dir;
+      g.load = rowOf(box, dir, sim.boxes);
+      const rest = Math.min(Math.abs(wantedX - movedX), T.PUSH_SPEED * (g.load > 1 ? T.PUSH_MORE : 1) * T.STEP) * dir;
       const pushed = shove(box, rest, solids, sim.boxes);
       g.x += pushed;
       movedX += pushed;

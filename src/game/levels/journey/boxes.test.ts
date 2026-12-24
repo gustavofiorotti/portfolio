@@ -35,7 +35,7 @@ describe("what needs a box cannot be passed without it", () => {
     ["fuse-room", "stone", 52.5],
     ["fuse-room", "companion", 80],
     ["circuits", "box-circuit", 84],
-    ["descent", "descent-box", 44.4],
+    ["descent", "descent-box", 46], // the wall over the door: back over the cards he can reach it
     ["ducts", "lift-sent", 76],
     ["quiet", "quiet", 53],
   ])("%s, from %s: stops before %s", (act, checkpoint, wall) => {
@@ -66,6 +66,7 @@ describe("a box pushed the wrong way can always be brought back", () => {
     for (let i = 0; i < 60 * 60 && still < 60; i++) {
       step(p.sim, { ...NO_INPUT, left: true });
       if (p.sim.view.respawns > 0) break;
+      if (p.sim.view.gufi.dead) continue; // on his way back to the checkpoint
       still = Math.abs(box().x - last) + Math.abs(box().y - height) < 1e-6 ? still + 1 : 0;
       if (box().x > last + 0.5) break;
       last = box().x;

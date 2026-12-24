@@ -1,5 +1,5 @@
 import type { GameView, LevelData } from "../core/types";
-import { EAT_TIME } from "../core/tuning";
+import { DEAD_TIME, EAT_TIME } from "../core/tuning";
 import { createAmbience } from "./ambience";
 import type { GameCue } from "./index";
 import * as electric from "./electric";
@@ -8,6 +8,7 @@ import * as foley from "./foley";
 import * as folk from "./folk";
 import { createAsides } from "./asides";
 import { createCrowd } from "./crowd";
+import { deaths } from "./deaths";
 import { createLoops, near, reachOf, sideOf } from "./loops";
 import * as music from "./music";
 import { clamp, Dial, hiss, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
@@ -157,6 +158,7 @@ function createRun(desk: Stage, level: LevelData) {
     switch (e.kind) {
       case "step":
         foley.step(s, his(1.15), at, e.floor, e.push);
+        if (e.push) foley.drag(s, his(0.9, 0.18), at, e.load);
         if (e.push && --strainIn <= 0) {
           strainIn = Math.round(vary(4, 8));
           voices.strain(s, his(0.6), at + 0.04);
@@ -167,8 +169,8 @@ function createRun(desk: Stage, level: LevelData) {
       case "boxLand": far(e, (o) => foley.boxLand(s, o, at, e.speed)); break;
       case "token": music.token(s, spot(s, { pan: sideOf(e.x - g.x), room: 0.5 }), at, e.count); break;
       case "caught":
-        voices.caught(s, his(0.8, 0.4), at);
-        quietUntil = at + 1.1;
+        deaths[e.fate](s, his(0.85, 0.35), at);
+        quietUntil = at + DEAD_TIME[e.fate] + 0.2;
         break;
       case "back": voices.back(s, his(0.8, 0.3), at); break;
       case "light": electric.lightUp(s, his(0.9, 0.5), at); break;

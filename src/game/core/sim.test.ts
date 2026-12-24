@@ -209,13 +209,30 @@ describe("first level", () => {
     expect(sim.view.tokens.find((t) => t.id === "t3")?.taken).toBe(true);
   });
 
+  it("tells a pit from the current, takes its time over each, and a press of the button cuts it short", () => {
+    const die = (kind: "pit" | "sparks", input = NO_INPUT) => {
+      const sim = createSim(flat({ hazards: [{ id: "h", kind, x: -1, y: 0, w: 2, h: 1 }] }));
+      step(sim, NO_INPUT);
+      const { fate } = sim.view.gufi;
+      run(sim, NO_INPUT, 1);
+      step(sim, input);
+      let seconds = 1;
+      for (; sim.view.gufi.dead && sim.view.respawns === 0 && seconds < 9; seconds += 1 / 60) step(sim, NO_INPUT);
+      return { fate, seconds };
+    };
+    expect(die("pit").fate).toBe("fall");
+    expect(die("sparks").fate).toBe("shock");
+    expect(die("sparks").seconds).toBeGreaterThan(2);
+    expect(die("sparks", JUMP).seconds).toBeLessThan(1.6);
+  });
+
   it("falling sends Gufi to the last checkpoint and keeps the tokens", () => {
     const sim = createSim(FIRST_LEVEL);
     place(sim, 12.6, 1);
     sim.view.tokens[0].taken = true;
     run(sim, NO_INPUT, 0.1);
     place(sim, 15.9);
-    run(sim, NO_INPUT, 2.5);
+    run(sim, NO_INPUT, 3);
     expect(sim.view.respawns).toBe(1);
     expect(sim.view.gufi).toMatchObject({ x: 12.5, y: 1, dead: false });
     expect(tokensTaken(sim)).toBe(1);

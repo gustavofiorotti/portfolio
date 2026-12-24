@@ -134,6 +134,9 @@ const eyeFragment = /* glsl */ `
 
 /** The colour of the current. */
 const ICE = new THREE.Color("#bcd9ff");
+/** Burnt: black, and still glowing at the tips. */
+const SOOT = new THREE.Color("#0f0b0a");
+const CINDER = new THREE.Color("#3a1a10");
 
 export type Look = {
   color: string;
@@ -297,11 +300,18 @@ export class Character {
     this.own.uLogo.value = logo;
   }
 
-  /** Fur on end, and the current running through it, 0..1. */
-  bristle(k: number, charge: number) {
+  /** Pressed thin, after `pose`: how big he is each way, and turned to us the more he is a sheet. */
+  flatten(size: { w: number; h: number; d: number }) {
+    this.group.scale.set(this.scale * size.w, this.scale * size.h, this.scale * size.d);
+    this.body.rotation.y *= Math.min(1, size.d);
+    this.heart.y = this.group.position.y + (DRAWN / 2) * this.scale * size.h;
+  }
+
+  /** Fur on end, the current running through it, and how much of it has burnt, 0..1. */
+  bristle(k: number, charge: number, burn = 0) {
     this.own.uLength.value = LENGTH * (1 + k * 0.9);
-    this.own.uColor.value.copy(this.coat).lerp(ICE, charge * 0.6);
-    this.own.uRim.value.copy(this.rim).lerp(ICE, charge * 0.8);
+    this.own.uColor.value.copy(this.coat).lerp(SOOT, burn * 0.86).lerp(ICE, charge * 0.6);
+    this.own.uRim.value.copy(this.rim).lerp(CINDER, burn * 0.92).lerp(ICE, charge * 0.8);
   }
 
   get center(): THREE.Vector3 {

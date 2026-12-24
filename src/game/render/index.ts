@@ -31,7 +31,7 @@ import { Sparks } from "./sparks";
 import { ease } from "./spring";
 import { gazeAt, interestOf } from "./attention";
 import { Curtain } from "./curtain";
-import { causeOf, dying, type Cause } from "./dying";
+import { Death } from "./dying";
 import { glimpseAt, WALK_Z, walkOf } from "./glimpse";
 import { moodAt, newMood } from "./themes";
 import { Veils } from "./veils";
@@ -109,14 +109,12 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const pose = newPose();
   const face = newFace();
   const bobbyFace = newFace();
-  const g: GufiView = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, landSpeed: 0, sinceLand: 9, pushing: false, mood: "calm", dead: false };
+  const g: GufiView = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, landSpeed: 0, sinceLand: 9, pushing: false, mood: "calm", dead: false, fate: "fall", deadFor: 0, load: 0 };
   const lamps: Lamp[] = [];
   let respawns = -1;
   let time = 0;
   let sinceLand = 0;
-  /** His death, while it lasts: what got him, for how long, and how fast he was falling. */
-  let fate: { cause: Cause; t: number; speed: number } | null = null;
-  let falling = 0;
+  const death = new Death(level, still);
   let charge = 0;
   /** A phone held sideways: everything a bit closer. */
   let small = false;
@@ -368,16 +366,15 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       const gaze = gazeAt(ending > 0 || g.dead ? null : interestOf(level, next), next, pose.yaw, pose.stillFor > 0.25);
       pose.look = gaze.turn;
       movePose(pose, g, landed, dt, still);
-      if (!g.dead) [fate, falling] = [null, Math.max(0, -g.vy)];
-      else if (fate) fate.t += dt;
-      else fate = { cause: causeOf(level, next), t: 0, speed: falling };
-      const last = fate && dying(fate.cause, fate.t, fate.speed, g.facing, still);
+      const last = death.draw(next, g.vy, dt);
       charge = last?.charge ?? 0;
       const breath = still ? 0 : Math.sin(time * 2.1) * 0.012;
       const scare = frightened(pose, g.facing, still);
-      if (last) gufi.pose(g.x + last.x, g.y + last.y, 0, last.tall, pose.yaw * 0.7, last.lean, 0, fate?.cause === "fall" && !still ? 1.5 : 0);
+      if (last) gufi.pose(g.x + last.x, g.y + last.y, 0, last.tall, pose.yaw * 0.7, last.lean, 0, g.fate === "fall" && !still ? 1.5 : 0);
       else gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift, (pose.tall.value + breath) * scare.tall, pose.yaw, pose.lean.value + scare.lean, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
-      gufi.bristle(last?.bristle ?? 0, charge);
+      if (last?.sheet) gufi.flatten(last.sheet);
+      gufi.bristle(last?.bristle ?? 0, charge, last?.burn ?? 0);
+      if (last && last.smoke > 0) puffs.smoke(time, gufi.center.x, gufi.center.y + 0.3, last.smoke * dt * 34);
       jolt.visible = charge > 0;
       jolt.position.copy(gufi.center);
       jolt.material.uniforms.uGain.value = charge * 1.6;

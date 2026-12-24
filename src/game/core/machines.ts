@@ -141,6 +141,11 @@ export function rollerAt(r: Roller, time: number): { x: number; y: number; activ
   return { x: r.fromX + Math.sign(r.toX - r.fromX) * gone, y, active: true };
 }
 
+/** What got him does not stop for him: the rollers on their way go on, over him if they must. */
+export function rollOn(m: Machines) {
+  m.rollers = m.rollers.map((t) => (t === null ? null : t + T.STEP));
+}
+
 /** A little kinder than the drawing: brushing the rim is forgiven. */
 export function rollerHits(r: Roller, time: number | null, body: Rect): boolean {
   if (time === null) return false;

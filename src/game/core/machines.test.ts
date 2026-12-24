@@ -199,11 +199,21 @@ describe("two boxes together", () => {
   });
   it("go on together, pick up a third one and stop, side by side, at a wall", () => {
     const sim = createSim(level);
-    run(sim, RIGHT, 12);
+    run(sim, RIGHT, 20);
     const [a, b, c] = sim.boxes.map((box) => box.x);
     expect(c).toBeCloseTo(12.8, 3);
     expect(b).toBeCloseTo(11.6, 3);
     expect(a).toBeCloseTo(10.4, 3);
+  });
+  it("are much harder to push than one", () => {
+    const pace = (boxes: typeof level.boxes) => {
+      const sim = createSim({ ...level, boxes });
+      Object.assign(sim.view.gufi, { x: level.boxes[0].x - 0.5 });
+      run(sim, RIGHT, 1);
+      expect(sim.view.gufi.load).toBe(boxes.length);
+      return sim.boxes[0].x - level.boxes[0].x;
+    };
+    expect(pace(level.boxes.slice(0, 2))).toBeLessThan(pace(level.boxes.slice(0, 1)) * 0.5);
   });
   it("can be pushed back the other way as well", () => {
     const sim = createSim(level);

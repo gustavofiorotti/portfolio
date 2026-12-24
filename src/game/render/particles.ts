@@ -123,6 +123,14 @@ export class Puffs {
     }
   }
 
+  private smoking = 0;
+  /** Smoke going up; `n`: how many puffs of it, in parts of one if need be. */
+  smoke(now: number, x: number, y: number, n: number) {
+    for (this.smoking += n; this.smoking >= 1; this.smoking--) {
+      this.emit(now, x + (this.rnd() - 0.5) * 0.6, y, this.rnd() * 0.5, (this.rnd() - 0.5) * 0.5, 1.6 + this.rnd() * 1.6, 0, 1.1 + this.rnd() * 0.9, 0.5 + this.rnd() * 0.4, 0);
+    }
+  }
+
   sparks(now: number, x: number, y: number, n: number, v: number) {
     for (let i = 0; i < n; i++) {
       const a = this.rnd() * Math.PI;

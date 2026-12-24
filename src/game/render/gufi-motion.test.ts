@@ -3,7 +3,7 @@ import type { GufiView } from "../core/types";
 import { movePose, newPose, STRIDE } from "./gufi-motion";
 
 const gufi = (over: Partial<GufiView> = {}): GufiView => ({
-  x: 0, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, landSpeed: 0, sinceLand: 9, pushing: false, mood: "calm", dead: false, ...over,
+  x: 0, y: 0, vx: 0, vy: 0, facing: 1, grounded: true, landSpeed: 0, sinceLand: 9, pushing: false, mood: "calm", dead: false, fate: "fall", deadFor: 0, load: 0, ...over,
 });
 const DT = 1 / 60;
 

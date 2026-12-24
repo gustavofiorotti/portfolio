@@ -119,6 +119,9 @@ export type LevelData = {
 export type GufiMood = "calm" | "scared" | "happy" | "strain";
 export type BobbyMood = "sad" | "eating" | "happy";
 
+/** What got him. */
+export type Fate = "fall" | "shock" | "crush" | "dark";
+
 export type GufiView = {
   x: number;
   y: number;
@@ -130,8 +133,13 @@ export type GufiView = {
   landSpeed: number;
   sinceLand: number;
   pushing: boolean;
+  /** How many boxes he is pushing at once. */
+  load: number;
   mood: GufiMood;
   dead: boolean;
+  fate: Fate;
+  /** Seconds since then. */
+  deadFor: number;
 };
 
 export type GameView = {

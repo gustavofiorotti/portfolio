@@ -1,6 +1,6 @@
 import { hazardActive } from "../core/sim";
 import { sectionAt } from "./places";
-import type { GameView, LevelData, Rect, Theme } from "../core/types";
+import type { Fate, GameView, LevelData, Rect, Theme } from "../core/types";
 
 /** Meters per hop, the same as the drawing: his sound falls where his body does. */
 const STRIDE = 0.82;
@@ -13,12 +13,12 @@ export const CHARGE = 0.5;
 export type Floor = Theme | "crate";
 
 export type GameSound =
-  | { kind: "step"; floor: Floor; push: boolean }
+  | { kind: "step"; floor: Floor; push: boolean; load: number }
   | { kind: "jump" }
   | { kind: "land"; floor: Floor; speed: number }
   | { kind: "boxLand"; x: number; y: number; speed: number }
   | { kind: "token"; count: number; x: number; y: number }
-  | { kind: "caught" }
+  | { kind: "caught"; fate: Fate }
   | { kind: "back" }
   | { kind: "light" }
   | { kind: "charge"; x: number; y: number; tall: boolean }
@@ -86,7 +86,7 @@ export function createListener(level: LevelData) {
     }
     if (dt === 0) return out;
 
-    if (g.dead && !was.gufi.dead) out.push({ kind: "caught" });
+    if (g.dead && !was.gufi.dead) out.push({ kind: "caught", fate: g.fate });
     if (!g.dead) {
       if (g.sinceLand < was.gufi.sinceLand && g.landSpeed > 1.5) {
         walked = 0;
@@ -98,7 +98,7 @@ export function createListener(level: LevelData) {
         const stride = g.pushing ? PUSH_STRIDE : STRIDE;
         if (walked >= stride) {
           walked %= stride;
-          out.push({ kind: "step", floor: floorUnder(view, level), push: g.pushing });
+          out.push({ kind: "step", floor: floorUnder(view, level), push: g.pushing, load: g.pushing ? g.load : 0 });
         }
       }
     }

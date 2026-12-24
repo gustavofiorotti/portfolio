@@ -4,6 +4,8 @@ export const STEP = 1 / 60;
 export const GUFI = { w: 0.8, h: 0.9 };
 export const RUN_SPEED = 4.4;
 export const PUSH_SPEED = 1.9;
+/** Two boxes at once are another matter: this share of that speed. */
+export const PUSH_MORE = 0.38;
 /** He is a heavy ball of fur: he takes ~0.3 s to get going and slides a little before he stops. */
 export const GROUND_ACCEL = 15;
 export const GROUND_BRAKE = 20;
@@ -24,7 +26,11 @@ export const MAX_FALL = 16;
 export const COYOTE = 0.09;
 export const JUMP_BUFFER = 0.12;
 export const FALL_LIMIT = -5;
-export const DEAD_TIME = 0.9;
+/** How long each way to go lasts before he is back, seconds; and from when on the jump button cuts it short. */
+export const DEAD_TIME = { fall: 1, shock: 2.35, crush: 2.2, dark: 1.6 };
+export const DEAD_LEAST = 0.9;
+/** Cut short, what is left of it: the black still has to close. */
+export const DEAD_REST = 0.42;
 /** After the opening the light comes back by itself, this slowly; walking wakes it a little faster. */
 export const LIGHT_TIME = 11;
 export const LIGHT_WALKING = 1.7;

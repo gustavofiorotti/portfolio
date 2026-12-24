@@ -5,6 +5,16 @@ export type Interest = { x: number; y: number; dread: boolean };
 
 /** Middle of his body over his feet. */
 const EYES = 0.5;
+/** The dark this near behind him makes him look back: before that he only runs. */
+const CLOSE = 5;
+
+/** On the run: a quick look over the shoulder, never at an even beat. */
+function glances(time: number): boolean {
+  const beat = Math.floor(time / 1.7);
+  const luck = Math.abs(Math.sin(beat * 12.9898) * 43758.5453) % 1;
+  const since = time / 1.7 - beat - luck * 0.5;
+  return luck > 0.25 && since > 0 && since < 0.2 + luck * 0.12;
+}
 
 /**
  * What is worth looking at from where he is, the most pressing first: the dark that is after him,
@@ -16,7 +26,7 @@ export function interestOf(level: LevelData, view: GameView): Interest | null {
   const within = (ax: number, ay: number, w: number, h: number) => Math.abs(ax - x) < w && Math.abs(ay - y) < h;
   const calm = (ax: number, ay: number): Interest => ({ x: ax, y: ay, dread: false });
 
-  if (view.dark && Math.abs(view.dark.x - x) < 13) return { x: view.dark.x - view.dark.dir * 1.5, y: y + 1.6, dread: true };
+  if (view.dark && Math.abs(view.dark.x - x) < CLOSE) return { x: view.dark.x - view.dark.dir * 1.5, y: y + 1.6, dread: true };
 
   const roller = view.rollers.find((r) => r.active && within(r.x, r.y, 9, 4));
   if (roller) return calm(roller.x, roller.y);
@@ -76,7 +86,7 @@ export function gazeAt(at: Interest | null, view: GameView, yaw: number, idle: b
   // never past three quarters: we have to see his eyes to know he looks
   const towards = clamp(Math.atan2(dx, 2.4), 0.95);
   // running from it, a glance over the shoulder every now and then
-  const glance = at.dread && (time % 1.9) < 0.5;
+  const glance = at.dread && glances(time);
   // with nothing but his way ahead, eyes only leave it for what is in front of him
   const seen = idle || glance || dx * g.facing > 0;
   if (!seen) return { turn: null, side: 0, up: 0 };

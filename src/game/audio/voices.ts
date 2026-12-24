@@ -52,13 +52,6 @@ export function growl(s: Stage, out: AudioNode, at: number) {
   say(s, out, { at, from: 150 * vary(0.95, 1.1), top: 215, to: 185, len: 0.36, gain: 0.5, mouth: 520, open: 1.3 });
 }
 
-/** Caught: a squeak cut short, and everything falls away. */
-export function caught(s: Stage, out: AudioNode, at: number) {
-  say(s, out, { at, from: 880, top: 1180, to: 430, len: 0.2, gain: 0.42, mouth: 1300, open: 0.8 });
-  tone(s, out, { at: at + 0.05, freq: 150, to: 38, glide: 0.35, gain: 0.5, decay: 0.55 });
-  hiss(s, out, { at: at + 0.04, color: "pink", filter: "lowpass", freq: 2200, to: 130, gain: 0.32, attack: 0.02, decay: 0.55 });
-}
-
 /** Back at the last safe place: a puff and a soft question. */
 export function back(s: Stage, out: AudioNode, at: number) {
   hiss(s, out, { at, color: "pink", freq: 500, to: 1300, gain: 0.12, attack: 0.09, decay: 0.2 });

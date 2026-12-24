@@ -19,6 +19,8 @@ export type Machines = {
   phantoms: boolean[];
   /** The chase that is on, and where its front is. */
   chase: { index: number; x: number } | null;
+  /** Where he was put down: a chase already on around there waits until he sets off. */
+  from: number;
   /** Seconds each roller has been running; null: nobody is in its way, so it waits inside its pipe. */
   rollers: (number | null)[];
   /** Chases already outrun. */
@@ -37,6 +39,7 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
   touched: level.switches.map(() => false),
   phantoms: level.phantoms.map((p) => on.has(p.circuit) === p.when),
   chase: null,
+  from: -Infinity,
   rollers: level.rollers.map(() => null),
   outrun: new Set(),
   };
@@ -151,6 +154,7 @@ export function rollerHits(r: Roller, time: number | null, body: Rect): boolean 
 /** Moves the dark; true when it got him. */
 export function stepChase(level: LevelData, m: Machines, x: number, y: number): boolean {
   if (!m.chase) {
+    if (Math.abs(x - m.from) < T.SET_OFF) return false;
     const index = level.chases.findIndex((c, i) => {
       const dir = chaseDir(c);
       return !m.outrun.has(i) && onFloor(c, y) && x * dir >= c.triggerX * dir && x * dir < c.endX * dir;
@@ -192,6 +196,8 @@ export function publishMachines(level: LevelData, m: Machines, view: GameView, b
   });
   view.switches = level.switches.map((w) => ({ id: w.id, on: m.circuits.has(w.circuit) }));
   view.phantoms = level.phantoms.map((p, i) => ({ id: p.id, solid: m.phantoms[i] }));
-  view.veils = level.veils.map((v) => ({ id: v.id, open: overlaps(body, v) }));
+  // only to who is in there with his feet: a jump under it that brushes it with the head shows nothing
+  const feet = { x: body.x, y: body.y, w: body.w, h: 0.05 };
+  view.veils = level.veils.map((v, i) => ({ id: v.id, open: overlaps(feet, v) || ((view.veils[i]?.open ?? false) && overlaps(body, v)) }));
   view.dark = m.chase && { x: m.chase.x, dir: chaseDir(level.chases[m.chase.index]) };
 }

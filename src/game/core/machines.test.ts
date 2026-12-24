@@ -145,8 +145,10 @@ describe("the dark", () => {
     const sim = createSim(level);
     sim.checkpoint = 1;
     respawn(sim);
-    step(sim, NO_INPUT);
-    expect(sim.view.dark!.x).toBeCloseTo(11, 0);
+    for (let i = 0; i < 120; i++) step(sim, NO_INPUT);
+    expect(sim.view.dark).toBeNull(); // nothing moves while he is still looking around
+    for (let i = 0; i < 90 && !sim.view.dark; i++) step(sim, { ...NO_INPUT, right: true });
+    expect(sim.view.gufi.x - sim.view.dark!.x).toBeGreaterThan(6);
   });
 });
 

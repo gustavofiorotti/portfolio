@@ -43,8 +43,8 @@ export const dark: Stretch = {
   fans: [{ id: "dark-fan", x: 85, y: -4, w: 7.4, h: 6.4 }],
   chases: [
     { id: "dark-1", triggerX: 9, startX: 1, endX: 47, speed: 3.9 },
-    { id: "dark-2", triggerX: 61, startX: 53, endX: 98, speed: 3.6 },
-    { id: "dark-3", triggerX: 110, startX: 103.5, endX: 135, speed: 4 },
+    // it does not stop at the lamp halfway: one that waits there and comes back from nowhere is no threat
+    { id: "dark-2", triggerX: 61, startX: 53, endX: 135, speed: 3.7 },
   ],
   checkpoints: [
     { id: "dark-1", x: 5, y: 0 },

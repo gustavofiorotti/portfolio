@@ -90,6 +90,7 @@ export function respawn(sim: Sim) {
   const at = sim.level.checkpoints[sim.checkpoint] ?? sim.level.start;
   sim.boxes = spawnBoxes(sim.level);
   sim.machines = createMachines(sim.level, sim.circuits);
+  sim.machines.from = at.x;
   // the dark is behind whoever starts past it, also when a saved game goes on
   sim.level.chases.forEach((c, i) => { if (beyondChase(c, at)) sim.machines.outrun.add(i); });
   sim.deadFor = sim.coyote = sim.buffer = 0;

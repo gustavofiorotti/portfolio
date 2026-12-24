@@ -53,6 +53,8 @@ export const HELP_TIME = 1.5;
 export const PLATE_BITE = 0.25;
 export const FUR = 0.1;
 export const ROLLER_GRACE = 0.08;
+/** Back in the middle of a chase, it leaves him alone until he is this far from the checkpoint. */
+export const SET_OFF = 1;
 /** The dark this close behind scares him. */
 export const DARK_NEAR = 6;
 /** Warm air: how hard it pushes him up, and the speed he settles at. */

@@ -3,8 +3,6 @@ import { recut, sidesFor, type Detail } from "./detail";
 
 /** How a surface reads: `glow` adds its own colour, `shine` is a worn reflection, `wear` its stains. */
 export type Paint = { color: string; glow?: number; shine?: number; wear?: number };
-/** The inside of the ground: no light gets there. `wear: 0` with no glow is what tells the shader. */
-export const VOID: Paint = { color: "#1c2023", wear: 0 };
 export type Place = { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; s?: number };
 
 const euler = new THREE.Euler();
@@ -28,7 +26,10 @@ export function roundRect(w: number, h: number, r: number): THREE.Shape {
   return s;
 }
 
-type Part = { position: Float32Array; normal: Float32Array; index: ArrayLike<number> | null; paint: number[]; middle: number; level: number };
+/** Meters it takes the light to die out down the side of the ground. */
+const FADE = 3.2;
+
+type Part = { /** How far inside the ground each vertex is, 0..1; none for everything else. */ deep?: number[]; position: Float32Array; normal: Float32Array; index: ArrayLike<number> | null; paint: number[]; middle: number; level: number };
 
 /** `glow` is stored in a byte: this is the brightest one. The shader undoes it (world-material.ts). */
 export const MAX_GLOW = 2;
@@ -117,6 +118,20 @@ export class Builder {
     return this.put(p, BOX.normal, BOX.index, paint, { x: x + w / 2, y: y + h / 2, z });
   }
 
+  /** Ground, from its top down to `y`: worn and lit along the top, and black, with no line between, a little further down. */
+  earth(x: number, y: number, z: number, w: number, h: number, d: number, paint: Paint): this {
+    const lit = Math.min(FADE, h);
+    this.block(x, y + h - lit, z, w, lit, d, paint);
+    const part = this.parts[this.parts.length - 1];
+    const top = y + h + this.lift;
+    part.deep = [];
+    for (let i = 1; i < part.position.length; i += 3) part.deep.push(Math.min(1, (top - part.position[i]) / FADE));
+    if (h <= lit) return this;
+    this.block(x, y, z, w, h - lit, d, paint);
+    this.parts[this.parts.length - 1].deep = new Array(BOX.position.length / 3).fill(1);
+    return this;
+  }
+
   /** A slab with rounded corners and a soft edge, facing the camera, centered. */
   slab(w: number, h: number, d: number, r: number, paint: Paint, place: Place): this {
     const across = Math.min(w, h) * (place.s ?? 1);
@@ -149,7 +164,10 @@ export class Builder {
 
   /** A solid drawn flat and given depth: letters, brackets. */
   extrude(shape: THREE.Shape | THREE.Shape[], depth: number, paint: Paint, place: Place): this {
-    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: this.detail === "full" ? 16 : 7 });
+    // a round letter is one curve of twice as many sides
+    const size = new THREE.Box2().setFromPoints([shape].flat().flatMap((one) => one.getPoints(4))).getSize(new THREE.Vector2());
+    const steps = Math.ceil(sidesFor((Math.max(size.x, size.y) / 2) * (place.s ?? 1), 32, this.detail, 10) / 2);
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: steps });
     g.translate(0, 0, -depth / 2);
     return this.add(g, paint, place);
   }
@@ -213,6 +231,7 @@ function join(parts: Part[]): THREE.BufferGeometry {
         color[to + k] = p.paint[k];
         surface[to + k] = p.paint[3 + k];
       }
+      surface[to + 3] = Math.round((p.deep?.[i] ?? 0) * 255);
     }
     if (p.index) for (let i = 0; i < p.index.length; i++) index[c++] = v + p.index[i];
     else for (let i = 0; i < n; i++) index[c++] = v + i;

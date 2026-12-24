@@ -11,7 +11,8 @@ describe("how finely round things are cut", () => {
 
   it("gives a big wheel more sides than a pin, and never more than asked", () => {
     expect(sidesFor(0.05, 18, "near")).toBe(6);
-    expect(sidesFor(4, 30, "far")).toBeGreaterThan(20);
+    expect(sidesFor(0.4, 30, "far")).toBeGreaterThan(sidesFor(0.15, 30, "far"));
+    expect(sidesFor(1, 56, "far")).toBe(56);
     expect(sidesFor(40, 30, "far")).toBe(30);
   });
 

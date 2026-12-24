@@ -7,11 +7,14 @@ import * as THREE from "three";
 export type Detail = "full" | "near" | "far";
 
 /** How far a flat side may stray from the curve, in meters. */
-const OFF = { near: 0.015, far: 0.022 };
+const OFF = { near: 0.018, far: 0.035 };
+
+/** From this radius on a curve keeps every side it was drawn with: its outline is long, and the eye finds the corners. */
+const BIG = 0.45;
 
 /** Sides for a curve of radius `r`, never more than what was asked for. */
 export function sidesFor(r: number, asked: number, detail: Detail, least = 6): number {
-  if (detail === "full") return asked;
+  if (detail === "full" || r >= BIG) return asked;
   const off = OFF[detail];
   const need = r <= off * 2 ? least : Math.ceil(Math.PI / Math.acos(1 - off / r));
   return Math.min(asked, Math.max(least, need));

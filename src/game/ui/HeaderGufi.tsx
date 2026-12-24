@@ -18,7 +18,7 @@ export function HeaderGufi({ from, towards }: Props) {
     left: from.x - from.size / 2, top: from.y - from.size / 2,
     "--to-x": towards.x, "--to-y": towards.y,
     // as big as it takes to read his face
-    "--pop": Math.max(1.5, 66 / from.size), "--size": `${from.size}px`,
+    "--pop": Math.max(1.7, 84 / from.size), "--size": `${from.size}px`,
   } as CSSProperties;
   return (
     <div className="game-logo" aria-hidden="true" style={style}>

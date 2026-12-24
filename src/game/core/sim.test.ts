@@ -155,6 +155,20 @@ describe("opening", () => {
   });
 });
 
+describe("reaching Bobby in the air", () => {
+  it("lands beside him, never inside", () => {
+    const level = { ...FIRST_LEVEL, solids: [{ x: -50, y: -6, w: 200, h: 6, kind: "ground" as const }], hazards: [], boxes: [], start: { x: 0, y: 0 }, bobby: { x: 10, y: 0 } };
+    for (const from of [5, 5.6, 6.2, 6.8, 7.4]) {
+      const sim = createSim(level);
+      place(sim, from);
+      run(sim, { ...RIGHT, jump: true }, 0.3);
+      run(sim, RIGHT, 2);
+      expect(sim.endingFor).not.toBeNull();
+      expect(Math.abs(sim.view.gufi.x - 10)).toBeGreaterThan(1.2);
+    }
+  });
+});
+
 describe("snapshot", () => {
   it("does not change with the steps that follow", () => {
     const sim = createSim(FIRST_LEVEL);

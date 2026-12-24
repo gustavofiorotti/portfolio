@@ -6,7 +6,7 @@ export const BLOWS = [0.35, 0.95, 1.7] as const;
 /** The last blow: the light is broken. */
 export const RIP = BLOWS[2];
 /** All is black, and the game takes over (opening.css is timed to it). */
-export const BREAK_S = 4.2;
+export const BREAK_S = 3.75;
 
 let startedAt: number | null = null;
 export function startRip(on: boolean) {

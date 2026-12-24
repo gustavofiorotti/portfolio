@@ -17,10 +17,11 @@ export const newRig = (): Rig => ({ x: 0, y: 0, height: HEIGHT, offset: OFFSET, 
  * on, not his jumps, so a hop does not shake the world; a long fall still pulls it down.
  */
 export function follow(rig: Rig, g: GufiView, level: LevelData, aspect: number, zoom: number, dt: number, cut: boolean) {
-  const { a, b, k } = sectionsAt(level.sections, g.x);
+  const { a, b, k } = sectionsAt(level.sections, g.x, g.y);
   const height = THREE.MathUtils.lerp(a.camera?.height ?? HEIGHT, b.camera?.height ?? HEIGHT, k);
   const offset = THREE.MathUtils.lerp(a.camera?.offsetY ?? OFFSET, b.camera?.offsetY ?? OFFSET, k) * zoom;
-  const visible = Math.max(height * zoom, MIN_WIDTH / aspect);
+  const tight = zoom < 1 ? THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(height, 9, 13), 9, 13, zoom, 0.75) : 1;
+  const visible = Math.max(height * tight, MIN_WIDTH / aspect);
   if (g.grounded || cut) rig.ground = g.y;
   const y = g.y < rig.ground - 0.4 ? Math.max(g.y, rig.ground - 2.2) : rig.ground;
   const snap = cut || !rig.ready;

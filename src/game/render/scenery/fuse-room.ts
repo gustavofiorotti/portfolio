@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CEILING } from "../cookie";
 import type { Builder, Paint } from "../builder";
 import { solidsOf } from "./ground";
+import { ACT_BACKS } from "./acts";
 import { hangs, type Stage } from "./shared";
 import { wires } from "./under-page";
 
@@ -33,6 +33,7 @@ function deadSwitch(set: Builder, x: number, y: number, z: number, s: number, ti
 }
 
 export function fuseRoom(stage: Stage): Glow[] {
+  const { ceiling } = stage;
   const { near, far, section, rnd, level, floorAt } = stage;
   const { fromX, toX } = section;
   const glows: Glow[] = [];
@@ -42,7 +43,7 @@ export function fuseRoom(stage: Stage): Glow[] {
       // a busbar platform hung from the ceiling
       near.block(s.x, s.y, -0.4, s.w, s.h, 2.5, STEEL);
       near.block(s.x - 0.04, s.y + s.h - 0.07, -0.4, s.w + 0.08, 0.07, 2.6, BRASS);
-      for (const x of [s.x + 0.2, s.x + s.w - 0.2]) near.cable([x, s.y + s.h, -1.3], [x, CEILING, -1.3], 0, 0.05, DARK, 2);
+      for (const x of [s.x + 0.2, s.x + s.w - 0.2]) near.cable([x, s.y + s.h, -1.3], [x, ceiling, -1.3], 0, 0.05, DARK, 2);
       return;
     }
     // breaker cabinets, a row of toggles on the front
@@ -55,6 +56,13 @@ export function fuseRoom(stage: Stage): Glow[] {
       near.slab(0.12, 0.2, 0.16, 0.03, PORCELAIN, { x, y: s.y + s.h * 0.45 + (i % 3 ? -0.1 : 0.1), z: 0.99, rx: i % 3 ? 0.4 : -0.4 });
     }
   });
+
+  const back = ACT_BACKS[section.id];
+  if (back) {
+    near.block(fromX, ceiling, -5, toX - fromX, 0.25, 3, STEEL);
+    wires(stage, 14);
+    return back(stage);
+  }
 
   for (let x = fromX + 2, i = 0; x < toX - 1; x += rnd.range(3.4, 5), i++) {
     const y = floorAt(x);
@@ -73,7 +81,7 @@ export function fuseRoom(stage: Stage): Glow[] {
   for (const y of [8.8, 9.4, 10.3]) far.add(new THREE.CylinderGeometry(0.14, 0.14, toX - fromX + 6, 10), STEEL, { x: (fromX + toX) / 2, y, z: -9.2, rz: Math.PI / 2 });
   for (let x = fromX - 3; x < toX + 5; x += 6.8) far.block(x, -4, -23, 1.5, 24, 1.5, STEEL);
 
-  near.block(fromX, CEILING, -5, toX - fromX, 0.25, 3, STEEL);
+  near.block(fromX, ceiling, -5, toX - fromX, 0.25, 3, STEEL);
   wires(stage, 14);
   return glows;
 }

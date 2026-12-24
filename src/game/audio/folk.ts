@@ -50,7 +50,7 @@ export function draft(s: Stage, out: AudioNode, at: number, who: number, mood: D
 /**
  * The two ends of the wire meet: the light runs back along the cable, from right to left, and the
  * whole depot wakes up lamp by lamp, until it reaches the switch of the page, far up. `lasts`
- * seconds from the spark to the last lamp.
+ * seconds from the spark to the last lamp. The tune of the end plays over it, so it stays below.
  */
 export function relight(s: Stage, at: number, lasts: number) {
   const here = spot(s, { pan: 0.4, gain: 0.8, room: 0.4 });
@@ -62,7 +62,7 @@ export function relight(s: Stage, at: number, lasts: number) {
   hiss(s, wire, { at: at + 0.1, color: "crackle", freq: 900, to: 3800, q: 0.7, gain: 0.32, attack: lasts * 0.8, decay: lasts * 0.35 });
   [50, 57, 62, 66, 69].forEach((n, i) => {
     const from = at + (lasts * i) / 6;
-    tone(s, wire, { at: from, type: "triangle", freq: hz(n), gain: 0.05, attack: lasts * 0.4, hold: Math.max(0.1, lasts * 0.6 - (lasts * i) / 6), decay: 3.5, detune: vary(-5, 5) });
+    tone(s, wire, { at: from, type: "triangle", freq: hz(n), gain: 0.022, attack: lasts * 0.4, hold: Math.max(0.1, lasts * 0.6 - (lasts * i) / 6), decay: 3.5, detune: vary(-5, 5) });
   });
 
   const lamps = Math.round(clamp(lasts * 2.6, 6, 22));
@@ -73,7 +73,7 @@ export function relight(s: Stage, at: number, lasts: number) {
     const t = at + 0.25 + (lasts - 0.25) * u ** 0.85;
     hiss(s, out, { at: t, freq: 2100, q: 2, gain: 0.2, attack: 0.001, decay: 0.025 });
     bell(s, out, t, 330, 0.02, 0.2, METAL);
-    bell(s, out, t + 0.02, hz(scale[Math.min(scale.length - 1, Math.floor(u * scale.length))]), 0.085, 1.5, GLASS);
+    bell(s, out, t + 0.02, hz(scale[Math.min(scale.length - 1, Math.floor(u * scale.length))]), 0.04, 1.2, GLASS);
   }
 
   // up there the switch of the page goes back on

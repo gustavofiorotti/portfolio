@@ -224,7 +224,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       const moved = sim.checkpoint > 0 || Math.abs(next.gufi.x - JOURNEY.start.x) > 1;
       const status: GameStatus = {
         moved, tokens: tokensTaken(sim), ended: next.ending === 1,
-        hint: !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
+        hint: sim.endingFor !== null ? null : !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
         paused,
       };
       const key = JSON.stringify(status);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Builder, Paint, Place } from "../builder";
+import { extrasOf } from "../cast";
 import { letter } from "../letters";
 import type { Random } from "../random";
 import type { Stage } from "./shared";
@@ -153,28 +154,56 @@ const retired: Relic = (set, at, rnd, watchers) => {
   }
 };
 
-/** In this order along the whole way, so nothing comes back before everything has been seen. */
-const RELICS: Relic[] = [browser, cursor, covered, retired, dock, picture, loading, retired, clock, commits, covered, lost];
+/** The torch from an early 404, still leaking a little light. */
+const torch: Relic = (set, at) => {
+  const y = at.y + 0.62;
+  set.cylinder(0.36, 2.5, FRAME, { x: at.x - 0.5, y, z: at.z, rz: Math.PI / 2 - 0.05 }, 0.36, 22);
+  set.cylinder(0.38, 0.85, MUTE, { x: at.x + 1.1, y: y + 0.08, z: at.z, rz: -Math.PI / 2 - 0.05 }, 0.62, 24);
+  set.cylinder(0.56, 0.06, { color: "#ffdf9e", glow: 0.7, wear: 0 }, { x: at.x + 1.54, y: y + 0.1, z: at.z, rz: -Math.PI / 2 - 0.05 }, 0.56, 24);
+  set.slab(0.5, 0.2, 0.12, 0.08, RED, { x: at.x - 0.2, y: y + 0.36, z: at.z + 0.1 });
+};
 
-/** Bobby has been here: bowls licked clean, and switches he tore off long before that one. */
+/** The bed that looked like a pool ring. */
+const ring: Relic = (set, at) => {
+  const place = { x: at.x, y: at.y + 1.55, z: at.z, rx: 0.22 };
+  set.add(new THREE.TorusGeometry(1.12, 0.44, 14, 40), CLAY, place);
+  for (let i = 0; i < 4; i++) set.add(new THREE.TorusGeometry(1.12, 0.45, 14, 8, 0.42), RED, { ...place, rz: i * (Math.PI / 2) + 0.3 });
+};
+
+/** Speech balloons with nothing said in them. */
+const balloons: Relic = (set, at, rnd) => {
+  for (const [dx, dy, s] of [[-1.1, 0.75, 1], [0.7, 0.62, 0.8], [-0.2, 1.95, 0.9]]) {
+    const tilt = rnd.range(-0.22, 0.22);
+    const b = new Leaning(set, { x: at.x + dx, y: at.y + dy, z: at.z + dx * 0.15 }, s, tilt);
+    b.slab(1.9, 1.05, 0.14, 0.42, PALE, 0, 0).shape(poly([[-0.5, -0.45], [-0.1, -0.45], [-0.62, -0.85]]), 0.1, PALE, 0, 0);
+    for (const x of [-0.42, 0, 0.42]) b.slab(0.17, 0.17, 0.05, 0.085, MUTE, x, 0, 0.09);
+  }
+};
+
+/** The paper plane that was to carry the messages: it came down on its nose. */
+const plane: Relic = (set, at) => {
+  const p = new Leaning(set, { ...at, y: at.y + 0.1 }, 2.1, -0.5);
+  p.shape(poly([[0, 0], [-1.3, 1.25], [-0.42, 0.95]]), 0.03, PALE, 0.5, 0).shape(poly([[0, 0], [-0.42, 0.95], [0.1, 1.45]]), 0.03, FRAME, 0.5, 0, 0.06);
+};
+
+/** A phone wide enough to walk past, its screen long gone. */
+const phone: Relic = (set, at, rnd) => {
+  const p = new Leaning(set, at, 1.35, rnd.pick([-1, 1]) * 0.16);
+  p.slab(1.5, 2.9, 0.18, 0.26, FRAME, 0, 1.45).slab(1.34, 2.72, 0.05, 0.2, DARK, 0, 1.45, 0.08).slab(0.42, 0.13, 0.03, 0.06, MUTE, 0, 2.62, 0.12);
+  p.shape(poly([[-0.6, 0.4], [0.1, 1.3], [-0.2, 1.5], [0.62, 2.6], [0.05, 1.56], [0.3, 1.36]]), 0.02, PALE, 0, 0, 0.1);
+};
+
+/** In this order along the whole way, so nothing comes back before everything has been seen. */
+const RELICS: Relic[] = [browser, cursor, torch, retired, dock, balloons, covered, picture, ring, loading, retired, clock, plane, commits, phone, lost];
+
+/** Bobby has been here: switches he tore off long before that one, more of them the nearer he is. */
 function traces({ near, section, level, floorAt, rnd }: Stage) {
-  const bowl = () => new THREE.LatheGeometry([[0.02, 0.05], [0.26, 0.05], [0.36, 0.24], [0.4, 0.24], [0.32, 0], [0.02, 0]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 26);
-  for (let x = section.fromX + rnd.range(9, 14); x < section.toX - 3; ) {
-    const close = Math.min(1, Math.max(0, x / level.width));
-    const y = floorAt(x), beside = floorAt(x + 0.9);
-    if (y !== null && beside === y) {
-      const n = 1 + Math.floor(close * 2.6);
-      for (let i = 0; i < n; i++) {
-        const over = rnd() < 0.4;
-        near.add(bowl(), CLAY, { x: x + i * 0.62, y: y + (over ? 0.24 : 0), z: -2.1 - (i % 2) * 0.5, rx: over ? Math.PI : 0 });
-      }
-      if (rnd() < 0.35 + close * 0.5) {
-        const z = -2.9, sx = x - 0.95;
-        near.slab(0.62, 0.95, 0.09, 0.12, CLAY, { x: sx, y: y + 0.42, z, rz: 0.16, rx: -0.22 }).slab(0.27, 0.42, 0.1, 0.05, DARK, { x: sx, y: y + 0.42, z: z + 0.03, rz: 0.16, rx: -0.22 });
-        near.cable([sx, y + 0.8, z - 0.05], [sx - 0.8, y + 0.05, z + 0.3], 0.12, 0.022, RED, 10).cable([sx + 0.1, y + 0.8, z - 0.05], [sx + 0.75, y + 0.05, z + 0.25], 0.1, 0.022, DARK, 10);
-      }
-    }
-    x += rnd.range(26, 34) - close * 14;
+  for (let x = section.fromX + rnd.range(9, 14); x < section.toX - 3; x += rnd.range(26, 34) - (x / level.width) * 14) {
+    const y = floorAt(x);
+    if (y === null || floorAt(x - 1.8) !== y || floorAt(x + 0.9) !== y) continue;
+    const z = -2.9;
+    near.slab(0.62, 0.95, 0.09, 0.12, CLAY, { x, y: y + 0.42, z, rz: 0.16, rx: -0.22 }).slab(0.27, 0.42, 0.1, 0.05, DARK, { x, y: y + 0.42, z: z + 0.03, rz: 0.16, rx: -0.22 });
+    near.cable([x, y + 0.8, z - 0.05], [x - 0.8, y + 0.05, z + 0.3], 0.12, 0.022, RED, 10).cable([x + 0.1, y + 0.8, z - 0.05], [x + 0.75, y + 0.05, z + 0.25], 0.1, 0.022, DARK, 10);
   }
 }
 
@@ -185,6 +214,8 @@ export function relics(stage: Stage, order: { next: number }, watchers: Watcher[
     const y = floorAt(x);
     // only where there is floor under all of it
     if (x < 2 || y === null || floorAt(x - 2.4) !== y || floorAt(x + 2.4) !== y) continue;
+    // the story's own things come first
+    if (extrasOf(stage.level, "niche", "punch-mark").some((e) => Math.abs(e.x - x) < 5)) continue;
     RELICS[order.next++ % RELICS.length](near, { x, y, z: -5.35 }, rnd, watchers);
   }
   traces(stage);

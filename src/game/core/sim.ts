@@ -186,11 +186,17 @@ function ride(sim: Sim, rides: Ride[]) {
   }
 }
 
-const solidsOf = (sim: Sim): Rect[] => [...sim.level.solids, ...machineSolids(sim.level, sim.machines)];
+/** Only what is around Gufi: the way is a kilometer long, and nothing beyond this can touch him or his boxes. */
+const solidsOf = (sim: Sim): Rect[] => {
+  const { x } = sim.view.gufi;
+  const near = (r: Rect) => r.x < x + T.AWAKE + 10 && r.x + r.w > x - T.AWAKE - 10;
+  return [...sim.level.solids.filter(near), ...machineSolids(sim.level, sim.machines).filter(near)];
+};
 
 function moveBoxes(sim: Sim) {
   const solids = solidsOf(sim);
   sim.boxes.forEach((box, i) => {
+    if (Math.abs(box.x - sim.view.gufi.x) > T.AWAKE) return; // asleep
     const others = sim.boxes.filter((b) => b !== box);
     box.vy = Math.max(-T.MAX_FALL, box.vy - T.GRAVITY * T.STEP);
     const wanted = box.vy * T.STEP;
@@ -244,6 +250,13 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
       movedX += pushed;
       g.pushing = Math.abs(pushed) > 1e-6;
     }
+  }
+  // Bobby is in the way too: whoever jumps in lands beside him, not inside
+  const { bobby } = sim.level;
+  if (g.y < bobby.y + T.BOBBY_TALL && g.y > bobby.y - 1 && Math.abs(g.x - bobby.x) < T.BOBBY_BESIDE) {
+    const side = g.x - movedX <= bobby.x ? -1 : 1;
+    movedX += bobby.x + side * T.BOBBY_BESIDE - g.x;
+    g.x = bobby.x + side * T.BOBBY_BESIDE;
   }
   if (movedX !== wantedX) g.vx = movedX / T.STEP;
 

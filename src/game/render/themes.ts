@@ -31,6 +31,19 @@ export const MOODS: Record<Theme, Mood> = {
   "bobby-corner": mood("#2b1b15", "#a06f49", "#ffd6a0", 4.2, 0.4, [-0.42, 1, -0.36], 0.075),
 };
 
+/** Acts that share a theme do not share its light: by section id, over the theme's own. */
+const ACTS: Record<string, Mood> = {
+  narrow: mood("#1f2422", "#7d8573", "#e9e6b8", 3.8, 0.4, [-0.24, 1, -0.5], 0.066),
+  rollers: mood("#1c1613", "#6b5140", "#f0b98a", 3.0, 0.28, [0.2, 1, -0.5], 0.08),
+  well: mood("#121c20", "#4d6f74", "#bfe6df", 3.8, 0.44, [0.1, 1, -0.4], 0.055),
+  "fuse-room": mood("#14141f", "#4a4b68", "#b3b8ea", 3.2, 0.28, [0.22, 1, -0.5], 0.08),
+  circuits: mood("#171a14", "#5d6646", "#e2dc9c", 3.2, 0.3, [-0.2, 1, -0.48], 0.075),
+  ducts: mood("#201512", "#7a4a3c", "#ffb491", 3.4, 0.38, [0.3, 1, -0.42], 0.07),
+  dark: mood("#0e1218", "#39495a", "#9fc0dd", 3.0, 0.34, [0.14, 1, -0.5], 0.08),
+  quiet: mood("#1e2529", "#8b979b", "#e8eef0", 4.0, 0.3, [0.26, 1, -0.44], 0.09),
+};
+const moodOf = (s: Section): Mood => ACTS[s.id] ?? MOODS[s.theme];
+
 /** Meters over which one section's air turns into the next one's. */
 const BLEND = 9;
 
@@ -39,7 +52,11 @@ export function newMood(): Mood {
 }
 
 /** The two sections around `x` and how far into the second one it is (0..1). */
-export function sectionsAt(sections: Section[], x: number): { a: Section; b: Section; k: number } {
+export function sectionsAt(all: Section[], x: number, y = 0): { a: Section; b: Section; k: number } {
+  // one that only covers some heights wins over whatever else is at this x
+  const floor = all.find((s) => (s.fromY !== undefined || s.toY !== undefined) && x >= s.fromX && x < s.toX && y >= (s.fromY ?? -Infinity) && y < (s.toY ?? Infinity));
+  if (floor) return { a: floor, b: floor, k: 0 };
+  const sections = all.filter((s) => s.fromY === undefined && s.toY === undefined);
   let i = sections.findIndex((s) => x < s.toX);
   if (i < 0) i = sections.length - 1;
   const here = sections[i];
@@ -51,10 +68,10 @@ export function sectionsAt(sections: Section[], x: number): { a: Section; b: Sec
   return { a: here, b: here, k: 0 };
 }
 
-export function moodAt(sections: Section[], x: number, out: Mood): Mood {
-  const { a, b, k } = sectionsAt(sections, x);
-  const p = MOODS[a.theme];
-  const q = MOODS[b.theme];
+export function moodAt(sections: Section[], x: number, out: Mood, y = 0): Mood {
+  const { a, b, k } = sectionsAt(sections, x, y);
+  const p = moodOf(a);
+  const q = moodOf(b);
   out.low.lerpColors(p.low, q.low, k);
   out.high.lerpColors(p.high, q.high, k);
   out.key.lerpColors(p.key, q.key, k);

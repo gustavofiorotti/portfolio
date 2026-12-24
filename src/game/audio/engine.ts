@@ -6,22 +6,19 @@ import * as electric from "./electric";
 import { CHARGE, createListener, type GameSound } from "./events";
 import * as foley from "./foley";
 import * as folk from "./folk";
+import { createAsides } from "./asides";
 import { createCrowd } from "./crowd";
 import { createLoops, near, reachOf, sideOf } from "./loops";
 import * as music from "./music";
-import { clamp, Dial, hiss, hz, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
+import { clamp, Dial, hiss, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
 import * as voices from "./voices";
 
 /** Loops and ambience follow the game this often; one-shot sounds are never late by a frame. */
 const MIX_EVERY = 1 / 30;
-/** A hidden token is heard from this close, in meters: a hint for who listens, not an arrow. */
-const CALL_REACH = 11;
 /** The place stays under the footsteps: they are what the ear should follow. */
 const BED = 0.42;
 /** Seconds of true silence after the dark has gone. */
 const EMPTY = 11;
-/** Meters. */
-const SIGH_REACH = 22;
 const OPEN_AIR = 14000;
 /** Behind a veil the world outside goes dull. */
 const BEHIND_VEIL = 480;
@@ -121,8 +118,16 @@ function createRun(desk: Stage, level: LevelData) {
   hood.connect(bedEcho).connect(wet);
   bed.gain.value = 0;
   const s: Stage = { ...desk, dry, wet };
-  const place = createAmbience(s, bed, level);
+  const surroundings = createAmbience(s, bed, level);
   const loops = createLoops(s, dry, level);
+  // music and hums: they give way at once when the dark wakes
+  const tenderDry = ctx.createGain();
+  const tenderWet = ctx.createGain();
+  tenderDry.connect(dry);
+  tenderWet.connect(wet);
+  const tender: Stage = { ...s, dry: tenderDry, wet: tenderWet };
+  const tenderLevels = [new Dial(tenderDry.gain, 0.12), new Dial(tenderWet.gain, 0.12)];
+  const asides = createAsides(tender, level);
   const listen = createListener(level);
   const bedLevel = new Dial(bed.gain, 0.4);
   const echo = new Dial(hall.gain, 0.8);
@@ -132,12 +137,10 @@ function createRun(desk: Stage, level: LevelData) {
   let mixed: { view: GameView; at: number } | null = null;
   let quietUntil = 0;
   let emptyUntil = 0;
+  let aloneAt = Infinity;
+  const place = { size: 1 };
   let ended = false;
   let strainIn = 0;
-  let nextCall = 0;
-  let nextSigh = 0;
-  let stillSince = 0;
-  let humAfter = 14;
 
   const play = (e: GameSound, view: GameView, at: number) => {
     const g = view.gufi;
@@ -178,8 +181,11 @@ function createRun(desk: Stage, level: LevelData) {
       case "switch": electric.toggle(s, spot(s, { pan: sideOf(e.x - g.x), gain: 0.85, room: 0.3 }), at, e.on); break;
       case "veil": foley.veil(s, his(1, 0.2), at, e.open); break;
       case "dock": far(e, (o) => foley.dock(s, o, at)); break;
-      case "arrive": music.arrive(s, spot(s, { gain: 0.9, room: 0.8 }), at + 0.2, e.place); break;
+      case "arrive": music.arrive(tender, spot(tender, { gain: 0.9, room: 0.8 }), at + 0.2, e.place); break;
       case "darkWakes":
+        // it came back before the silence was over
+        aloneAt = Infinity;
+        emptyUntil = quietUntil = 0;
         electric.bulb(s, spot(s, { pan: -0.7 * e.dir, gain: 0.8, room: 0.8 }), at);
         hiss(s, spot(s, { pan: -0.4 * e.dir, room: 0.7 }), { at, color: "brown", filter: "lowpass", freq: 90, to: 420, gain: 0.7, attack: 0.9, decay: 0.8 });
         break;
@@ -188,7 +194,7 @@ function createRun(desk: Stage, level: LevelData) {
         // light it cannot put out: it stops as if a door had closed, and nothing is left but his steps
         if (g.dead) break;
         emptyUntil = quietUntil = at + EMPTY;
-        music.alone(s, his(1, 0.9), at + EMPTY - 1);
+        aloneAt = at + EMPTY - 1;
         break;
       case "eating":
         ended = true;
@@ -201,42 +207,6 @@ function createRun(desk: Stage, level: LevelData) {
     }
   };
 
-  const callToken = (view: GameView, now: number) => {
-    if (now < nextCall) return;
-    const { x, y } = view.gufi;
-    let best = CALL_REACH, dx = 0;
-    level.tokens.forEach((t, i) => {
-      const d = Math.hypot(t.x - x, t.y - y);
-      if (!view.tokens[i]?.taken && d < best) [best, dx] = [d, t.x - x];
-    });
-    if (best >= CALL_REACH) return;
-    const close = 1 - best / CALL_REACH;
-    const out = spot(s, { pan: clamp(dx / 4, -0.85, 0.85), gain: 0.35 + close * 0.65, room: 0.9 - close * 0.4 });
-    music.call(s, out, now + 0.02, view.tokens.filter((t) => t.taken).length);
-    nextCall = now + vary(3.2, 5.2) - close * 1.2;
-  };
-
-  /** Bobby is heard before he is seen: small sad sighs from the end of the way. */
-  const lonelyBobby = (view: GameView, now: number) => {
-    const dx = level.bobby.x - view.gufi.x;
-    if (now < nextSigh || view.bobby.mood !== "sad" || Math.abs(dx) > SIGH_REACH) return;
-    voices.sigh(s, spot(s, { pan: sideOf(dx), gain: 0.35 + 0.65 * near(dx, SIGH_REACH), room: 0.7 }), now + 0.02);
-    nextSigh = now + vary(5, 9);
-  };
-
-  const idleGufi = (view: GameView, now: number) => {
-    const g = view.gufi;
-    if (!g.grounded || Math.abs(g.vx) > 0.1) {
-      stillSince = now;
-      humAfter = vary(12, 20);
-    }
-    if (now - stillSince < humAfter) return;
-    const from = Math.floor(vary(0, 13));
-    voices.hum(s, spot(s, { gain: 0.7, room: 0.3 }), now + 0.02, music.TUNE.slice(from, from + 3).map((n) => hz(n - 12)));
-    stillSince = now;
-    humAfter = vary(22, 45);
-  };
-
   return {
     frame(view: GameView) {
       const now = ctx.currentTime;
@@ -247,25 +217,28 @@ function createRun(desk: Stage, level: LevelData) {
       const cut = view.respawns !== was.respawns;
       const dread = cut ? 0 : loops.move(was, view, now);
       if (cut) loops.hush(now);
+      tenderLevels.forEach((d) => d.to(dread > 0 ? 0 : 1, now));
+      if (now >= aloneAt && !view.gufi.dead) {
+        aloneAt = Infinity;
+        music.alone(tender, spot(tender, { room: 0.9 }), now + 0.02);
+      }
       const quiet = now < quietUntil || view.gufi.dead;
       const target = BED * (now < emptyUntil ? 0 : quiet ? 0.08 : 1) * (quiet ? 1 : (0.22 + 0.78 * view.light) * (1 - dread * 0.75) * (ended ? 0.35 : 1));
       bedLevel.to(target, now, quiet ? 0.07 : 0.9);
       hoodLid.to(view.veils?.some((v) => v.open) ? BEHIND_VEIL : OPEN_AIR, now);
       if (!quiet && !ended && view.light === 1 && dread === 0) {
-        callToken(view, now);
-        lonelyBobby(view, now);
-        idleGufi(view, now);
+        asides(view, now, place.size);
       }
       crowd(view, now, quiet);
-      const size = place.move(view.gufi.x, view.gufi.y, now, quiet || ended ? 0 : clamp(view.light - dread * 2, 0, 1));
-      echo.to(size ** 1.5, now);
+      place.size = surroundings.move(view.gufi.x, view.gufi.y, now, quiet || ended ? 0 : clamp(view.light - dread * 2, 0, 1));
+      echo.to(place.size ** 1.5, now);
     },
     stop() {
       const now = ctx.currentTime;
       dry.gain.setTargetAtTime(0, now, 0.08);
       wet.gain.setTargetAtTime(0, now, 0.08);
       loops.stop(now + 0.5);
-      place.stop(now + 0.5);
+      surroundings.stop(now + 0.5);
       setTimeout(() => {
         dry.disconnect();
         hall.disconnect();

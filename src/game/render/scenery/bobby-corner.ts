@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import type { Paint } from "../builder";
-import { CEILING } from "../cookie";
 import { solidsOf } from "./ground";
 import type { Stage } from "./shared";
 import { wires } from "./under-page";
@@ -19,6 +18,7 @@ export const LAMP = { dx: 1.75, y: 3.5, z: -1.6 };
 
 /** Bobby's corner: a floor cushion, an empty bowl and the only warm light of the way. */
 export function bobbyCorner(stage: Stage) {
+  const { ceiling } = stage;
   const { near, far, section, level, rnd } = stage;
   const { fromX, toX } = section;
   const { x: bx, y: by } = level.bobby;
@@ -53,6 +53,6 @@ export function bobbyCorner(stage: Stage) {
   // bags of food, all of them empty
   for (const [dx, tilt] of [[-4.3, 0.06], [-3.5, -0.5]] as const) near.slab(0.95, 1.35, 0.36, 0.16, { color: "#8f6a49", wear: 0.8 }, { x: bx + dx, y: by + (tilt < -0.2 ? 0.45 : 0.66), z: -3.4, rz: tilt * 2.4 });
   for (let x = fromX - 2; x < toX + 14; x += 7.5) far.block(x, -4, -20, 1, 24, 1, FRAME);
-  near.block(fromX, CEILING, -7, toX - fromX + 14, 0.25, 3, DARK);
+  near.block(fromX, ceiling, -7, toX - fromX + 14, 0.25, 3, DARK);
   wires(stage, 3);
 }

@@ -56,7 +56,9 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
     p.jump(3.7, 5.2).jump(5.5, 6.9).stand(7.2).jump(7.4, 8.8, 0.05).push("box-gust", 16.38)
       .run(10.9).jump(10.7, 9.4).jump(8.7, 7).stand(6.9).jump(7.2, 10).run(12.2).until(() => p.at("box-gust").y > 3.19, () => (p.x < 15.2 ? { right: true } : {}))
       .push("box-gust", 24.78).climb(25.6).climb(27).run(32.4).until(() => p.y === 0).run(39),
-  gusts: (p) => p.run(11).jump(11.2, 14.6).run(20).run(26.4).until(() => p.y > 3.9).drift(29).run(39),
+  neon: (p) =>
+    p.stand(7.4).glow("four-1").jump(7.6, 10).stand(12.9).glow("zero-low").jump(13.2, 15.9).stand(18.1).glow("four-2").jump(18.3, 21).stand(24).glow("dot").jump(24.2, 26.9).jump(27.8, 30.4)
+      .stand(36.6).glow("arrow-1").jump(36.8, 39).jump(39.8, 42.2).jump(42.8, 45.2).jump(45.8, 48.2).jump(48.8, 51.2).jump(51.8, 54.2).jump(54.8, 57).run(63),
   dark: (p) =>
     p.jump(15.6, 19.2).jump(21.4, 23).jump(27.6, 30.2).jump(30.7, 32.2).jump(32.5, 34.6).jump(35.95, 38.8).jump(40.6, 44.2).run(54)
       .run(60).jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.4).run(78).jump(78.95, 81.8).run(85).drift(95).run(103)

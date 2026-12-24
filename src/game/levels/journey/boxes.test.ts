@@ -51,6 +51,8 @@ describe("nor what needs the page's own things, without them", () => {
     ["glass", "glass", 16, { docks: [] }],
     ["glass", "glass-over", 39, { docks: [] }],
     ["glass", "glass-out", 110.2, { docks: [] }],
+    ["neon", "neon", 29.8, { tubes: [] }],
+    ["neon", "neon-arrow", 56, { tubes: [] }],
   ])("%s, from %s: stops before %s", (act, checkpoint, wall, over) => {
     expect(insist(at(alone(act, over), checkpoint).sim, 30)).toBeLessThan(wall);
   });

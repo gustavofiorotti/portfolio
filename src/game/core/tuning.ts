@@ -80,6 +80,9 @@ export const DARK_ROUND = 6.5;
 /** It keeps at it until he is this far past the door, which is then well out of the picture. */
 export const DARK_HEARS = 14;
 /** How long he waits by an `opensNear` door before someone opens it. */
+/** A box this many meters out of the stretch it belongs to, and still for this many seconds, goes back to its place. */
+export const STRAYED = 1;
+export const STRAY_TIME = 1.2;
 export const HELP_TIME = 1.5;
 /** How far onto a plate something has to be to hold it down. */
 export const PLATE_BITE = 0.25;

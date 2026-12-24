@@ -426,6 +426,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (pose.puff && !still && !last) puffs.dust(time, g.x - g.facing * 0.1, g.y, pose.puff);
 
       boxes.draw(from, next, alpha, cut, dt, still);
+      if (!still) for (const b of boxes.left) for (const up of [0, 0.5, 1]) puffs.dust(time, b.x, b.y + up, 1);
       tokens.draw(next, time, dt, gufi.center, still);
       if (tokens.taken && !still) puffs.sparks(time, tokens.taken.x, tokens.taken.y, 12, 1.7);
       sparks.draw(next, time, dt, puffs, still);

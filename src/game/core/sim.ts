@@ -9,12 +9,14 @@ import type { Fate, GameView, Hazard, LevelData, Rect } from "./types";
 export type Input = { left: boolean; right: boolean; jump: boolean };
 export const NO_INPUT: Input = { left: false, right: false, jump: false };
 
-type Box = Rect & { id: string; vy: number };
+type Box = Rect & { id: string; vy: number; /** Seconds it has been lying where it is no use to anyone. */ astray: number };
 
 export type Sim = {
   level: LevelData;
   view: GameView;
   boxes: Box[];
+  /** Where each box was a step ago. */
+  lay: number[];
   machines: Machines;
   checkpoint: number;
   /** Circuits as they were at the checkpoint: coming back finds them that way. */
@@ -30,7 +32,14 @@ export type Sim = {
   endingFor: number | null;
 };
 
-const spawnBoxes = (level: LevelData): Box[] => level.boxes.map((b) => ({ ...b, vy: 0 }));
+const spawnBoxes = (level: LevelData): Box[] => level.boxes.map((b) => ({ ...b, vy: 0, astray: 0 }));
+
+/** Out of the stretch it was made for: nothing there needs it, and there may be no way to get behind it. */
+function strayed(level: LevelData, box: Box, i: number): boolean {
+  const home = level.boxes[i].x + box.w / 2;
+  const own = level.sections.find((s) => home >= s.fromX && home < s.toX);
+  return !!own && (box.x + box.w < own.fromX - T.STRAYED || box.x > own.toX + T.STRAYED);
+}
 
 export const hazardActive = (h: Hazard, time: number) =>
   h.period === undefined || (time + (h.phase ?? 0)) % h.period < (h.onFor ?? h.period / 2);
@@ -39,6 +48,7 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
   const sim: Sim = {
     level,
     boxes: spawnBoxes(level),
+    lay: [],
     machines: createMachines(level),
     checkpoint: 0,
     circuits: [],
@@ -216,6 +226,7 @@ function moveBoxes(sim: Sim, alive = true): boolean {
   sim.boxes.forEach((box, i) => {
     if (Math.abs(box.x - sim.view.gufi.x) > T.AWAKE) return; // asleep
     const others = sim.boxes.filter((b) => b !== box);
+    const was = sim.lay[i];
     const body = bodyOf(sim);
     const wind = windUnder(sim.level, sim.machines, sim.view.time, box);
     const top = wind && wind.top;
@@ -239,6 +250,11 @@ function moveBoxes(sim: Sim, alive = true): boolean {
     }
     if (moved !== wanted) box.vy = 0;
     if (box.y < T.FALL_LIMIT) Object.assign(box, sim.level.boxes[i], { vy: 0 });
+    // not from under his feet, nor onto him
+    const rests = box.vy === 0 && box.x === was && !isOn(bodyOf(sim), box);
+    box.astray = rests && strayed(sim.level, box, i) ? box.astray + T.STEP : 0;
+    if (box.astray >= T.STRAY_TIME && !overlaps(bodyOf(sim), sim.level.boxes[i])) Object.assign(box, sim.level.boxes[i], { astray: 0 });
+    sim.lay[i] = box.x;
   });
   return struck;
 }

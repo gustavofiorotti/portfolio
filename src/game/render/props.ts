@@ -87,13 +87,17 @@ export class Boxes {
     return this.meshes[this.level.boxes.findIndex((b) => b.look === "zero")];
   }
   private readonly loose: number[] = [];
+  /** Where one has just gone from, back to its place, in this very frame. */
+  readonly left: { x: number; y: number }[] = [];
   draw(prev: GameView, next: GameView, alpha: number, cut: boolean, dt: number, still: boolean) {
+    this.left.length = 0;
     this.meshes.forEach((m, i) => {
       const b = next.boxes[i];
       if (!b) return;
       let a = cut ? b : (prev.boxes[i] ?? b);
       // lost down a hole and back where it started: no lift goes that far in one step
       if (Math.hypot(b.x - a.x, b.y - a.y) > 1.5) {
+        this.left.push({ x: a.x + this.level.boxes[i].w / 2, y: a.y });
         a = b;
         this.back[i].begin();
       }

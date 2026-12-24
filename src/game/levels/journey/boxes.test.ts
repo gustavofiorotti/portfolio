@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { NO_INPUT, step, type Sim } from "../../core/sim";
 import type { LevelData } from "../../core/types";
+import { JOURNEY } from "../journey";
 import { ACTS } from "./acts";
 import { Pilot } from "./pilot";
 import { join, originsOf } from "./stretch";
@@ -68,17 +69,20 @@ describe("a box pushed the wrong way can always be brought back", () => {
     ["fuse-room", "stone", "box-stone"],
     ["fuse-room", "companion", "box-companion"],
     ["glass", "glass-box", "box-glass"],
+    ["hoist", "hoist", "box-hoist"],
     ["quiet", "quiet", "box-last"],
   ])("%s, from %s: %s", (act, checkpoint, id) => {
-    const p = at(alone(act), checkpoint);
-    const box = () => p.sim.boxes.find((b) => b.id === id)!;
+    // in the whole way, not in its act alone: it can leave it by the left, and what is there may hold it for good
+    const i = ACTS.findIndex((a) => a.section.id === act);
+    const p = Object.assign(at(JOURNEY, checkpoint), { origin: originsOf(ACTS)[i].x, base: originsOf(ACTS)[i].y });
+    const box = () => ({ ...p.sim.boxes.find((b) => b.id === id)!, x: p.sim.boxes.find((b) => b.id === id)!.x - p.origin });
     const home = box().x;
     // over the box, and left for as long as it goes (or until it is gone and back, or he is)
     p.jump(home - 0.45, home + 0.6).run(home + 1.7);
     let last = box().x;
     let height = box().y;
     let still = 0;
-    for (let i = 0; i < 60 * 60 && still < 60; i++) {
+    for (let i = 0; i < 60 * 60 && still < 120; i++) {
       step(p.sim, { ...NO_INPUT, left: true });
       if (p.sim.view.respawns > 0) break;
       if (p.sim.view.gufi.dead) continue; // on his way back to the checkpoint
@@ -88,7 +92,7 @@ describe("a box pushed the wrong way can always be brought back", () => {
       height = box().y;
     }
     if (p.sim.view.respawns > 0 || box().x > last + 0.5) {
-      expect(box().x).toBe(home);
+      expect(box().x).toBeCloseTo(home);
       return;
     }
     // held by something on its left: he climbs over it and pushes it out
@@ -97,6 +101,22 @@ describe("a box pushed the wrong way can always be brought back", () => {
     p.push(id, stuck + 2);
     expect(box().x).toBeGreaterThan(stuck + 1.9);
   });
+});
+
+it("a box stuck against the end of the glass hall is soon back in its place, but never from under him", () => {
+  const p = at(JOURNEY, "hoist");
+  const o = originsOf(ACTS)[ACTS.findIndex((a) => a.section.id === "hoist")];
+  Object.assign(p, { origin: o.x, base: o.y });
+  const box = () => p.sim.boxes.find((b) => b.id === "box-hoist")!.x - o.x;
+  const home = box();
+  p.jump(6.6, 8).run(9.4).until(() => box() < -3.7, { left: true }).wait(0.1);
+  p.jump(p.x, box() + 0.6).wait(3);
+  expect(box()).toBeLessThan(-3.7);
+  p.run(box() + 3).wait(1.5);
+  expect(box()).toBeCloseTo(home);
+  expect(p.sim.view.respawns).toBe(0);
+  // and it still does what it is there for
+  p.push("box-hoist", 10.4);
 });
 
 it("the box dropped from the shelf leaves room behind it, even pushed back under the shelf", () => {

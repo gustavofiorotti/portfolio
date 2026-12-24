@@ -11,7 +11,7 @@ const pane = (id: string, x: number, w: number, top = 0) => ({ id, x, y: top - P
  */
 export const glass: Stretch = {
   width: 118,
-  section: { id: "glass", theme: "glass-hall", camera: { height: 11, offsetY: 2.6 } },
+  section: { id: "glass", theme: "glass-hall", camera: { height: 11, offsetY: 2.6, phoneY: 1.35 } },
   solids: [
     // 1. on firm ground: run, and it lifts him over the wall
     ground(0, 25),

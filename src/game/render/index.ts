@@ -19,6 +19,7 @@ import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
 import { frightened, movePose, newPose } from "./gufi-motion";
 import { FarBobby } from "./far-bobby";
+import { Keepsakes } from "./keepsakes";
 import { Fans, Lifts } from "./machines";
 import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
@@ -32,7 +33,7 @@ import { Rebuild } from "./rebuild";
 import { ShadowMap } from "./shadow";
 import { Sparks } from "./sparks";
 import { ease } from "./spring";
-import { gazeAt, interestOf } from "./attention";
+import { gazeAt, interestOf, searching } from "./attention";
 import { Curtain } from "./curtain";
 import { Death } from "./dying";
 import { moodAt, newMood } from "./themes";
@@ -104,9 +105,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   // the same two characters as on the site, colours and eyes included
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55, bends: q.light ? 4 : undefined });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, bends: q.light ? 3 : undefined });
+  const keepsakes = new Keepsakes(level, air);
   const farBobby = new FarBobby(level, bobby, air);
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -258,6 +260,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: met ? 1.9 + joy * 1.5 : 1.5 });
     if (rebuild.lamp.power > 0.02) lamps.push({ ...rebuild.lamp.position, reach: 7, color: WARM, power: rebuild.lamp.power });
     if (farBobby.lamp.power > 0) lamps.push({ ...farBobby.lamp.position, reach: 6, color: WARM, power: farBobby.lamp.power });
+    for (const k of keepsakes.lamps) if (k.power > 0.02) lamps.push({ x: k.position.x, y: k.position.y, z: k.position.z, reach: 4.5, color: WARM, power: k.power });
     for (const c of cable.lamps) if (c.power > 0.02) lamps.push({ x: c.position.x, y: c.position.y, z: c.position.z, reach: 5, color: ARC, power: c.power * 2.2 });
     if (returning) lamps.push({ x: returning.x, y: returning.y, z: returning.z + 1, reach: 9, color: EMBER, power: 3 });
     for (const f of fans.lamps) lamps.push({ x: f.position.x, y: f.position.y, z: f.position.z, reach: 4.5, color: EMBER, power: f.power * 1.5 });
@@ -347,7 +350,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         gufi.gaze.rotation.y = 0;
         touchdown = false;
       }
-      const gaze = gazeAt(ending > 0 || g.dead ? null : interestOf(level, next), next, pose.yaw, pose.stillFor > 0.25);
+      const interest = ending > 0 || g.dead ? null : interestOf(level, next);
+      const gaze = (interest || g.dead || ending > 0 ? null : searching(pose.stillFor)) ?? gazeAt(interest, next, pose.yaw, pose.stillFor > 0.25);
       pose.look = gaze.turn;
       movePose(pose, g, landed, dt, still);
       const last = death.draw(next, g.vy, dt);
@@ -403,6 +407,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       rebuild.draw(next, time, puffs, still);
       placeBobby(next, dt);
       farBobby.draw(g.x, g.y, time, dt, still);
+      keepsakes.draw(next, time, dt, still);
       // a full bowl deserves a shower of crumbs
       if (ending > 0 && joy >= 0.99 && !still && time > party) {
         party = time + 0.45;
@@ -484,7 +489,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

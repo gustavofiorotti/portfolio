@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSim, snapshot } from "../core/sim";
 import { JOURNEY } from "../levels/journey";
-import { gazeAt, interestOf } from "./attention";
+import { gazeAt, interestOf, searching } from "./attention";
 
 const view = snapshot(createSim(JOURNEY));
 const at = (x: number, y: number, more = {}) => ({ ...view, ...more, gufi: { ...view.gufi, x, y, facing: 1 as const } });
@@ -34,5 +34,23 @@ describe("what Gufi looks at", () => {
     expect(looking.every((t) => t < 0)).toBe(true);
     expect(looking.length / turns.length).toBeGreaterThan(0.08);
     expect(looking.length / turns.length).toBeLessThan(0.3);
+  });
+});
+
+describe("what can be pressed", () => {
+  it("draws his eyes to a switch close by, and not from far", () => {
+    const w = JOURNEY.switches.find((s) => s.id === "switch-quiet")!; // no lift near this one
+    expect(interestOf(JOURNEY, at(w.x - 2, w.y))).toMatchObject({ x: w.x + w.w / 2, dread: false });
+    expect(interestOf(JOURNEY, at(w.x - 9, w.y))?.x).not.toBe(w.x + w.w / 2);
+  });
+});
+
+describe("standing with nothing to see", () => {
+  it("waits before he looks for a way, then looks to both sides and up, and rests", () => {
+    expect(searching(3.9)).toBeNull();
+    expect(searching(4.5)!.turn).toBeLessThan(0);
+    expect(searching(6.5)!.turn).toBeGreaterThan(0);
+    expect(searching(7.6)!.up).toBeLessThan(-0.2);
+    expect(searching(10)).toBeNull();
   });
 });

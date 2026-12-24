@@ -5,20 +5,21 @@ import { Builder } from "./builder";
 import { extrasOf } from "./cast";
 import { Character } from "./character";
 import { blink, moveFace, newFace, type Face } from "./face";
+import { SEWN } from "./scenery/keepsakes";
 import { worldMaterial } from "./world-material";
 
 /**
  * The drafts: earlier versions of Bobby, never used, that he looks after in secret. They are only seen at the back,
  * in what little light there is. First they run from Gufi, then they peek, then one of them helps.
  */
-type Kind = "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home";
+type Kind = "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home" | "draft-below" | "draft-sewn";
 const CREAM = 0, GREY = 1, TINY = 2;
-const WHO: Record<Kind, number[]> = { "draft-flee": [CREAM], "draft-cross": [TINY], "draft-peek": [GREY], "draft-help": [GREY], "draft-run": [GREY, CREAM, TINY], "draft-home": [TINY, CREAM, GREY] };
+const WHO: Record<Kind, number[]> = { "draft-flee": [CREAM], "draft-cross": [TINY], "draft-peek": [GREY], "draft-help": [GREY], "draft-run": [GREY, CREAM, TINY], "draft-home": [TINY, CREAM, GREY], "draft-below": [GREY], "draft-sewn": [CREAM] };
 /** How close Gufi is when each scene begins. */
-const REACH: Record<Kind, number> = { "draft-flee": 4.5, "draft-cross": 7, "draft-peek": 9, "draft-help": 4.7, "draft-run": 6, "draft-home": 9 };
+const REACH: Record<Kind, number> = { "draft-flee": 4.5, "draft-cross": 7, "draft-peek": 9, "draft-help": 4.7, "draft-run": 6, "draft-home": 9, "draft-below": 6, "draft-sewn": 7 };
 
 /** Those already standing there before anything happens: nobody comes out of nowhere. */
-const WAITING: readonly Kind[] = ["draft-flee", "draft-run"];
+const WAITING: readonly Kind[] = ["draft-flee", "draft-run", "draft-sewn"];
 
 /** The strip they live on, behind the path, and where they drop out of sight past its far edge. */
 const Z = -3.3;
@@ -83,6 +84,21 @@ export function act(kind: Kind, at: { x: number; y: number }, n: number, t: numb
       s.seen = up > 0.02;
       break;
     }
+    case "draft-below": {
+      // up out of the hole, over the lower edge of the picture, as Gufi does at the end of the page
+      const up = smooth(0.1, 0.9, t) * (away === null ? 1 : 1 - smooth(0, 0.22, away));
+      s.y = at.y - 5.2 + up * 1.45;
+      s.z = -2.1;
+      s.yaw = look * 0.5;
+      s.seen = up > 0.02;
+      break;
+    }
+    case "draft-sewn":
+      // it was mended a moment ago, and sits where it was left
+      s.z = SEWN.z;
+      s.yaw = look * 0.5;
+      s.mood = t > 0.6 ? "happy" : "calm";
+      break;
     case "draft-help": {
       const k = smooth(0, 0.7, t) * (away === null ? 1 : 1 - smooth(1.2, 1.9, away));
       Object.assign(s, climb(k, at.y));
@@ -128,19 +144,20 @@ export class Drafts {
   private readonly things: THREE.Mesh[] = [];
 
   constructor(level: LevelData, air: AirUniforms, strands: number, light = false) {
-    this.scenes = extrasOf(level, "draft-flee", "draft-cross", "draft-peek", "draft-help", "draft-run", "draft-home").map(({ x, y, kind }) => {
+    this.scenes = extrasOf(level, "draft-flee", "draft-cross", "draft-peek", "draft-help", "draft-run", "draft-home", "draft-below", "draft-sewn").map(({ x, y, kind }) => {
       const door = kind === "draft-help" ? level.doors.findIndex((d) => d.opensNear !== undefined && Math.abs(d.x - x) < 8) : -1;
       const way = level.doors[door];
       return { x, y, kind, door, button: way ? this.button(x, y, way, air) : null, who: WHO[kind], past: way ? way.x + way.w + 0.6 : x, t: null, away: null };
     });
     if (!this.scenes.length) return;
+    // `fur`: the first of them had the old coat, few tufts and thick ones
     const looks = [
-      { color: "#9c7f69", height: 1.15, seed: 31 },
-      { color: "#625651", height: 1.3, seed: 47 },
-      { color: "#94634b", height: 0.55, seed: 59 },
+      { color: "#9c7f69", height: 1.15, seed: 31, fur: 0.4 },
+      { color: "#625651", height: 1.3, seed: 47, fur: 1 },
+      { color: "#94634b", height: 0.55, seed: 59, fur: 0.55 },
     ];
-    for (const [i, l] of looks.entries()) {
-      const c = new Character(air, { ...l, eyes: "#d8d2c2", eyeGlow: 0.35, strands, fill: 0.05, bends: light ? 2 : undefined });
+    for (const [i, { fur, ...l }] of looks.entries()) {
+      const c = new Character(air, { ...l, eyes: "#d8d2c2", eyeGlow: 0.35, strands: Math.round(strands * fur), fill: 0.05, bends: light ? 2 : undefined });
       if (i === GREY) c.gaze.children[1].visible = false; // it was never given the other
       c.group.visible = false;
       this.who.push(c);
@@ -185,7 +202,7 @@ export class Drafts {
       // he walked off before the door opened: it waits beside the button for him to come back
       if (s.door >= 0 && next.doors[s.door].open === 0 && far > REACH[s.kind] && s.t !== null) s.t = Math.min(s.t, 0.8);
       if (s.button) s.button.position.y = s.y - pressed(still ? 60 : s.t!) * BUTTON.sinks;
-      const done = s.kind === "draft-peek" ? Math.abs(g.x - s.x) < 2.4 : s.kind === "draft-help" && g.x > s.past;
+      const done = s.kind === "draft-peek" || s.kind === "draft-below" ? Math.abs(g.x - s.x) < 2.4 : s.kind === "draft-help" && g.x > s.past;
       if (s.away !== null) s.away += dt;
       else if (done) s.away = 0;
       if (far > 24) continue;

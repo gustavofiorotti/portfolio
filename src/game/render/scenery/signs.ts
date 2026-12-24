@@ -3,6 +3,7 @@ import type { Extra } from "../../core/types";
 import type { Paint } from "../builder";
 import { extrasOf } from "../cast";
 import type { Glow } from "./fuse-room";
+import { KEEPSAKES } from "./keepsakes";
 import { room } from "./room";
 import { flatSack, tornSack } from "./sacks";
 import type { Stage } from "./shared";
@@ -66,9 +67,10 @@ const niche: Draw = (stage, e) => {
 };
 
 /** A small light he left on, low, for whoever is afraid of the dark. */
-const lamp: Draw = ({ near }, e) => {
+const lamp: Draw = ({ near, section }, e) => {
   near.cylinder(0.17, 0.08, DENT, { x: e.x, y: e.y + 0.04, z: LAMP_Z });
-  near.add(new THREE.SphereGeometry(0.13, 14, 10), BULB, { x: e.x, y: e.y + 0.22, z: LAMP_Z });
+  // on the way home they wait for him with the light out (render/keepsakes.ts)
+  if (section.id !== "homeward") near.add(new THREE.SphereGeometry(0.13, 14, 10), BULB, { x: e.x, y: e.y + 0.22, z: LAMP_Z });
   // patched together: a wire cage bent by hand
   for (const ry of [0, Math.PI / 2]) near.add(new THREE.TorusGeometry(0.2, 0.012, 4, 18), PLATE, { x: e.x, y: e.y + 0.22, z: LAMP_Z, ry });
 };
@@ -126,7 +128,7 @@ const drawing: Draw = ({ near, rnd }, e) => {
   }
 };
 
-const DRAW = { "punch-mark": punch, "fur-scrap": fur, niche, room, lamp, bowl, shard, sack, drawing };
+const DRAW = { "punch-mark": punch, "fur-scrap": fur, niche, room, lamp, bowl, shard, sack, drawing, ...KEEPSAKES };
 
 /** What Bobby left on his way: first the anger, then who he looks after. Returns the lights. */
 export function bobbySigns(stage: Stage): Glow[] {
@@ -134,7 +136,7 @@ export function bobbySigns(stage: Stage): Glow[] {
   for (const e of extrasOf(stage.level, ...(Object.keys(DRAW) as Trace["kind"][]))) {
     if (e.x < stage.section.fromX || e.x >= stage.section.toX) continue;
     DRAW[e.kind](stage, e);
-    if (e.kind === "lamp") glows.push({ x: e.x, y: e.y + 0.3, z: LAMP_Z + 0.3 });
+    if (e.kind === "lamp" && stage.section.id !== "homeward") glows.push({ x: e.x, y: e.y + 0.3, z: LAMP_Z + 0.3 });
   }
   return glows;
 }

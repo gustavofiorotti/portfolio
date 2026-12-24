@@ -4,7 +4,7 @@ import { JOURNEY } from "../journey";
 
 const { extras = [], solids, hazards, chases } = JOURNEY;
 /** Those in the air, or tied to nothing on the floor. */
-const flying = new Set(["cable-spark", "cursor-light", "cursor-wind", "cursor-home"]);
+const flying = new Set(["cable-spark", "cursor-light", "cursor-wind", "cursor-home", "draft-below"]);
 
 describe("the story", () => {
   it("has every scene once", () => {

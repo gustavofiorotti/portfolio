@@ -25,7 +25,7 @@ export type GameSound =
   | { kind: "charge"; x: number; y: number; tall: boolean }
   | { kind: "zap"; x: number; y: number; tall: boolean }
   | { kind: "crack"; x: number; y: number }
-  | { kind: "crumbled"; x: number; y: number }
+  | { kind: "crumbled"; x: number; y: number; glass: boolean }
   | { kind: "tick"; x: number; y: number; hurry: boolean }
   | { kind: "plate"; x: number; y: number; down: boolean }
   | { kind: "doorStop"; x: number; y: number; open: boolean }
@@ -141,7 +141,7 @@ export function createListener(level: LevelData) {
       const now = view.crumbles[i], before = was.crumbles[i];
       if (!now || !before) return;
       if (now.shaking && !before.shaking) out.push({ kind: "crack", x: middle(c), y: c.y });
-      if (now.y < before.y - 1e-3 && before.y >= c.y - 1e-3) out.push({ kind: "crumbled", x: middle(c), y: c.y });
+      if (now.y < before.y - 1e-3 && before.y >= c.y - 1e-3) out.push({ kind: "crumbled", x: middle(c), y: c.y, glass: c.look === "glass" });
     });
 
     level.plates?.forEach((p, i) => {

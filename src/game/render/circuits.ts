@@ -85,7 +85,7 @@ export class Circuits {
       this.junk.push(base.geometry, key.geometry, led.geometry, led.material, glow.geometry, glow.material);
       const lamp = { position: new THREE.Vector3(x, y, 0.5), power: 0.7, color: new THREE.Color() };
       this.lamps.push(lamp);
-      return { key, led, glow, lamp, tilt: 0, pop: 0, was: false };
+      return { key, led, glow, lamp, x, y, tilt: 0, pop: 0, near: 0, was: false };
     });
 
     this.phantoms = level.phantoms.map((p) => {
@@ -146,9 +146,11 @@ export class Circuits {
       const tint = on ? ON : OFF;
       s.led.material.uniforms.uTint.value.copy(tint);
       s.glow.material.uniforms.uTint.value.copy(tint);
-      s.glow.material.uniforms.uGain.value = 0.8 + s.pop * 1.6;
+      // like the page's buttons under the pointer: close to it, it lights up
+      s.near = ease(s.near, Math.hypot(next.gufi.x - s.x, (next.gufi.y + 0.5 - s.y) * 0.7) < 2.8 ? 1 : 0, 7, dt);
+      s.glow.material.uniforms.uGain.value = 0.8 + s.near * 0.75 + s.pop * 1.6;
       s.lamp.color.copy(tint);
-      s.lamp.power = 0.7 + s.pop * 1.5;
+      s.lamp.power = 0.7 + s.near * 0.6 + s.pop * 1.5;
     });
     this.phantoms.forEach((p, i) => {
       const solid = next.phantoms[i]?.solid ?? false;

@@ -23,7 +23,7 @@ export type Hazard = Rect & { id: string; kind: HazardKind; period?: number; onF
 /** `look`: only how it is drawn. */
 export type BoxSpawn = Rect & { id: string; look?: "zero" };
 /** Shakes under Gufi's feet, then falls; it is back a few seconds later. */
-export type Crumble = Rect & { id: string };
+export type Crumble = Rect & { id: string; /** Only how it looks and sounds. */ look?: "glass" };
 /**
  * Slides up while its plate is down. The rect is the closed door. `opensNear`: someone on the other
  * side opens it for good once Gufi has waited a moment closer than this (meters, along x). `sinks`:
@@ -87,11 +87,12 @@ export type Section = {
 export type ExtraKind =
   | "cable-spark" // where the broken light's wire spits
   | "cursor-asleep" | "cursor-light" | "cursor-wind" | "cursor-flee" | "cursor-follow" | "cursor-home"
-  | "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home"
+  | "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home" | "draft-below" | "draft-sewn"
   | "punch-mark" | "fur-scrap" | "bobby-far"
   | "niche" // empty, his shape
   | "sign-four" // each of the two that stand where the 0 belongs (render/sign.ts)
   | "room" // the one of the page that does not exist, with nobody in it
+  | "screens" | "models" | "needle" | "torch-lit" | "hose" | "ruler" | "lens" | "frosted" // what the site gave up (scenery/keepsakes.ts)
   | "shard" | "sack" // the pieces of the switch he dropped on his way, and what he ate
   | "drawing" // chalk, by him: `count` tells which (1 alone, 2 someone small, 3 the two of them)
   | "lamp" | "bowl"; // the small light he left on for the drafts, and what he fed them from

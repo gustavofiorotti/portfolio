@@ -28,11 +28,13 @@ export const ducts: Stretch = {
     ground(70, 91.6, -11),
     wall(70, 71, -6, -11),
     wall(90.6, 91.6, -6, -11),
-    shelf(84, 88, 0),
+    shelf(84, 86, 0),
     ground(90.6, 98),
     // 6. all of it, over nothing
     ground(114, 122),
   ],
+  // the last of it is glass, and already cracked: over it, but not on it
+  crumbles: [{ id: "glass-breath", x: 86, y: -0.3, w: 2, h: 0.3, look: "glass" }],
   hazards: [
     { id: "low-breath", kind: "sparks", x: 82, y: -11, w: 0.9, h: 0.5 },
     { id: "curtain-breath", kind: "sparks", x: 76, y: -11, w: 1, h: 5, period: 3, onFor: 1.6 },

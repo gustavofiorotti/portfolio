@@ -19,7 +19,7 @@ function glances(time: number): boolean {
 /**
  * What is worth looking at from where he is, the most pressing first: the dark that is after him,
  * what rolls towards him, the platform he waits for, a door on the move, the current he has to
- * time, Bobby, a token. Nothing: he looks where he goes.
+ * time, what he can press, Bobby, a token. Nothing: he looks where he goes.
  */
 export function interestOf(level: LevelData, view: GameView): Interest | null {
   const { x, y } = view.gufi;
@@ -61,6 +61,11 @@ export function interestOf(level: LevelData, view: GameView): Interest | null {
   });
   if (best) return best;
 
+  // what can be pressed, while it is still up to him
+  level.switches.forEach((w) => { if (within(w.x + w.w / 2, w.y, 4, 3.2)) nearest(w.x + w.w / 2, w.y + w.h / 2); });
+  level.plates.forEach((p, i) => { if (!view.plates[i]?.down && within(p.x + p.w / 2, p.y, 4, 1.5)) nearest(p.x + p.w / 2, p.y + 0.1); });
+  if (best) return best;
+
   if (within(level.bobby.x, level.bobby.y, 11, 4)) return calm(level.bobby.x, level.bobby.y + 0.8);
   level.tokens.forEach((t, i) => {
     if (!view.tokens[i]?.taken && within(t.x, t.y, 4.5, 3)) nearest(t.x, t.y);
@@ -95,4 +100,19 @@ export function gazeAt(at: Interest | null, view: GameView, yaw: number, idle: b
     side: clamp(towards - yaw, 0.3),
     up: clamp(-Math.atan2(dy, Math.hypot(dx, 2.4)), 0.36),
   };
+}
+
+/** How long he stands before he starts to look for a way, and how long one round of it takes. */
+const LOST = 4;
+const ROUND = 7.5;
+
+/** Left standing with nothing to see: over one shoulder, over the other, up, and a rest. Null: not now. */
+export function searching(stillFor: number): Gaze | null {
+  if (stillFor < LOST) return null;
+  const t = (stillFor - LOST) % ROUND;
+  if (t < 1.3) return { turn: -0.6, side: -0.2, up: 0.02 };
+  if (t < 1.7) return { turn: 0, side: 0, up: 0 };
+  if (t < 3.1) return { turn: 0.6, side: 0.2, up: -0.04 };
+  if (t < 4.3) return { turn: 0.25, side: 0, up: -0.34 };
+  return null;
 }

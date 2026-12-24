@@ -178,7 +178,7 @@ function createRun(desk: Stage, level: LevelData) {
       case "charge": far(e, (o) => electric.charge(s, o, at, e.tall, CHARGE)); break;
       case "zap": far(e, (o) => electric.zap(s, o, at, e.tall), 0.8); break;
       case "crack": far(e, (o) => foley.crack(s, o, at), 2); break;
-      case "crumbled": far(e, (o) => foley.crumbled(s, o, at)); break;
+      case "crumbled": far(e, (o) => (e.glass ? foley.shattered : foley.crumbled)(s, o, at)); break;
       case "tick": far(e, (o) => foley.tick(s, o, at, e.hurry), 1, 26); break;
       case "plate": far(e, (o) => foley.plate(s, o, at, e.down), 1, 20); break;
       case "doorStop": far(e, (o) => foley.doorStop(s, o, at, e.open), 1, 20); break;

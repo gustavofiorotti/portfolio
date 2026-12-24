@@ -17,6 +17,21 @@ const BRASS: Paint = { color: "#8a6a3a", shine: 0.9, wear: 0.7 };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** A floor tile cracked through and held by nothing: it trembles, sheds dust, and drops. */
+/** The dock's thick glass, cracked across, with an icon still sunk in it. */
+function glassTop(b: Builder, w: number, h: number) {
+  const GLASS: Paint = { color: "#7fa6aa", shine: 1, glow: 0.1, wear: 0.05 };
+  const LINE: Paint = { color: "#dcf0ee", glow: 0.55, wear: 0 };
+  b.slab(w - 0.03, h, 2.3, 0.1, GLASS, { x: w / 2, y: h / 2, z: -0.35 });
+  b.slab(0.5, 0.05, 0.5, 0.02, { color: "#c4472f", glow: 0.2, wear: 0.2 }, { x: w * 0.28, y: h, z: -0.2, ry: 0.2 });
+  // one star of cracks on top, and what shows of it on the edge we see
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.92 + 0.2, long = 0.35 + ((i * 7) % 4) * 0.14;
+    b.slab(long, 0.012, 0.025, 0.004, LINE, { x: w * 0.62 + (Math.cos(a) * long) / 2, y: h + 0.004, z: -0.25 + (Math.sin(a) * long) / 2, ry: -a });
+  }
+  for (const [x, tilt] of [[0.42, 0.5], [0.6, -0.25], [0.68, 0.35], [0.85, -0.6]]) b.slab(0.02, h * 0.95, 0.02, 0.004, LINE, { x: w * x, y: h / 2, z: 0.81, rz: tilt });
+  b.slab(w - 0.1, 0.02, 0.02, 0.008, LINE, { x: w / 2, y: h - 0.02, z: 0.81 });
+}
+
 export class Crumbles {
   readonly group = new THREE.Group();
   private readonly items;
@@ -27,12 +42,13 @@ export class Crumbles {
       // shards of one plate, with the gaps between them showing from the front and from above
       const count = Math.max(3, Math.round(c.w / 0.42));
       let x = 0;
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < count && !c.look; i++) {
         const w = i === count - 1 ? c.w - x : (c.w / count) * rnd.range(0.78, 1.18);
         const deep = Math.max(c.h, 0.16) * rnd.range(0.7, 1.25);
         b.block(x + 0.018, c.h - deep, rnd.range(-0.5, -0.3), w - 0.036, deep, rnd.range(1.9, 2.5), { color: rnd.pick(["#8b8174", "#9a8f80", "#7c7469"]), wear: 1 }, );
         x += w;
       }
+      if (c.look === "glass") glassTop(b, c.w, c.h);
       // two bent rods are all that holds it
       for (const e of [0.12, c.w - 0.12]) b.cable([e, c.h - 0.1, -1.1], [e + (e < 1 ? -0.5 : 0.5), c.h - 0.02, -1.5], 0.1, 0.025, DARK, 6);
       const mesh = new THREE.Mesh(b.build(), world);
@@ -147,9 +163,12 @@ export class Doors {
       const rim = new Builder();
       rim.slab(p.w + 0.22, 2.15, 0.05, 0.14, DARK, { x: p.x + p.w / 2, y: p.y + 0.02, z: -0.1, rx: -Math.PI / 2 });
       const well = new THREE.Mesh(rim.build(), world);
-      this.group.add(plate, well);
+      const hint = halo(air, "#ffcf80", p.w * 1.15);
+      hint.position.set(p.x + p.w / 2, p.y + 0.18, 0.7);
+      this.group.add(plate, well, hint);
+      this.junk.push(hint.geometry, hint.material);
       this.junk.push(plate.geometry, well.geometry);
-      if (!d) return { plate, y: p.y, sink: 0, tall, door: -1, charge: 0, wire: null, glow: null };
+      if (!d) return { plate, hint, near: 0, x: p.x + p.w / 2, y: p.y, sink: 0, tall, door: -1, charge: 0, wire: null, glow: null };
 
       const head = d.y + d.h + (d.sinks ? -0.6 : 0.4);
       const wire = this.string(p.x + p.w / 2, p.y, d.x + d.w / 2, head, air);
@@ -158,7 +177,7 @@ export class Doors {
       this.group.add(wire, glow);
       this.junk.push(glow.geometry, glow.material);
       this.lamps.push({ position: new THREE.Vector3(d.x + d.w / 2, head, 1.5), power: 0 });
-      return { plate, y: p.y, sink: 0, tall, door: 0, charge: 0, wire, glow };
+      return { plate, hint, near: 0, x: p.x + p.w / 2, y: p.y, sink: 0, tall, door: 0, charge: 0, wire, glow };
     });
   }
 
@@ -225,6 +244,11 @@ export class Doors {
       const lifted = p.tall - 0.075;
       p.sink = ease(p.sink, down ? 0.075 + lifted * (left ?? 1) : 0, 22, dt);
       p.plate.position.y = p.y + lifted - p.sink;
+      // close to it and still up, it lights up: this can be pressed
+      const { x, y } = next.gufi;
+      p.near = ease(p.near, !down && Math.abs(x - p.x) < 3.4 && Math.abs(y - p.y) < 2.5 ? 1 : 0, 7, dt);
+      p.hint.visible = p.near > 0.01;
+      p.hint.material.uniforms.uGain.value = p.near * 0.9;
       if (p.door < 0) continue;
       p.charge = cut && !down ? 0 : Math.max(0, Math.min(1, p.charge + (down ? dt * 4 : -dt * 3)));
       // its bulbs are the clock: they go out one by one, back from the far end

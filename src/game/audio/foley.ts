@@ -129,6 +129,13 @@ export function crumbled(s: Stage, out: AudioNode, at: number) {
   for (let i = 0; i < 4; i++) bell(s, out, at + 0.1 + i * vary(0.06, 0.11), vary(320, 720), 0.035, 0.07, WOOD);
 }
 
+/** Thick glass that lets go: one crack, and then the pieces, high and uneven, on their way down. */
+export function shattered(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at, freq: 5200, to: 2400, q: 0.8, gain: 0.34, attack: 0.001, decay: 0.16 });
+  tone(s, out, { at, freq: 190, to: 70, glide: 0.2, gain: 0.2, decay: 0.3 });
+  for (let i = 0; i < 9; i++) bell(s, out, at + 0.02 + i * vary(0.03, 0.09), vary(1500, 4200), 0.03, 0.22, METAL);
+}
+
 /** A heavy key the size of a doormat. */
 export function plate(s: Stage, out: AudioNode, at: number, down: boolean) {
   const f = down ? 84 : 116;

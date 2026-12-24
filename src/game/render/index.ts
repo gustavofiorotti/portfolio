@@ -12,6 +12,7 @@ import { Character } from "./character";
 import { Circuits } from "./circuits";
 import { buildCookie, buildNoise } from "./cookie";
 import { Cursors } from "./cursors";
+import { DarkFront } from "./dark-front";
 import { Drafts } from "./drafts";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
@@ -111,7 +112,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let small = false;
   let warm = false;
   let party = 0;
-  const dark = { x: 0, power: 0, way: 1 };
+  const dark = new DarkFront();
   const front3 = new THREE.Vector3();
   /** The opening: set by `arrive` right before each `draw`, and the thud he lands with. */
   let arriving: { from: Spot; seconds: number } | null = null;
@@ -419,11 +420,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         dark.x = wire.x;
         dark.way = turning < 0 ? -1 : 1;
         dark.power = back.travel * (1 - back.rise) * Math.abs(turning);
-      } else if (next.dark) {
-        dark.way = next.dark.dir;
-        dark.x = from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x;
-        dark.power = Math.min(1, dark.power + dt * 1.6);
-      } else dark.power = cut ? 0 : Math.max(0, dark.power - dt * 0.7);
+      } else dark.follow(next.dark, next.dark ? (from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x) : 0, dt, cut);
       const across = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
       front3.set(dark.x, view.y + view.offset, 0).project(camera);
       air.uDark.value.set((front3.x + 1) / 2, across, dark.power, view.x - across / 2);

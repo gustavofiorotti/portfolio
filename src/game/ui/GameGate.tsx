@@ -6,7 +6,7 @@ import { writeClicks } from "@/components/mascot/egg-clicks";
 import { SceneBoundary } from "@/components/mascot/stage-support";
 import "./opening.css";
 import type { Spot } from "../core/types";
-import { setGamePhase, useGamePhase } from "./game-open";
+import { fetchGame, gameArrived, setGamePhase, useGamePhase } from "./game-open";
 import { HeaderGufi } from "./HeaderGufi";
 import { lightSpot, type LightSpot } from "./light-spot";
 import { headerCorner, movePool, Pool, type Corner } from "./Pool";
@@ -16,6 +16,7 @@ import { BLOWS, BREAK_S } from "./rip";
 const GameOverlay = dynamic(() => import("./GameOverlay"), { ssr: false });
 
 const LOAD_MAX_MS = 14_000; // the game never came (no network): the light comes back
+const READY_MAX_MS = 45_000; // it came, but this phone is slow: it is on its way, and there is a button to leave
 
 /**
  * Opens the game over the home page: after Bobby breaks the light, or by address. ?jogo starts in the
@@ -83,7 +84,11 @@ export function GameGate() {
   const waiting = phase === "breaking" || (phase === "open" && !drawn);
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(exit, LOAD_MAX_MS);
+    fetchGame();
+    let timer = setTimeout(() => {
+      if (!gameArrived()) return exit();
+      timer = setTimeout(exit, READY_MAX_MS - LOAD_MAX_MS);
+    }, LOAD_MAX_MS);
     return () => clearTimeout(timer);
   }, [waiting, exit]);
 

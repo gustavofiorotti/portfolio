@@ -32,12 +32,18 @@ export function breakLight(): boolean {
   return phase !== "idle";
 }
 
+let arrived = false;
+/** The game's file is here: what is left is this device getting it ready. */
+export const gameArrived = () => arrived;
+/** Fetches the game's file (once: the browser keeps it). */
+export const fetchGame = () => void import("./GameOverlay").then(() => { arrived = true; }, () => {});
+
 /** Fetches the game while he gets angry, so it is ready when he blows up. */
 export const preloadGame = () => {
   gameAudio.arm(); // sound can only start inside a click, and the next one on Bobby is one
   clearTimeout(calm);
   calm = setTimeout(() => { if (phase === "idle") gameAudio.stop(); }, CALM_MS);
-  void import("./GameOverlay").catch(() => {});
+  fetchGame();
 };
 
 const subscribe = (l: () => void) => {

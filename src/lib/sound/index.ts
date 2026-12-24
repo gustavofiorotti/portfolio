@@ -24,6 +24,8 @@ const ALONE_MS = 90_000;
 const CLICKABLE = 'a[href], button, [role="button"], [role="option"]';
 /** The light switches: they sound when the light changes, not when they are clicked. */
 const SWITCHES = ".mascot-switch, .bobby-bulb";
+/** The game has sounds of its own: its overlay, and the button that asks to begin, which is outside it. */
+const GAME = ".game, .game-ask";
 
 type Wanted = { name: Sound; amount: number; at: number };
 
@@ -130,7 +132,7 @@ const moved = () => {
 /** Every button clicks. It waits for the button's own answer to the click, which wins. */
 function click(e: Event) {
   const button = e.target instanceof Element ? e.target.closest(CLICKABLE) : null;
-  if (!button || button.matches(SWITCHES)) return;
+  if (!button || button.matches(SWITCHES) || button.closest(GAME)) return;
   answered = false;
   setTimeout(() => {
     if (!answered) play("tick");

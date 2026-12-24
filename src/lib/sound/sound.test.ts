@@ -119,7 +119,7 @@ describe("site sounds", () => {
       stop();
     });
 
-    it.each(["<p><i></i></p>", '<button class="mascot-switch"><i></i></button>'])("%s does not click", async (html) => {
+    it.each(["<p><i></i></p>", '<button class="mascot-switch"><i></i></button>', '<div class="game"><button><i></i></button></div>', '<button class="game-ask"><i></i></button>'])("%s does not click", async (html) => {
       const { stop, hit } = await opened(html);
       expect(await hit()).toEqual([]);
       stop();

@@ -8,24 +8,27 @@ export const BREATH_MS = 4500;
 
 /**
  * Bobby snoring in the dark of the 404, only heard. Any light wakes him: the room's (`lit`), or the
- * flashlight, which the scene tells by calling the returned function with it on (true) or off.
+ * flashlight (`beamOn`), whose every change the scene tells by calling the returned function. He only
+ * falls asleep again with both of them off.
  */
-export function useSnore(lit: boolean) {
+export function useSnore(lit: boolean, beamOn: () => boolean) {
   const timer = useRef(0);
+  const litRef = useRef(lit);
 
-  const stir = useCallback((light: boolean) => {
+  const stir = useCallback(() => {
     clearTimeout(timer.current);
     hush("snore");
-    if (light) return;
+    if (litRef.current || beamOn()) return;
     const breathe = () => {
       ambient("snore");
       timer.current = window.setTimeout(breathe, BREATH_MS);
     };
     timer.current = window.setTimeout(breathe, ASLEEP_MS);
-  }, []);
+  }, [beamOn]);
 
   useEffect(() => {
-    stir(lit);
+    litRef.current = lit;
+    stir();
     return () => clearTimeout(timer.current);
   }, [lit, stir]);
 

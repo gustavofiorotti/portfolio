@@ -99,14 +99,15 @@ export function NotFoundScene() {
   const focusLight = useRef(false);
   const beamOn = useCallback(() => held.current.size > 0 || focusLight.current, []);
   const wasOn = useRef(false);
-  const stir = useSnore(lit);
+  const stir = useSnore(lit, beamOn);
   const beam = () => {
     const on = beamOn();
     setBeam(on);
     if (on === wasOn.current) return;
     wasOn.current = on;
-    if (on) play("flash");
-    stir(on);
+    // with the room lit there is no beam to see, nor to hear
+    if (on && !litRef.current) play("flash");
+    stir();
   };
   const blink = useLedFlicker(root, { lit, reduce, fallen });
   const onMove = (e: PointerEvent) => aim(e.clientX, e.clientY, held.current.size === 0);

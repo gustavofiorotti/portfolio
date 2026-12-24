@@ -34,7 +34,7 @@ type Options = {
 };
 
 /** `moved`: he has left the place where he started. */
-export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hint: Hint; paused: boolean };
+export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hint: Hint; paused: boolean; checkpoint: number };
 
 /** Nobody is told what to do. Only who seems lost sees the keys, as a drawing, for a moment. */
 export type Hint = "walk" | "jump" | null;
@@ -228,7 +228,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       const status: GameStatus = {
         moved, tokens: tokensTaken(sim), ended: (sim.endingFor ?? 0) >= END_AT,
         hint: sim.endingFor !== null ? null : !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
-        paused,
+        paused, checkpoint: sim.checkpoint,
       };
       const key = JSON.stringify(status);
       if (key !== told) {

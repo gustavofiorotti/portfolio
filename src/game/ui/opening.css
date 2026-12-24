@@ -95,3 +95,6 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* the number of the place, for whoever is testing; never in production */
+.game-mark { position: absolute; z-index: 2; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); margin: 0; padding: 7px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; font: 600 14px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }

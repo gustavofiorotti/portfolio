@@ -43,7 +43,7 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false });
+  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hint: null, paused: false, checkpoint });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
   // on a slow machine the picture takes a while: no controls over plain black
   const [drawn, setDrawn] = useState(false);
@@ -107,6 +107,8 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
   return (
     <div ref={root} className="game" role="dialog" aria-modal="true" aria-label={t("title")} tabIndex={-1} data-waiting={!running || undefined} data-lenis-prevent>
       <canvas ref={canvas} className="game-canvas" aria-hidden="true" />
+      {/* out of production: the number that brings anyone back to this place, by ?jogo=N */}
+      {process.env.BOBBY_METER && live && <p className="game-mark" aria-hidden="true">Tela {status.checkpoint}</p>}
       {playing && status.hint && <KeyHint kind={status.hint} label={t(status.hint === "walk" ? "walkHint" : "jumpHint")} />}
       {playing && <TouchPad presses={touch} />}
       {playing && saved && !status.moved && (

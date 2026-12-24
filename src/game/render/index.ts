@@ -5,6 +5,7 @@ import { ARRIVAL, flight, LOGO_FACE } from "./arrival";
 import { Cable } from "./cable";
 import { extrasOf } from "./cast";
 import { lightReturns } from "./ending";
+import { Aura } from "./aura";
 import { homecoming, PageSwitch } from "./page-switch";
 import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { Character } from "./character";
@@ -116,6 +117,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let arriving: { from: Spot; seconds: number } | null = null;
   let touchdown = false;
   const hung = new THREE.Vector3();
+  const aura = new Aura();
+  // the aura lies between everything behind him and him
+  gufi.group.traverse((o) => (o.renderOrder = o.renderOrder ? 6.5 : 6));
+  scene.add(aura.mesh);
   const speed = newPace();
   const size = { width: 1, height: 1, dpr: 1 };
 
@@ -289,6 +294,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     const yaw = Math.atan2(toLens.x, toLens.z) * (1 - f.turn) + pose.yaw * f.turn + f.look * 0.22;
     const pitch = -Math.atan2(toLens.y, Math.hypot(toLens.x, toLens.z)) * (1 - f.turn) + f.nod * 0.28;
     gufi.hang(hung, meters / GUFI_SIZE, f.tall * (1 + (pose.tall.value - 1) * f.turn), yaw, pitch, f.lean, f.trail, f.logo);
+    aura.around(hung, meters, f.tall, f.lean, camera);
     const wide = { ...face };
     for (const k of ["open", "width", "lidA", "lidO", "happy"] as const) wide[k] += (LOGO_FACE[k] - wide[k]) * (1 - f.turn);
     gufi.face(wide, f.lids);
@@ -399,7 +405,11 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       }
       aim(camera, view, time, still);
       front.visible = !arriving;
+      // the cables were hung for a wide screen: on a tall one they go up with its top edge
+      front.position.y = Math.max(0, view.height - 18) / 2 + (camera.aspect < 1 ? 3 : 0);
+      front.updateMatrixWorld();
       if (arriving) hang(arriving.from, arriving.seconds);
+      aura.draw(arriving !== null, dt);
       front3.copy(gufi.center).project(camera);
       air.uDawn.value.set((front3.x + 1) / 2, (front3.y + 1) / 2, camera.aspect, watched);
       if (back && wire) {
@@ -452,7 +462,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, pageSwitch, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, pageSwitch, aura, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

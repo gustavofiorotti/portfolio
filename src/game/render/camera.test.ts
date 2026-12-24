@@ -17,6 +17,15 @@ describe("game camera", () => {
     expect(rig.y).toBeCloseTo(1.5, 1);
   });
 
+  it("keeps him in the picture when the wind carries him far up", () => {
+    const rig = newRig();
+    follow(rig, gufi(20), FIRST_LEVEL, 16 / 9, 1, DT, true);
+    for (let y = 0; y < 14; y += 8 * DT) {
+      follow(rig, { ...gufi(20, y, false), vy: 8 }, FIRST_LEVEL, 16 / 9, 1, DT, false);
+      expect(y + 1).toBeLessThan(rig.y + rig.offset + rig.height / 2);
+    }
+  });
+
   it("cuts on a respawn instead of travelling", () => {
     const rig = newRig();
     follow(rig, gufi(70), FIRST_LEVEL, 16 / 9, 1, DT, true);

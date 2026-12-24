@@ -23,14 +23,16 @@ export function follow(rig: Rig, g: GufiView, level: LevelData, aspect: number, 
   const tight = zoom < 1 ? THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(height, 9, 13), 9, 13, zoom, 0.75) : 1;
   const visible = Math.max(height * tight, MIN_WIDTH / aspect);
   if (g.grounded || cut) rig.ground = g.y;
-  const y = g.y < rig.ground - 0.4 ? Math.max(g.y, rig.ground - 2.2) : rig.ground;
+  // carried up by the air, higher than any jump: the view goes with him, a little ahead
+  const lifted = g.y + Math.max(0, g.vy) * 0.25 - offset - visible * 0.2;
+  const y = g.y < rig.ground - 0.4 ? Math.max(g.y, rig.ground - 2.2) : Math.max(rig.ground, lifted);
   const snap = cut || !rig.ready;
   rig.ready = true;
   rig.ahead = snap ? g.facing * 1.1 : ease(rig.ahead, g.facing * 1.1 + g.vx * 0.32, 1.5, dt);
   const half = (visible * aspect) / 2;
   const x = Math.min(Math.max(g.x + rig.ahead, half - 2.5), Math.max(half - 2.5, level.width - half + 2.5));
   rig.x = snap ? x : ease(rig.x, x, 3.6, dt);
-  rig.y = snap ? y : ease(rig.y, y, 2.8, dt);
+  rig.y = snap ? y : ease(rig.y, y, lifted > rig.y ? 7 : 2.8, dt);
   rig.height = snap ? visible : ease(rig.height, visible, 1.4, dt);
   rig.offset = snap ? offset : ease(rig.offset, offset, 1.4, dt);
 }

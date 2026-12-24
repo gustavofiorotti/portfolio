@@ -35,6 +35,8 @@ export function airUniforms(cookie: Cookie, noise: THREE.Texture, shadow: THREE.
     uDark: { value: new THREE.Vector4(0, 1, 0, 0) },
     /** Which way it runs: 1 = comes from the left. */
     uDarkWay: { value: 1 },
+    /** 0..1: the picture going to white, for the one cut there is. */
+    uWhite: { value: 0 },
   };
 }
 
@@ -150,7 +152,7 @@ export const AIR = /* glsl */ `
   }
 
   uniform vec4 uDark;
-  uniform float uDarkWay;
+  uniform float uDarkWay, uWhite;
   // what is left of the light at this pixel: nothing behind the front, a torn, crawling edge, and a
   // stretch ahead of it where the light already falters
   float spared(vec2 screen) {
@@ -174,7 +176,7 @@ export const AIR = /* glsl */ `
     col *= power * (1.0 - dot(v, v) * 0.85);
     // gentle shoulder, so the shafts never clip to a flat white
     col = col * (1.0 + col * 0.16) / (1.0 + col * 0.62);
-    col = pow(max(col, 0.0), vec3(0.4545));
+    col = mix(pow(max(col, 0.0), vec3(0.4545)), vec3(0.96, 0.945, 0.91), uWhite);
     // half a step of noise after encoding: dark gradients without bands
     float n = grain(gl_FragCoord.xy + 5.588238 * mod(floor(uTime * 24.0), 64.0));
     // (and none on what is truly black: lights out is #000)

@@ -5,6 +5,7 @@ import { ARRIVAL, flight, LOGO_FACE } from "./arrival";
 import { Cable } from "./cable";
 import { extrasOf } from "./cast";
 import { lightReturns } from "./ending";
+import { homecoming, PageSwitch } from "./page-switch";
 import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { Character } from "./character";
 import { Circuits } from "./circuits";
@@ -80,6 +81,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const circuits = new Circuits(level, world, air);
   const veils = new Veils(level, air);
   const cable = new Cable(level, air);
+  const pageSwitch = new PageSwitch(level, world, air);
   const cursors = new Cursors(level, world);
   const drafts = new Drafts(level, air, Math.round(q.bobby * 0.45));
   const dust = motes(air, q.motes);
@@ -91,7 +93,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -224,6 +226,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
   let ride = 0;
   let turning = 1;
+  /** Seconds since the light got back to the page, or -1. */
+  let arrivedAt = -1;
   // seen once from afar, long before the end: something orange, going away
   const glimpse = extrasOf(level, "bobby-far")[0];
   let since = -1;
@@ -361,7 +365,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       const { ending } = next;
       const back = ending > 0 ? lightReturns(ending, 0, cable.length) : null;
       const wire = back ? cable.at(back.front) : null;
-      const watched = back && wire && !still ? THREE.MathUtils.lerp(g.x, wire.x, back.travel) : g.x;
+      arrivedAt = ending >= 1 ? Math.max(0, arrivedAt) + dt : -1;
+      const end = homecoming(arrivedAt);
+      pageSwitch.draw(end.lit);
+      // with reduced motion the view never left them
+      air.uWhite.value = still ? 0 : end.white;
+      const away = back !== null && !still && !end.home;
+      const watched = away && back && wire ? THREE.MathUtils.lerp(g.x, wire.x, back.travel) : g.x;
       cable.lit(back ? back.front : null);
       if (back && back.flash > 0.85 && !still) puffs.sparks(time, level.bobby.x - 1.25, level.bobby.y + 0.4, 3, 2.4);
       cable.draw(time, dt, watched, puffs, still);
@@ -379,12 +389,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       follow(rig, g, level, camera.aspect, small ? 0.86 : 1, dt, cut);
       // `view`: where the picture is taken from; the game's own camera waits with him
       const view = { ...rig };
-      if (back && wire && !still) {
+      if (away && back && wire) {
         // pulled back while it runs, so what goes by can be read; then up the cable to the page
         ride = back.travel < 0.02 ? rig.y : ease(ride, wire.y - 2.6, 3, dt);
-        view.x = THREE.MathUtils.lerp(rig.x, wire.x + 2, back.travel);
-        view.y = THREE.MathUtils.lerp(rig.y, ride + back.rise * 3.5, back.travel);
-        view.height = rig.height * (1 + back.travel * (1 - back.rise) * 0.9);
+        const { lerp } = THREE.MathUtils;
+        view.x = lerp(rig.x, lerp(wire.x + 2, pageSwitch.at.x, back.rise), back.travel);
+        view.y = lerp(rig.y, lerp(ride, pageSwitch.at.y - rig.offset - 0.2, back.rise), back.travel);
+        view.height = lerp(rig.height * (1 + back.travel * 0.9), 6.6, back.rise);
       }
       aim(camera, view, time, still);
       front.visible = !arriving;
@@ -441,7 +452,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, pageSwitch, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

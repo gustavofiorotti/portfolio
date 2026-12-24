@@ -92,7 +92,7 @@ export function baseOf(level: LevelData, section: Section): number {
 /** The same level seen from a floor `by` meters up. */
 function lowered(level: LevelData, by: number): LevelData {
   const down = <T extends { y: number }>(all: T[]) => all.map((o) => ({ ...o, y: o.y - by }));
-  return { ...level, solids: down(level.solids), extras: down(level.extras ?? []) };
+  return { ...level, solids: down(level.solids), extras: down(level.extras ?? []), bobby: { ...level.bobby, y: level.bobby.y - by } };
 }
 
 /** The first and last floors run on past the ends of the level: only the drawing, never the collision. */

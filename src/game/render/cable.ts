@@ -66,7 +66,7 @@ type Hook = { x: number; y: number; z: number; sag: number };
 export function hooks(level: LevelData): Hook[] {
   const rnd = random(8);
   const way = [level.start, ...level.checkpoints, level.bobby];
-  const out: Hook[] = [{ x: level.start.x - 0.6, y: level.start.y + 8, z: -3, sag: 0 }]; // it comes down from the page
+  const out: Hook[] = [{ x: level.start.x - 0.6, y: level.start.y + 7.4, z: -3, sag: 0 }]; // it comes down from the page's switch (page-switch.ts)
   let run = RUNS[1], left = 2;
   for (let i = 1; i < way.length; i++) {
     const a = way[i - 1], b = way[i];

@@ -27,8 +27,8 @@ export type Scenery = {
 /** Room the first and last sections get past the level's ends, so the view never runs out of world. */
 const MARGIN = 14;
 
-/** Two sets per section, cut in stretches so only the ones in view are drawn: what is close and throws shadows, and what stands in the haze. */
-export function buildScenery(level: LevelData, material: THREE.Material, outline?: THREE.Material): Scenery {
+/** `light`: for phones. Two sets per section, cut in stretches so only the ones in view are drawn: what is close and throws shadows, and what stands in the haze. */
+export function buildScenery(level: LevelData, material: THREE.Material, outline?: THREE.Material, light = false): Scenery {
   const outlines = new THREE.Group();
   const group = new THREE.Group();
   const glows: Glow[] = [];
@@ -41,7 +41,7 @@ export function buildScenery(level: LevelData, material: THREE.Material, outline
     const hunted = level.chases.some((c) => Math.min(c.startX, c.endX) < section.toX && Math.max(c.startX, c.endX) > section.fromX);
     const base = baseOf(level, level.sections[i]);
     const own = base ? lowered(wide, base) : wide;
-    const stage: Stage = { level: own, section, near: new Builder(base), far: new Builder(base), rnd: random(100 + i * 13), ceiling: ceilingOf(level, level.sections[i]), floorAt: floorOf(own) };
+    const stage: Stage = { level: own, section, near: new Builder(base, light ? "near" : "full"), far: new Builder(base, light ? "far" : "full"), rnd: random(100 + i * 13), ceiling: ceilingOf(level, level.sections[i]), floorAt: floorOf(own) };
     const up = <T extends { y: number }>(all: T[]) => all.map((o) => ({ ...o, y: o.y + base }));
     pieces.push(
       () => ground(stage),
@@ -60,7 +60,7 @@ export function buildScenery(level: LevelData, material: THREE.Material, outline
     );
     for (const [set, casts] of [[stage.near, true], [stage.far, false]] as const) pieces.push(() => {
       if (set.empty) return;
-      for (const geometry of set.buildAlong(casts ? 14 : 28)) {
+      for (const geometry of (light ? set.buildAlong(casts ? 12 : 20, 10) : set.buildAlong(casts ? 14 : 28))) {
         const mesh = new THREE.Mesh(geometry, material);
         if (casts) mesh.layers.enable(CASTS);
         mesh.matrixAutoUpdate = false;

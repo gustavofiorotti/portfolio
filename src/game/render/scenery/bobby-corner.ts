@@ -27,9 +27,12 @@ export function bobbyCorner(stage: Stage) {
 
   // cushion: squashed and sunk in the middle, the front of its rim over his feet
   const cushion = new THREE.TorusGeometry(0.78, 0.27, 16, 56).rotateX(Math.PI / 2).scale(1, 0.78, 0.9);
+  cushion.userData.keep = true;
   near.add(cushion, CLOTH, { x: bx, y: by + 0.21, z: -0.05 });
   near.add(new THREE.CylinderGeometry(0.8, 0.86, 0.24, 40), CLOTH, { x: bx, y: by + 0.12, z: -0.05 });
-  near.add(new THREE.TorusGeometry(1.035, 0.018, 6, 56).rotateX(Math.PI / 2).scale(1, 1, 0.9), SEAM, { x: bx, y: by + 0.2, z: -0.05 });
+  const seam = new THREE.TorusGeometry(1.035, 0.018, 6, 56).rotateX(Math.PI / 2).scale(1, 1, 0.9);
+  seam.userData.keep = true;
+  near.add(seam, SEAM, { x: bx, y: by + 0.2, z: -0.05 });
 
   // the bowl, empty
   const profile = [[0.02, 0.05], [0.3, 0.05], [0.4, BOWL.h], [0.44, BOWL.h], [0.36, 0], [0.02, 0]].map(([x, y]) => new THREE.Vector2(x, y));

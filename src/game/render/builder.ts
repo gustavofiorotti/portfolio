@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { recut, sidesFor, type Detail } from "./detail";
 
 /** How a surface reads: `glow` adds its own colour, `shine` is a worn reflection, `wear` its stains. */
 export type Paint = { color: string; glow?: number; shine?: number; wear?: number };
@@ -25,7 +26,7 @@ export function roundRect(w: number, h: number, r: number): THREE.Shape {
   return s;
 }
 
-type Part = { position: Float32Array; normal: Float32Array; index: ArrayLike<number> | null; paint: number[]; middle: number };
+type Part = { position: Float32Array; normal: Float32Array; index: ArrayLike<number> | null; paint: number[]; middle: number; level: number };
 
 /** `glow` is stored in a byte: this is the brightest one. The shader undoes it (world-material.ts). */
 export const MAX_GLOW = 2;
@@ -59,7 +60,7 @@ export class Builder {
   private parts: Part[] = [];
 
   /** `lift`: everything is drawn this much higher than asked. */
-  constructor(private readonly lift = 0) {}
+  constructor(private readonly lift = 0, private readonly detail: Detail = "full") {}
 
   /** Puts raw arrays in place. They are copied, never kept. */
   private put(position: ArrayLike<number>, normal: ArrayLike<number>, index: ArrayLike<number> | null, paint: Paint, place: Place): this {
@@ -69,12 +70,15 @@ export class Builder {
     const n = flat.setFromMatrix4(matrix).elements;
     const count = position.length;
     const p = new Float32Array(count), q = new Float32Array(count);
-    let low = Infinity, high = -Infinity;
+    let low = Infinity, high = -Infinity, bottom = Infinity, top = -Infinity;
     for (let i = 0; i < count; i += 3) {
       const a = position[i], b = position[i + 1], c = position[i + 2];
       const px = m[0] * a + m[4] * b + m[8] * c + m[12];
       p[i] = px;
-      p[i + 1] = m[1] * a + m[5] * b + m[9] * c + m[13];
+      const py = m[1] * a + m[5] * b + m[9] * c + m[13];
+      p[i + 1] = py;
+      if (py < bottom) bottom = py;
+      if (py > top) top = py;
       p[i + 2] = m[2] * a + m[6] * b + m[10] * c + m[14];
       if (px < low) low = px;
       if (px > high) high = px;
@@ -87,13 +91,14 @@ export class Builder {
     // square roots: a byte is too coarse for the dark end otherwise
     const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
     this.parts.push({
-      position: p, normal: q, index, middle: (low + high) / 2,
+      position: p, normal: q, index, middle: (low + high) / 2, level: (bottom + top) / 2,
       paint: [byte(Math.sqrt(tint.r)), byte(Math.sqrt(tint.g)), byte(Math.sqrt(tint.b)), byte((paint.glow ?? 0) / MAX_GLOW), byte(paint.shine ?? 0), byte(paint.wear ?? 0.6)],
     });
     return this;
   }
 
-  add(source: THREE.BufferGeometry, paint: Paint, place: Place = {}): this {
+  add(shape: THREE.BufferGeometry, paint: Paint, place: Place = {}): this {
+    const source = recut(shape, place.s ?? 1, this.detail);
     this.put(source.attributes.position.array, source.attributes.normal.array, source.index?.array ?? null, paint, place);
     source.dispose();
     return this;
@@ -112,8 +117,11 @@ export class Builder {
 
   /** A slab with rounded corners and a soft edge, facing the camera, centered. */
   slab(w: number, h: number, d: number, r: number, paint: Paint, place: Place): this {
-    const b = Math.min(0.035, d / 4);
-    const edge = corners(w - b * 2, h - b * 2, r, Math.min(w, h) * (place.s ?? 1) > 0.5 ? 4 : 2);
+    const across = Math.min(w, h) * (place.s ?? 1);
+    // on a phone the soft edge of a small thing, or of one in the haze, is thinner than a pixel
+    const hard = this.detail === "far" || (this.detail === "near" && across < 0.45);
+    const b = hard ? 0 : Math.min(0.035, d / 4);
+    const edge = corners(w - b * 2, h - b * 2, r, this.detail === "full" ? (across > 0.5 ? 4 : 2) : Math.ceil(sidesFor(Math.min(r, w / 2, h / 2) * (place.s ?? 1), across > 0.5 ? 16 : 8, this.detail, 4) / 4));
     const n = edge.length;
     const p: number[] = [], q: number[] = [], index: number[] = [];
     const ring = (out: number, z: number, side: number, front: number) => {
@@ -123,12 +131,14 @@ export class Builder {
       }
     };
     ring(0, d / 2, 0, 1); // face
-    ring(0, d / 2, 0.6, 0.8); // soft edge
-    ring(b, d / 2 - b, 0.8, 0.6);
+    if (!hard) {
+      ring(0, d / 2, 0.6, 0.8); // soft edge
+      ring(b, d / 2 - b, 0.8, 0.6);
+    }
     ring(b, d / 2 - b, 1, 0); // side
     ring(b, -d / 2, 1, 0);
     for (let i = 1; i < n - 1; i++) index.push(0, i, i + 1);
-    for (const at of [n, n * 3]) for (let i = 0; i < n; i++) {
+    for (const at of hard ? [n] : [n, n * 3]) for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       index.push(at + i, at + n + i, at + j, at + j, at + n + i, at + n + j);
     }
@@ -137,7 +147,7 @@ export class Builder {
 
   /** A solid drawn flat and given depth: letters, brackets. */
   extrude(shape: THREE.Shape | THREE.Shape[], depth: number, paint: Paint, place: Place): this {
-    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 16 });
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: this.detail === "full" ? 16 : 7 });
     g.translate(0, 0, -depth / 2);
     return this.add(g, paint, place);
   }
@@ -154,18 +164,18 @@ export class Builder {
       const t = i / 5;
       return new THREE.Vector3().lerpVectors(from, to, t).setY(THREE.MathUtils.lerp(from.y, to.y, t) - sag * 4 * t * (1 - t));
     });
-    return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, r, 5), paint);
+    return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, r, this.detail === "full" || r >= 0.06 ? 5 : this.detail === "near" ? 4 : 3), paint);
   }
 
   get empty() {
     return this.parts.length === 0;
   }
 
-  /** Like `build`, in one geometry per `width` meters of x: what is out of view is then not drawn. */
-  buildAlong(width: number): THREE.BufferGeometry[] {
-    const slots = new Map<number, Part[]>();
+  /** Like `build`, in one geometry per `width` meters of x (and `height` of y): what is out of view is then not drawn. */
+  buildAlong(width: number, height = Infinity): THREE.BufferGeometry[] {
+    const slots = new Map<string, Part[]>();
     for (const p of this.parts) {
-      const n = Math.floor(p.middle / width);
+      const n = `${Math.floor(p.middle / width)} ${Math.floor(p.level / height)}`;
       const slot = slots.get(n);
       if (slot) slot.push(p);
       else slots.set(n, [p]);

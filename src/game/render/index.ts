@@ -32,8 +32,8 @@ import { watcherEyes } from "./watchers";
 import { backdrop, worldMaterial } from "./world-material";
 
 const QUALITY = {
-  low: { steps: 6, shadow: 1024, gufi: 2200, bobby: 2200, hand: 260, motes: 70 },
-  high: { steps: 9, shadow: 2048, gufi: 3600, bobby: 4200, hand: 500, motes: 160 },
+  low: { light: true, steps: 6, shadow: 1024, gufi: 2200, bobby: 2200, hand: 260, motes: 70 },
+  high: { light: false, steps: 9, shadow: 2048, gufi: 3600, bobby: 4200, hand: 500, motes: 160 },
 };
 
 const EMBER = new THREE.Color("#ff8a3a");
@@ -67,7 +67,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const world = worldMaterial(air, q.steps);
   const wall = backdrop(air, q.steps);
   const chalk = outlineMaterial(air);
-  const scenery = buildScenery(level, world, chalk);
+  const scenery = buildScenery(level, world, chalk, q.light);
   const boxes = new Boxes(level, world);
   const tokens = new Tokens(level, world, air);
   const meal = new Meal(new THREE.Vector3(level.bobby.x + BOWL.dx, level.bobby.y, BOWL.z), level.tokens.length, world);
@@ -83,15 +83,16 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const cable = new Cable(level, air);
   const pageSwitch = new PageSwitch(level, world, air);
   const cursors = new Cursors(level, world);
-  const drafts = new Drafts(level, air, Math.round(q.bobby * 0.45));
+  const drafts = new Drafts(level, air, Math.round(q.bobby * 0.45), q.light);
   const dust = motes(air, q.motes);
-  const front = foreground(level, air);
+  const hanging = foreground(level, air);
+  const front = hanging.mesh;
   let eyes: ReturnType<typeof watcherEyes> | null = null;
   let over = false;
   let returning: THREE.Vector3 | null = null;
   // the same two characters as on the site, colours and eyes included
-  const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
-  const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
+  const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55, light: q.light });
+  const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, light: q.light });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
   scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
@@ -398,6 +399,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         view.height = lerp(rig.height * (1 + back.travel * 0.9), 6.6, back.rise);
       }
       aim(camera, view, time, still);
+      // all his fur, for nothing, through the whole way to him
+      bobby.group.visible = !q.light || Math.abs(bobby.group.position.x - view.x) < (view.height * camera.aspect) / 2 + 8;
+      if (q.light) hanging.only(view.x - (view.height * camera.aspect) / 2 - 2, view.x + (view.height * camera.aspect) / 2 + 2);
       front.visible = !arriving;
       if (arriving) hang(arriving.from, arriving.seconds);
       front3.copy(gufi.center).project(camera);

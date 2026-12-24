@@ -1,4 +1,4 @@
-import type { Theme } from "../../core/types";
+import type { Solid, Theme } from "../../core/types";
 import type { Paint } from "../builder";
 import { inside, type Stage } from "./shared";
 
@@ -12,6 +12,25 @@ const FLOORS: Record<Theme, { top: Paint; mass: string; tile: [number, number]; 
 /** Depth rows of the floor: it runs well behind the play plane and ends a little in front of it. */
 const ROWS: [number, number][] = [[2.3, 0.75], [0.7, -1.1], [-1.15, -3.2], [-3.25, -6]];
 
+const THIN = 7;
+/** Past the bottom of the widest view, from the highest floor to the lowest. */
+const DEEP = 34;
+
+/** What a floor stands on, as [from, to, depth]: solid all the way down, but only a roof where there is a way underneath. */
+export function massUnder(solids: Solid[], top: number, from: number, to: number): [number, number, number][] {
+  const below = solids.filter((o) => o.y + o.h < top - THIN + 0.1 && o.x < to && o.x + o.w > from);
+  const cuts = [...new Set([from, to, ...below.flatMap((o) => [o.x, o.x + o.w])])].filter((x) => x >= from && x <= to).sort((a, b) => a - b);
+  const out: [number, number, number][] = [];
+  cuts.slice(1).forEach((end, i) => {
+    const middle = (cuts[i] + end) / 2;
+    const depth = below.some((o) => middle > o.x && middle < o.x + o.w) ? THIN : DEEP;
+    const last = out.at(-1);
+    if (last && last[2] === depth) last[1] = end;
+    else out.push([cuts[i], end, depth]);
+  });
+  return out;
+}
+
 /** The ground: worn plates over a dark mass, slightly uneven, never above the collision height. */
 export function ground({ level, section, near, rnd }: Stage) {
   const f = FLOORS[section.theme];
@@ -21,7 +40,7 @@ export function ground({ level, section, near, rnd }: Stage) {
     const to = Math.min(s.x + s.w, section.toX);
     if (to - from < 0.01) continue;
     const top = s.y + s.h;
-    near.block(from, top - 7, -1.9, to - from, 6.9, 8.2, { color: f.mass, wear: 0.8 });
+    for (const [x, end, depth] of massUnder(level.solids, top, from, to)) near.block(x, top - depth, -1.9, end - x, depth - 0.1, 8.2, { color: f.mass, wear: 0.8 });
     for (const [front, back] of ROWS) {
       let x = from;
       while (x < to - 0.01) {

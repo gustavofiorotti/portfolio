@@ -132,9 +132,10 @@
   touch-action: none;
   transition: background 0.15s ease, scale 0.15s ease;
 }
-/* the lesson, where the buttons already are */
-.game-key[data-hint] { position: relative; border-color: #ffc37a; color: #ffdcae; }
-.game-key[data-hint]::after { content: attr(data-hint); position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; color: #ececee; font-size: 14px; font-weight: 600; white-space: nowrap; }
+/* the lesson, where the buttons already are: written inside them, because above them is where he stands */
+.game-key[data-hint] { align-content: center; row-gap: 1px; border-color: #ffc37a; background: rgb(30 27 24 / 0.82); color: #ffdcae; }
+.game-key[data-hint] svg { width: 18px; height: 18px; }
+.game-key[data-hint]::after { content: attr(data-hint); font-size: 12px; font-weight: 600; line-height: 14px; white-space: nowrap; }
 .game-key[data-on="true"] { background: rgb(120 120 128 / 0.6); scale: 0.94; }
 @media (pointer: coarse) {
   .game-pad { display: flex; }

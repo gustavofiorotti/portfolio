@@ -317,7 +317,7 @@
     "unmute": "Unmute",
     "leftHint": "Left arrow or A: go back",
     "rightHint": "Right arrow or D: walk",
-    "doLeft": "Go back",
+    "doLeft": "Back",
     "doRight": "Walk",
     "jumpHint": "Space, W or the up arrow to jump",
     "dinner": "{tokens, plural, =0 {} one {And he had the token you found for dinner.} other {And he had the {tokens} tokens you found for dinner.}}",

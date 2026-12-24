@@ -33,6 +33,11 @@ export const EAT_TIME = 3;
 export const RELIGHT_AT = 4.5;
 export const RELIGHT_TIME = 7;
 export const BOBBY_REACH = 1.6;
+/** Beside Bobby, touching his fur; and how high one has to jump to pass over him. */
+export const BOBBY_BESIDE = 1.25;
+export const BOBBY_TALL = 2;
+/** Boxes farther than this from Gufi do not move: nothing can have touched them. */
+export const AWAKE = 45;
 export const TOKEN_REACH = 0.75;
 export const HAPPY_TIME = 0.8;
 export const CRUMBLE_SHAKE = 0.45;

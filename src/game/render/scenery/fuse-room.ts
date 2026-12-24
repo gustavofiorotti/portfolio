@@ -50,13 +50,13 @@ export function fuseRoom(stage: Stage): Glow[] {
     }
     if (hangs(level, s)) {
       // a busbar platform hung from the ceiling
-      near.block(s.x, s.y, -0.4, s.w, s.h, 2.5, STEEL);
+      near.block(s.x, s.y, -0.4, s.w, s.h - 0.04, 2.5, STEEL); // never level with its lid: the two would flicker
       near.block(s.x - 0.04, s.y + s.h - 0.07, -0.4, s.w + 0.08, 0.07, 2.6, BRASS);
       for (const x of [s.x + 0.2, s.x + s.w - 0.2]) near.cable([x, s.y + s.h, -1.3], [x, ceiling, -1.3], 0, 0.05, DARK, 2);
       return;
     }
     // breaker cabinets, a row of toggles on the front
-    near.block(s.x, s.y, -0.4, s.w, s.h, 2.6, STEEL);
+    near.block(s.x, s.y, -0.4, s.w, s.h - 0.04, 2.6, STEEL);
     near.block(s.x - 0.03, s.y + s.h - 0.08, -0.4, s.w + 0.06, 0.08, 2.7, BRASS);
     const n = Math.max(1, Math.floor(s.w / 0.55));
     for (let i = 0; i < n; i++) {

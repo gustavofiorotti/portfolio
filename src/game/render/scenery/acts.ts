@@ -86,7 +86,8 @@ const LIT: Paint = { color: "#6fe08a", glow: 1.1, wear: 0 };
 /** One tower he walks on: a week to a floor, a day to a window, and the ones still lit close under the roof. */
 export function tower(set: Builder, s: { x: number; y: number; w: number; h: number }, rnd: Stage["rnd"]) {
   const face = 0.42, top = s.y + s.h, deep = 14;
-  set.block(s.x, top - deep, face - 1.3, s.w, deep, 2.6, DARK);
+  // under the lid, never level with it: two faces at one height flicker like a torn shadow
+  set.block(s.x, top - deep, face - 1.3, s.w, deep - 0.1, 2.6, DARK);
   set.block(s.x - 0.05, top - 0.14, face - 1.3, s.w + 0.1, 0.14, 2.72, ROOF);
   const n = Math.max(3, Math.round(s.w / 0.52)), cell = (s.w - 0.16) / n;
   for (let row = 0; row * cell < deep - 1; row++) for (let i = 0; i < n; i++) {

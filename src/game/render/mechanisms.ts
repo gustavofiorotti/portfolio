@@ -3,6 +3,7 @@ import type { GameView, LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
 import { Rebirth } from "./rebirth";
+import { plated } from "./scenery/panels";
 import type { Puffs } from "./particles";
 import { halo } from "./props";
 import { random } from "./random";
@@ -116,8 +117,13 @@ export class Doors {
       const f = new Builder();
       f.block(d.x - 0.22, d.y, -1.85, d.w + 0.44, d.sinks ? d.h : d.h * 2 + 0.3, 0.3, STEEL);
       // one that goes down leaves nothing over the floor above
-      if (!d.sinks) f.block(d.x - 0.16, top + 0.02, 1.02, d.w + 0.32, d.h + 0.28, 0.12, STEEL);
-      if (!d.sinks) f.block(d.x - 0.3, top, -0.4, d.w + 0.6, 0.2, 3.1, STEEL);
+      if (!d.sinks) {
+        f.block(d.x - 0.16, top + 0.02, 1.02, d.w + 0.32, d.h + 0.28, 0.12, DARK);
+        plated(f, { x: d.x - 0.16, y: top + 0.2, w: d.w + 0.32, h: d.h + 0.1 }, 1.08, random(Math.round(d.x) + 5));
+        f.block(d.x - 0.3, top, -0.4, d.w + 0.6, 0.2, 3.1, STEEL);
+        f.block(d.x - 0.32, top + 0.17, -0.4, d.w + 0.64, 0.05, 3.14, BRASS);
+        f.block(d.x - 0.24, top + d.h + 0.26, -0.4, d.w + 0.48, 0.1, 3.1, BRASS);
+      }
       const frame = new THREE.Mesh(f.build(), world);
       frame.layers.enable(CASTS);
       this.group.add(leaf, frame);

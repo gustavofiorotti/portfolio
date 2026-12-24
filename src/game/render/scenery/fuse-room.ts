@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { Builder, Paint } from "../builder";
 import { solidsOf } from "./ground";
+import { random } from "../random";
 import { ACT_BACKS } from "./acts";
+import { panelled, TALL } from "./panels";
 import { hangs, type Stage } from "./shared";
 import { wires } from "./under-page";
 
@@ -37,8 +39,14 @@ export function fuseRoom(stage: Stage): Glow[] {
   const { near, far, section, rnd, level, floorAt } = stage;
   const { fromX, toX } = section;
   const glows: Glow[] = [];
+  // its own dice: the rest of the room stays as it was
+  const plates = random(Math.round(fromX) + 71);
 
   solidsOf(stage, (s) => {
+    if (s.h > TALL) {
+      panelled(near, s, plates);
+      return;
+    }
     if (hangs(level, s)) {
       // a busbar platform hung from the ceiling
       near.block(s.x, s.y, -0.4, s.w, s.h, 2.5, STEEL);

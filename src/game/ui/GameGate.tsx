@@ -42,7 +42,7 @@ export function GameGate() {
     if (needsTouch()) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows
       setAsking(true);
-      whenTouched(() => setAsking(false));
+      return whenTouched(() => setAsking(false));
     }
     if (value === null || value.startsWith("abertura")) return;
     setCheckpoint(Math.max(0, Math.floor(Number(value)) || 0));

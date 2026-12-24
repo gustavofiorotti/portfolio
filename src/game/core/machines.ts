@@ -1,5 +1,5 @@
 import { createLifts, liftRect, stepLifts, type LiftState, type Ride } from "./lifts";
-import { overlaps } from "./physics";
+import { EPS, overlaps } from "./physics";
 import * as T from "./tuning";
 import type { Chase, Door, Fan, GameView, LevelData, Rect, Roller } from "./types";
 
@@ -128,10 +128,10 @@ const blows = (level: LevelData, m: Machines, f: Fan, time: number) => (f.plate 
 export const inFan = (level: LevelData, m: Machines, time: number, body: Rect) =>
   level.fans.some((f) => overlaps(body, f) && blows(level, m, f, time));
 
-/** How high the wind under a box takes it, or null: it has to have most of itself in there. */
+/** How high the wind under a box takes it, or null: all of it has to be in there, or it would catch on the edge of a floor beside the wind. */
 export function windUnder(level: LevelData, m: Machines, time: number, box: Rect): number | null {
-  const x = box.x + box.w / 2;
-  const f = level.fans.find((o) => x > o.x && x < o.x + o.w && box.y <= o.y + o.h && box.y + box.h > o.y && blows(level, m, o, time));
+  const inside = (o: Fan) => box.x >= o.x - EPS && box.x + box.w <= o.x + o.w + EPS;
+  const f = level.fans.find((o) => inside(o) && box.y <= o.y + o.h && box.y + box.h > o.y && blows(level, m, o, time));
   return f ? f.y + f.h : null;
 }
 

@@ -277,11 +277,14 @@ export function MascotStage() {
   // ?jogo=abertura: straight to the opening, to review it
   useEffect(() => {
     if (!shown || reviewed || !new URLSearchParams(location.search).get("jogo")?.startsWith("abertura")) return;
-    reviewed = true;
+    const open = () => {
+      reviewed = true;
+      blowUp();
+    };
     preloadGame();
     // no browser lets a page make a sound before a click: the link waits for one (GameGate asks for it)
-    if (navigator.userActivation?.hasBeenActive === false) return whenTouched(blowUp);
-    blowUp();
+    if (navigator.userActivation?.hasBeenActive === false) return whenTouched(open);
+    open();
   }, [shown, blowUp]);
 
   const label = dark ? t("turnOn") : t("turnOff");

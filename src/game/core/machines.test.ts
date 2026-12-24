@@ -299,6 +299,17 @@ describe("a key that comes back up by itself", () => {
     expect(sim.boxes[0].y).toBe(0);
     expect(sim.view.gufi.y).toBeCloseTo(1.2, 1);
   });
+  it("a box on its way up catches him as he comes down on it, from any height", () => {
+    for (let y = 1.5; y < 5; y += 0.07) {
+      const sim = pressed();
+      Object.assign(sim.view.gufi, { x: 7, y, vy: -6, grounded: false });
+      for (let i = 0; i < 90; i++) {
+        step(sim, NO_INPUT);
+        expect(sim.view.gufi.y, `from ${y.toFixed(2)}, step ${i}`).toBeGreaterThan(sim.boxes[0].y + 1.2 - 0.001);
+      }
+      expect(sim.view.gufi.grounded).toBe(true);
+    }
+  });
   it("a box that comes down on him stays on his head", () => {
     const sim = createSim(flat({ boxes: [{ id: "b", x: -0.6, y: 3, w: 1.2, h: 1.2 }] }));
     run(sim, NO_INPUT, 2);

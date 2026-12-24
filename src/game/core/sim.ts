@@ -212,9 +212,12 @@ function moveBoxes(sim: Sim) {
     // coming down it rests on his head; going up it takes along whoever is on top
     const under = wanted < 0 && !overlaps(body, box) ? [body] : [];
     const rides = wanted > 0 && isOn(body, box);
+    const over = wanted > 0 && body.y >= box.y + box.h;
     const moved = sweep(box, "y", wanted, [...solids, ...others, ...under]);
     box.y += moved;
     if (rides) sim.view.gufi.y += sweep(body, "y", moved, [...solids, ...others]);
+    // on his way down to it as it came up: it meets him, or he would fall through it
+    else if (over && overlaps(body, box)) sim.view.gufi.y += sweep(body, "y", box.y + box.h - body.y, [...solids, ...others]);
     if (moved !== wanted) box.vy = 0;
     if (box.y < T.FALL_LIMIT) Object.assign(box, sim.level.boxes[i], { vy: 0 });
   });

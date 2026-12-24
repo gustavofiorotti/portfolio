@@ -49,13 +49,15 @@ export const preloadGame = () => {
 /** ?jogo=abertura, opened from a link: nobody has touched the page yet, so it would play in silence. */
 export const needsTouch = () => new URLSearchParams(location.search).get("jogo")?.startsWith("abertura") === true && navigator.userActivation?.hasBeenActive === false;
 
-export function whenTouched(then: () => void) {
+/** Returns how to stop waiting. */
+export function whenTouched(then: () => void): () => void {
   const stop = new AbortController();
   const go = () => {
     stop.abort();
     then();
   };
   for (const e of ["click", "keyup"]) window.addEventListener(e, go, { signal: stop.signal });
+  return () => stop.abort();
 }
 
 const subscribe = (l: () => void) => {

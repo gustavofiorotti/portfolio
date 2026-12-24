@@ -142,6 +142,8 @@ function createRun(desk: Stage, level: LevelData) {
 
   let mixed: { view: GameView; at: number } | null = null;
   let quietUntil = 0;
+  /** The sounds of the last time he was caught, on a channel of their own: he can be back before they are over. */
+  let death: { until: number; ends: GainNode[] } | null = null;
   let emptyUntil = 0;
   let aloneAt = Infinity;
   const place = { size: 1 };
@@ -173,11 +175,25 @@ function createRun(desk: Stage, level: LevelData) {
       case "land": foley.land(s, his(1.15, 0.2), at, e.floor, e.speed); break;
       case "boxLand": far(e, (o) => foley.boxLand(s, o, at, e.speed)); break;
       case "token": music.token(s, spot(s, { pan: sideOf(e.x - g.x), room: 0.5 }), at, e.count); break;
-      case "caught":
-        deaths[e.fate](s, his(0.85, 0.35), at);
-        quietUntil = at + DEAD_TIME[e.fate] + 0.2;
+      case "caught": {
+        death?.ends.forEach((n) => n.disconnect());
+        const ends = [ctx.createGain(), ctx.createGain()];
+        const own: Stage = { ...s, dry: ends[0], wet: ends[1] };
+        ends[0].connect(dry);
+        ends[1].connect(wet);
+        death = { until: at + DEAD_TIME[e.fate], ends };
+        deaths[e.fate](own, spot(own, { gain: 0.85, room: 0.35 }), at);
+        quietUntil = death.until + 0.2;
         break;
-      case "back": voices.back(s, his(0.8, 0.3), at); break;
+      }
+      case "back":
+        // he hurried back: what was still to come of it is not heard, and the place comes back with him
+        if (death && at < death.until - 0.1) {
+          death.ends.forEach((n) => n.gain.setTargetAtTime(0, at, 0.04));
+          quietUntil = emptyUntil;
+        }
+        voices.back(s, his(0.8, 0.3), at);
+        break;
       case "light": electric.lightUp(s, his(0.9, 0.5), at); break;
       case "charge": far(e, (o) => electric.charge(s, o, at, e.tall, CHARGE)); break;
       case "zap": far(e, (o) => electric.zap(s, o, at, e.tall), 0.8); break;

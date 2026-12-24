@@ -1,6 +1,6 @@
 import type { Rect } from "./types";
 
-const EPS = 1e-6;
+export const EPS = 1e-6;
 
 export const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w - EPS && a.x + a.w > b.x + EPS && a.y < b.y + b.h - EPS && a.y + a.h > b.y + EPS;

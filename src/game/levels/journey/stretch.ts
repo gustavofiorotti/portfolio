@@ -5,6 +5,8 @@ export const DEPTH = 6;
 /** One piece of the way, measured from its own left edge (x = 0). `join` puts them side by side. */
 export type Stretch = Partial<Omit<LevelData, "width" | "sections" | "start" | "bobby">> & {
   width: number;
+  /** Room before its own zero, for what lies behind where he comes in. */
+  lead?: number;
   /** How much higher the way leaves than it came in: everything after it stands on that. */
   rise?: number;
   solids: Solid[];
@@ -21,8 +23,17 @@ export const wall = (from: number, to: number, top: number, floor = 0): Solid =>
 
 const shift = <T extends { x: number; y: number }>(items: T[] | undefined, by: number, up: number): T[] => (items ?? []).map((i) => ({ ...i, x: i.x + by, y: i.y + up }));
 
-/** The height each stretch starts at. */
-export const basesOf = (stretches: Stretch[]) => stretches.map((_, i) => stretches.slice(0, i).reduce((sum, s) => sum + (s.rise ?? 0), 0));
+/** Where the zero of each stretch falls in the whole level. */
+export function originsOf(stretches: Stretch[]) {
+  let x = 0;
+  let y = 0;
+  return stretches.map((s) => {
+    const origin = { x: x + (s.lead ?? 0), y };
+    x = origin.x + s.width;
+    y += s.rise ?? 0;
+    return origin;
+  });
+}
 
 /** Floors that touch at the same height become one, so the seam between two stretches is not an edge. */
 function mergeFloors(solids: Solid[]): Solid[] {
@@ -52,20 +63,21 @@ export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bo
     width: 0, ...ends, sections: [], solids: [], hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [],
     fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [], checkpoints: [],
   };
-  const bases = basesOf(stretches);
+  const origins = originsOf(stretches);
   for (const [i, s] of stretches.entries()) {
-    const by = level.width;
-    const up = bases[i];
+    const { x: by, y: up } = origins[i];
+    const fromX = level.width;
     for (const key of LISTS) (level[key] as { x: number; y: number }[]).push(...shift(s[key] as { x: number; y: number }[] | undefined, by, up));
     level.rollers.push(...(s.rollers ?? []).map((r) => ({ ...r, y: r.y + up, fromX: r.fromX + by, toX: r.toX + by })));
     level.lifts.push(...(s.lifts ?? []).map((l) => ({ ...l, x: l.x + by, y: l.y + up, toX: l.toX + by, toY: l.toY + up })));
     level.chases.push(...(s.chases ?? []).map((c) => ({ ...c, triggerX: c.triggerX + by, startX: c.startX + by, endX: c.endX + by })));
-    level.width += s.width;
-    level.sections.push({ ...s.section, fromX: by, toX: level.width });
+    level.width = by + s.width;
+    level.sections.push({ ...s.section, fromX, toX: level.width });
   }
   level.solids = mergeFloors(level.solids);
   level.hazards.push(...pits(level.solids));
-  // Bobby is given from the start of the last stretch
-  level.bobby = { y: ends.bobby.y + bases[bases.length - 1], x: ends.bobby.x + level.width - stretches[stretches.length - 1].width };
+  // he is given from the start of the first stretch, and Bobby from the start of the last
+  level.start = { x: ends.start.x + origins[0].x, y: ends.start.y };
+  level.bobby = { y: ends.bobby.y + origins[origins.length - 1].y, x: ends.bobby.x + level.width - stretches[stretches.length - 1].width };
   return level;
 }

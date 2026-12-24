@@ -20,10 +20,8 @@ function crate(w: number, h: number): THREE.BufferGeometry {
   b.block(w * 0.4, h - 0.004, 0, w * 0.2, 0.02, d - 0.02, TAPE);
   b.block(w * 0.4, h * 0.68, d / 2 + 0.004, w * 0.2, h * 0.32, 0.014, TAPE);
   for (const x of [0.02, w - 0.09]) b.block(x, 0.03, d / 2 + 0.002, 0.07, h - 0.06, 0.012, EDGE);
-  // a printed kibble mark: bowl and three grains
-  const z = d / 2 + 0.008;
-  b.slab(w * 0.3, h * 0.11, 0.012, h * 0.05, PRINT, { x: w * 0.3, y: h * 0.24, z });
-  for (const i of [-1, 0, 1]) b.add(new THREE.CylinderGeometry(w * 0.036, w * 0.036, 0.012, 12), PRINT, { x: w * 0.3 + i * w * 0.095, y: h * (i ? 0.37 : 0.42), z, rx: Math.PI / 2 });
+  // what was in it, printed
+  starMark(b, w * 0.15, PRINT, { x: w * 0.3, y: h * 0.3, z: d / 2 + 0.004 });
   return b.build();
 }
 
@@ -148,6 +146,12 @@ function star(): THREE.BufferGeometry {
   for (let i = 0; i < ARMS; i++) b.extrude(arm, 0.07, CLAY, { rz: (i / ARMS) * Math.PI * 2 });
   b.cylinder(0.06, 0.13, CLAY, { rx: Math.PI / 2 }, 0.06, 16);
   return b.build();
+}
+
+/** The token's star as a printed or pressed mark, `r` tall from its heart, on something facing us. */
+export function starMark(b: Builder, r: number, paint: Paint, at: { x: number; y: number; z: number; rx?: number }, turn = 0) {
+  const arm = new THREE.Shape([...ARM, ...ARM.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => new THREE.Vector2(x, y)));
+  for (let i = 0; i < ARMS; i++) b.extrude(arm, 0.05, paint, { ...at, rz: turn + (i / ARMS) * Math.PI * 2, s: r });
 }
 
 const TAKE = 0.55; // seconds a taken token flies to Gufi

@@ -1,43 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { createSim } from "../core/sim";
-import { FIRST_LEVEL } from "../levels/first";
+import { flat } from "../core/test-level";
 import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { moodAt, newMood, sectionsAt } from "./themes";
 
 const DT = 1 / 60;
-const gufi = (x: number, y = 0, grounded = true) => ({ ...createSim(FIRST_LEVEL).view.gufi, x, y, grounded });
+const LEVEL = flat();
+const gufi = (x: number, y = 0, grounded = true) => ({ ...createSim(LEVEL).view.gufi, x, y, grounded });
 
 describe("game camera", () => {
   it("does not climb with a jump, and follows a new floor", () => {
     const rig = newRig();
-    follow(rig, gufi(20), FIRST_LEVEL, 16 / 9, 1, DT, true);
-    for (let i = 0; i < 30; i++) follow(rig, gufi(20, 1.5, false), FIRST_LEVEL, 16 / 9, 1, DT, false);
+    follow(rig, gufi(20), LEVEL, 16 / 9, 1, DT, true);
+    for (let i = 0; i < 30; i++) follow(rig, gufi(20, 1.5, false), LEVEL, 16 / 9, 1, DT, false);
     expect(rig.y).toBeCloseTo(0, 3);
-    for (let i = 0; i < 200; i++) follow(rig, gufi(20, 1.5), FIRST_LEVEL, 16 / 9, 1, DT, false);
+    for (let i = 0; i < 200; i++) follow(rig, gufi(20, 1.5), LEVEL, 16 / 9, 1, DT, false);
     expect(rig.y).toBeCloseTo(1.5, 1);
   });
 
   it("keeps him in the picture when the wind carries him far up", () => {
     const rig = newRig();
-    follow(rig, gufi(20), FIRST_LEVEL, 16 / 9, 1, DT, true);
+    follow(rig, gufi(20), LEVEL, 16 / 9, 1, DT, true);
     for (let y = 0; y < 14; y += 8 * DT) {
-      follow(rig, { ...gufi(20, y, false), vy: 8 }, FIRST_LEVEL, 16 / 9, 1, DT, false);
+      follow(rig, { ...gufi(20, y, false), vy: 8 }, LEVEL, 16 / 9, 1, DT, false);
       expect(y + 1).toBeLessThan(rig.y + rig.offset + rig.height / 2);
     }
   });
 
   it("cuts on a respawn instead of travelling", () => {
     const rig = newRig();
-    follow(rig, gufi(70), FIRST_LEVEL, 16 / 9, 1, DT, true);
-    follow(rig, gufi(24), FIRST_LEVEL, 16 / 9, 1, DT, true);
+    follow(rig, gufi(70), LEVEL, 16 / 9, 1, DT, true);
+    follow(rig, gufi(24), LEVEL, 16 / 9, 1, DT, true);
     expect(Math.abs(rig.x - 24)).toBeLessThan(2);
   });
 
   it("keeps Gufi in view at both ends, on wide and narrow screens", () => {
     for (const aspect of [844 / 390, 16 / 9, 390 / 844]) {
-      for (const x of [0.5, FIRST_LEVEL.width - 1]) {
+      for (const x of [0.5, LEVEL.width - 1]) {
         const rig = newRig();
-        follow(rig, gufi(x), FIRST_LEVEL, aspect, 1, DT, true);
+        follow(rig, gufi(x), LEVEL, aspect, 1, DT, true);
         expect(Math.abs(rig.x - x)).toBeLessThan((rig.height * aspect) / 2);
       }
     }
@@ -46,10 +47,10 @@ describe("game camera", () => {
 
 describe("the air of each section", () => {
   it("changes without a step where two sections meet", () => {
-    let last = moodAt(FIRST_LEVEL.sections, 0, newMood()).density;
-    let shaft = moodAt(FIRST_LEVEL.sections, 0, newMood()).shaft;
-    for (let x = 0; x <= FIRST_LEVEL.width; x += 0.05) {
-      const m = moodAt(FIRST_LEVEL.sections, x, newMood());
+    let last = moodAt(LEVEL.sections, 0, newMood()).density;
+    let shaft = moodAt(LEVEL.sections, 0, newMood()).shaft;
+    for (let x = 0; x <= LEVEL.width; x += 0.05) {
+      const m = moodAt(LEVEL.sections, x, newMood());
       expect(Math.abs(m.density - last)).toBeLessThan(0.001);
       expect(Math.abs(m.shaft - shaft)).toBeLessThan(0.01);
       [last, shaft] = [m.density, m.shaft];
@@ -57,7 +58,7 @@ describe("the air of each section", () => {
   });
 
   it("holds the last section past the end of the level", () => {
-    expect(sectionsAt(FIRST_LEVEL.sections, 999).b.id).toBe("bobby-corner");
+    expect(sectionsAt(LEVEL.sections, 999).b.id).toBe("bobby-corner");
   });
 });
 

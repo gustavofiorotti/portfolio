@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_LEVEL } from "../levels/first";
 import { createSim, NO_INPUT, respawn, step, type Input, type Sim } from "./sim";
-import type { LevelData } from "./types";
+import { flat } from "./test-level";
 
 const RIGHT: Input = { ...NO_INPUT, right: true };
 const run = (sim: Sim, input: Input, seconds: number) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) step(sim, input);
 };
-const flat = (over: Partial<LevelData> = {}): LevelData => ({
-  ...FIRST_LEVEL,
-  solids: [{ x: -50, y: -6, w: 200, h: 6, kind: "ground" }],
-  hazards: [], boxes: [], tokens: [], checkpoints: [{ id: "s", x: 0, y: 0 }], start: { x: 0, y: 0 }, ...over,
-});
 
 describe("switch and phantoms", () => {
   const level = flat({

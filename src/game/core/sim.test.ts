@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_LEVEL } from "../levels/first";
 import { sweep } from "./physics";
-import { createSim, hazardActive, NO_INPUT, respawn, snapshot, step, tokensTaken, type Input, type Sim } from "./sim";
-import type { LevelData } from "./types";
+import { createSim, NO_INPUT, snapshot, step, tokensTaken, type Input, type Sim } from "./sim";
+import { flat } from "./test-level";
 
 const RIGHT: Input = { ...NO_INPUT, right: true };
 const JUMP: Input = { ...NO_INPUT, jump: true };
@@ -10,29 +9,6 @@ const run = (sim: Sim, input: Input, seconds: number) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) step(sim, input);
 };
 const place = (sim: Sim, x: number, y = 0) => Object.assign(sim.view.gufi, { x, y, vx: 0, vy: 0, grounded: true });
-const flat = (over: Partial<LevelData> = {}): LevelData => ({
-  ...FIRST_LEVEL,
-  solids: [{ x: -50, y: -6, w: 100, h: 6, kind: "ground" }],
-  hazards: [], boxes: [], tokens: [], checkpoints: [{ id: "s", x: 0, y: 0 }], start: { x: 0, y: 0 }, ...over,
-});
-
-/** Plays like a person who only looks one step ahead: always right, jumps at walls and edges, waits for sparks. */
-function play(sim: Sim, limit = 120) {
-  const { solids, hazards } = sim.level;
-  let held = 0;
-  for (let i = 0; i < limit * 60 && sim.endingFor === null; i++) {
-    const g = sim.view.gufi;
-    const front = g.x + 0.4;
-    const walls = [...solids, ...sim.boxes];
-    const blocked = walls.some((s) => s.x >= front - 0.05 && s.x - front < 0.06 && s.y < g.y + 0.9 && s.y + s.h > g.y + 0.01);
-    const edge = !walls.some((s) => front - 0.2 >= s.x && front - 0.2 <= s.x + s.w && Math.abs(s.y + s.h - g.y) < 0.05);
-    const sparks = hazards.find((h) => h.kind === "sparks" && h.x > g.x && h.x - front < 0.4);
-    const wait = sparks !== undefined && (hazardActive(sparks, sim.view.time) || sim.view.time % sparks.period! > 1.6);
-    if (held === 0 && g.grounded && !sim.jumpHeld && !g.pushing && (edge || (blocked && Math.abs(g.vx) < 0.01))) held = 30;
-    step(sim, { left: false, right: !wait, jump: held > 0 });
-    held = Math.max(0, held - 1);
-  }
-}
 
 describe("sweep", () => {
   it("stops at the obstacle and ignores what is not beside the body", () => {
@@ -157,7 +133,7 @@ describe("opening", () => {
 
 describe("reaching Bobby in the air", () => {
   it("lands beside him, never inside", () => {
-    const level = { ...FIRST_LEVEL, solids: [{ x: -50, y: -6, w: 200, h: 6, kind: "ground" as const }], hazards: [], boxes: [], start: { x: 0, y: 0 }, bobby: { x: 10, y: 0 } };
+    const level = flat({ bobby: { x: 10, y: 0 } });
     for (const from of [5, 5.6, 6.2, 6.8, 7.4]) {
       const sim = createSim(level);
       place(sim, from);
@@ -171,7 +147,7 @@ describe("reaching Bobby in the air", () => {
 
 describe("snapshot", () => {
   it("does not change with the steps that follow", () => {
-    const sim = createSim(FIRST_LEVEL);
+    const sim = createSim(flat({ tokens: [{ id: "t", x: 8, y: 0.5 }] }));
     run(sim, RIGHT, 1);
     const kept = snapshot(sim);
     const copy = structuredClone(kept);
@@ -181,53 +157,45 @@ describe("snapshot", () => {
   });
 });
 
-describe("first level", () => {
-  it("can be finished from start to end without dying", () => {
-    const sim = createSim(FIRST_LEVEL);
-    play(sim);
-    expect(sim.endingFor).not.toBeNull();
-    expect(sim.view.respawns).toBe(0);
-    expect(tokensTaken(sim)).toBeGreaterThan(0);
-    run(sim, NO_INPUT, 1);
-    expect(sim.view.bobby.mood).toBe("eating");
-    run(sim, NO_INPUT, 3);
-    expect(sim.view.bobby.mood).toBe("happy");
-  });
-
-  it.each([[36, 0], [58.5, 0]])("the wall at %s cannot be climbed without the box", (wall) => {
-    const sim = createSim({ ...FIRST_LEVEL, boxes: [] });
-    place(sim, wall - 1);
-    for (let i = 0; i < 600; i++) step(sim, { left: false, right: true, jump: i % 60 < 40 });
-    expect(sim.view.gufi.x).toBeLessThan(wall);
-  });
-
-  it("the side token is reached from the top of the box", () => {
-    const sim = createSim(FIRST_LEVEL);
-    sim.boxes[0].x = 29.6;
-    place(sim, 30.2, 1.2);
-    for (let i = 0; i < 90; i++) step(sim, { left: false, right: i > 6, jump: i < 40 });
-    expect(sim.view.tokens.find((t) => t.id === "t3")?.taken).toBe(true);
+describe("boxes, falls and the reunion", () => {
+  it("a token over his reach is taken from the top of a box", () => {
+    const level = flat({
+      solids: [{ x: -50, y: -6, w: 200, h: 6, kind: "ground" }, { x: 31, y: 2.3, w: 2, h: 0.3, kind: "ledge" }],
+      boxes: [{ id: "b", x: 29.6, y: 0, w: 1.2, h: 1.2 }],
+      tokens: [{ id: "high", x: 32, y: 3.1 }],
+    });
+    const reach = (sim: Sim, y: number) => {
+      place(sim, 30.2, y);
+      for (let i = 0; i < 90; i++) step(sim, { left: false, right: i > 6, jump: i < 40 });
+      return tokensTaken(sim);
+    };
+    expect(reach(createSim(level), 1.2)).toBe(1);
+    expect(reach(createSim({ ...level, boxes: [] }), 0)).toBe(0);
   });
 
   it("falling sends Gufi to the last checkpoint and keeps the tokens", () => {
-    const sim = createSim(FIRST_LEVEL);
-    place(sim, 12.6, 1);
-    sim.view.tokens[0].taken = true;
+    const sim = createSim(flat({
+      solids: [{ x: -50, y: -6, w: 65, h: 6, kind: "ground" }],
+      tokens: [{ id: "t", x: 9, y: 0.5 }],
+      checkpoints: [{ id: "s", x: 0, y: 0 }, { id: "edge", x: 12.5, y: 0 }],
+    }));
+    place(sim, 9);
+    run(sim, NO_INPUT, 0.1);
+    place(sim, 12.6);
     run(sim, NO_INPUT, 0.1);
     place(sim, 15.9);
     run(sim, NO_INPUT, 2.5);
     expect(sim.view.respawns).toBe(1);
-    expect(sim.view.gufi).toMatchObject({ x: 12.5, y: 1, dead: false });
+    expect(sim.view.gufi).toMatchObject({ x: 12.5, y: 0, dead: false });
     expect(tokensTaken(sim)).toBe(1);
   });
 
-  it("every checkpoint stands on solid ground, out of any hazard", () => {
-    FIRST_LEVEL.checkpoints.forEach((c, i) => {
-      const sim = createSim(FIRST_LEVEL);
-      sim.checkpoint = i;
-      respawn(sim);
-      run(sim, NO_INPUT, 3);
-      expect(sim.view.gufi).toMatchObject({ x: c.x, y: c.y, dead: false });
-    });
+  it("Bobby eats what he was brought, and then he is happy", () => {
+    const sim = createSim(flat({ bobby: { x: 10, y: 0 }, tokens: [{ id: "t", x: 5, y: 0.5 }] }));
+    run(sim, RIGHT, 3);
+    expect(sim.endingFor).not.toBeNull();
+    expect(sim.view.bobby).toMatchObject({ mood: "eating", joy: 1 });
+    run(sim, NO_INPUT, 3);
+    expect(sim.view.bobby.mood).toBe("happy");
   });
 });

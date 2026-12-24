@@ -437,7 +437,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (q.light) {
         const reach = (view.height * camera.aspect) / 2;
         // all his fur, for nothing, through the whole way to him (and from afar he is seen from further to the side)
-        bobby.group.visible = Math.abs(bobby.group.position.x - view.x) < reach * 1.3 + 2;
+        bobby.group.visible = Math.abs(bobby.group.position.x - view.x) < reach * (bobby.group.position.z < 0 ? 1.6 : 1.3) + 2;
         hanging.only(view.x - reach - 2, view.x + reach + 2);
         sparks.only(view.x - reach - 3, view.x + reach + 3);
       }

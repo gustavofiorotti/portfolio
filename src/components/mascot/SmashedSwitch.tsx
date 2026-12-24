@@ -68,6 +68,12 @@ export function fracture(): P[][] {
   return pieces;
 }
 
+/** With reduced motion nothing flies or shakes: cracked at the first blow, and at the last simply broken. */
+export function calmly(t: number): number {
+  if (t < BLOWS[0] || !matchMedia("(prefers-reduced-motion: reduce)").matches) return t;
+  return t < RIP ? BLOWS[0] + 0.5 : Math.max(t, RIP + 6);
+}
+
 const jolt = (t: number) => BLOWS.reduce((sum, b) => (t > b && t < b + 0.4 ? sum + Math.sin((t - b) * 62) * (1 - (t - b) / 0.4) : sum), 0);
 const settle = (u: number) => 1 - (1 - Math.min(1, Math.max(0, u))) ** 3;
 
@@ -286,7 +292,7 @@ export function SmashedSwitch({ dark }: { dark: boolean }) {
       parts.current.cast.material.uniforms.uDark.value = c.shadow;
       parts.current.key.color.set(c.up);
       parts.current.band.color.set(c.band);
-      pose(parts.current, ripSeconds());
+      pose(parts.current, calmly(ripSeconds()));
       // 1:1 px at z = 0, with the lens right in front of the switch although the box runs further down
       const tall = 2 * Math.max(spot.current.y - r.top, r.bottom - spot.current.y);
       camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tall / 2 / DIST));

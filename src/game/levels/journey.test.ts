@@ -4,7 +4,7 @@ import { JOURNEY } from "./journey";
 import { ACTS } from "./journey/acts";
 import { Pilot } from "./journey/pilot";
 import { ROUTES } from "./journey/routes";
-import { basesOf } from "./journey/stretch";
+import { originsOf } from "./journey/stretch";
 
 // what happens inside each act is tested next to it (journey/*.test.ts); here, that they hold together
 vi.setConfig({ testTimeout: 60_000 });
@@ -12,10 +12,10 @@ vi.setConfig({ testTimeout: 60_000 });
 describe("the whole way", () => {
   it("goes from start to Bobby without dying and without finding a token", () => {
     const p = new Pilot(JOURNEY);
-    const bases = basesOf(ACTS);
+    const origins = originsOf(ACTS);
     for (const [i, s] of JOURNEY.sections.entries()) {
-      p.origin = s.fromX;
-      p.base = bases[i];
+      p.origin = origins[i].x;
+      p.base = origins[i].y;
       ROUTES[s.id](p);
     }
     p.wait(1);

@@ -3,11 +3,15 @@ import { ground, shelf, step, wall, type Stretch } from "./stretch";
 /** Walk, climb, fall somewhere harmless, and only then a hole that counts. */
 export const underPage: Stretch = {
   width: 88,
-  section: { id: "under-page", theme: "under-page", camera: { height: 8, offsetY: 1.8 } },
+  lead: 20,
+  section: { id: "under-page", theme: "under-page", camera: { height: 13, offsetY: 2.6 } },
   solids: [
-    wall(-3, -2, 10, -6),
-    ground(-2, 21),
-    // behind the start: only for who tries the other way first
+    // behind the start, far out of sight: only for who tries the other way first
+    wall(-20, -19, 14, -6),
+    ground(-19, -12),
+    step(-19, -16.6, 2.4),
+    step(-16.6, -14.6, 1.2),
+    ground(-9.6, 21),
     step(2, 4, 1.2),
     shelf(-1.6, 0.8, 2.4),
     step(13, 16, 0.6),
@@ -25,6 +29,10 @@ export const underPage: Stretch = {
     step(52, 55, 2),
     step(55, 57, 3),
     shelf(59.4, 62, 2.4),
+    // from the top of the pile, up on an old lift behind a hanging page, and back over the way he came
+    shelf(51.6, 53.8, 4.15),
+    shelf(43.6, 45.8, 10.4),
+    shelf(32, 35.8, 10.4),
     // a passage so low that only a short jump fits, with a hole in it
     { x: 65.5, y: 1.6, w: 6, h: 2.4, kind: "wall" },
     // his first box: nothing needs it yet, but it makes a fine filling for a dip
@@ -32,13 +40,12 @@ export const underPage: Stretch = {
     ground(83, 88),
   ],
   boxes: [{ id: "box-first", x: 76.5, y: 0, w: 1.2, h: 1.2 }],
-  veils: [
-    { id: "veil-other-way", x: -2, y: 1.6, w: 3.2, h: 2.4 },
-    { id: "veil-under-floor", x: 23.6, y: -1.4, w: 4.6, h: 1.5 },
-  ],
+  lifts: [{ id: "lift-pile", x: 47.9, y: 4.4, w: 2.4, h: 0.3, toX: 47.9, toY: 10.1, seconds: 4, rest: 1.6 }],
+  crumbles: [{ id: "card-over-way", x: 38.4, y: 10.1, w: 2.6, h: 0.3 }],
+  veils: [{ id: "veil-pile", x: 47.4, y: 3.8, w: 6.6, h: 7.6 }],
   tokens: [
-    { id: "t-other-way", x: -0.8, y: 2.9 },
-    { id: "t-under-floor", x: 27.2, y: -0.8 },
+    { id: "t-other-way", x: -18, y: 2.9 },
+    { id: "t-over-pile", x: 33, y: 10.9 },
   ],
   checkpoints: [
     { id: "start", x: 8, y: 0 },

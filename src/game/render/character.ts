@@ -276,7 +276,7 @@ export class Character {
     const s = this.scale;
     this.group.position.set(x, y + lift, 0);
     // leans and squashes from the feet, turns on himself
-    this.group.rotation.z = -lean;
+    this.group.rotation.set(0, 0, -lean);
     this.group.scale.set(s * wide, s * tall, s * wide);
     this.body.position.y = DRAWN / 2 - 0.02;
     this.body.rotation.set(0, yaw, 0);

@@ -140,7 +140,25 @@ export type Look = {
   height: number;
   seed: number;
   fill: number;
+  /** For phones: the same hairs, each bent in this many places instead of the site's five. */
+  bends?: number;
 };
+
+/** The coat with `bends` pieces a hair instead of the site's five: he is small on a phone. */
+function bent(coat: THREE.InstancedBufferGeometry, bends: number): THREE.InstancedBufferGeometry {
+  const t: number[] = [], side: number[] = [], index: number[] = [];
+  for (let i = 0; i <= bends; i++) {
+    t.push(i / bends, i / bends);
+    side.push(-1, 1);
+    const k = i * 2;
+    if (i < bends) index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+  }
+  coat.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(t.length * 3), 3));
+  coat.setAttribute("aT", new THREE.Float32BufferAttribute(t, 1));
+  coat.setAttribute("aSide", new THREE.Float32BufferAttribute(side, 1));
+  coat.setIndex(index);
+  return coat;
+}
 
 export class Character {
   /** Placed at the feet. */
@@ -156,7 +174,10 @@ export class Character {
   private readonly heart = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
 
+  private readonly bends?: number;
+
   constructor(private readonly air: AirUniforms, look: Look) {
+    this.bends = look.bends;
     this.scale = look.height / DRAWN;
     this.own = {
       uRadius: { value: RADIUS },
@@ -222,7 +243,8 @@ export class Character {
     const skin = this.keep(new THREE.ShaderMaterial({ vertexShader: skinVertex, fragmentShader: skinFragment, uniforms: all }));
     const fur = this.keep(new THREE.ShaderMaterial({ vertexShader: furVertex, fragmentShader: furFragment, uniforms: all, side: THREE.DoubleSide, forceSinglePass: true }));
     parent.add(new THREE.Mesh(this.keep(new THREE.SphereGeometry(radius * 1.005, 28, 20)), skin));
-    const coat = new THREE.Mesh(this.keep(coatGeometry(strands, seed, -1.1)), fur);
+    const hairs = coatGeometry(strands, seed, -1.1);
+    const coat = new THREE.Mesh(this.keep(this.bends ? bent(hairs, this.bends) : hairs), fur);
     coat.frustumCulled = false;
     parent.add(coat);
   }

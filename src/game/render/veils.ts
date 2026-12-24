@@ -44,10 +44,10 @@ function hung(b: Builder, v: Veil, theme: Theme, ceiling: number, rnd: Random) {
 export class Veils {
   readonly group = new THREE.Group();
   private readonly items;
-  constructor(level: LevelData, air: AirUniforms) {
+  constructor(level: LevelData, air: AirUniforms, light = false) {
     this.items = level.veils.map((v, n) => {
       const rnd = random(700 + n * 29);
-      const b = new Builder();
+      const b = new Builder(0, light ? "near" : "full");
       const x = v.x + v.w / 2;
       const section = level.sections.find((s) => x < s.toX) ?? level.sections[level.sections.length - 1];
       const buried = level.solids.some((s) => s.kind === "ground" && s.y + s.h > v.y + v.h * 0.5 && Math.min(Math.abs(s.x - v.x - v.w), Math.abs(s.x + s.w - v.x)) < 0.6);

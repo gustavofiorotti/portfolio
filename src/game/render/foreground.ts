@@ -24,7 +24,7 @@ const fragment = /* glsl */ `
 type Ribbon = { points: [number, number][]; z: number; w: number; soft: number };
 
 /** Out-of-focus shapes between the lens and the path: they slide past faster than everything else. */
-export function foreground(level: LevelData, air: AirUniforms): THREE.Mesh {
+export function foreground(level: LevelData, air: AirUniforms) {
   const rnd = random(41);
   const ribbons: Ribbon[] = [];
   for (let x = -3; x < level.width; x += rnd.range(6, 11)) {
@@ -43,7 +43,11 @@ export function foreground(level: LevelData, air: AirUniforms): THREE.Mesh {
   const across: number[] = [];
   const soft: number[] = [];
   const index: number[] = [];
+  /** Where each ribbon is, and where its triangles start. They come in order of x. */
+  const spans: { from: number; to: number; start: number }[] = [];
   for (const r of ribbons) {
+    const xs = r.points.map((p) => p[0]);
+    spans.push({ from: Math.min(...xs), to: Math.max(...xs), start: index.length });
     const base = position.length / 3;
     r.points.forEach(([x, y], i) => {
       const [ax, ay] = r.points[Math.max(0, i - 1)];
@@ -66,5 +70,13 @@ export function foreground(level: LevelData, air: AirUniforms): THREE.Mesh {
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 8;
-  return mesh;
+  const end = index.length;
+  /** Draws only what hangs between these two x. */
+  const only = (from: number, to: number) => {
+    const first = spans.findIndex((s) => s.to > from);
+    const past = spans.findLastIndex((s) => s.from < to) + 1;
+    const start = spans[first]?.start ?? end;
+    g.setDrawRange(start, Math.max(0, (spans[past]?.start ?? end) - start));
+  };
+  return { mesh, only };
 }

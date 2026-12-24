@@ -107,7 +107,7 @@ export class Drafts {
   private readonly yaws: number[] = [];
   private readonly scenes: Scene[];
 
-  constructor(level: LevelData, air: AirUniforms, strands: number) {
+  constructor(level: LevelData, air: AirUniforms, strands: number, light = false) {
     this.scenes = extrasOf(level, "draft-flee", "draft-cross", "draft-peek", "draft-help", "draft-run", "draft-home").map(({ x, y, kind }) => {
       const way = kind === "draft-help" ? level.doors.find((d) => d.opensNear !== undefined && Math.abs(d.x - x) < 8) : undefined;
       return { x, y, kind, who: WHO[kind], past: way ? way.x + way.w + 0.6 : x, t: null, away: null };
@@ -119,7 +119,7 @@ export class Drafts {
       { color: "#94634b", height: 0.55, seed: 59 },
     ];
     for (const [i, l] of looks.entries()) {
-      const c = new Character(air, { ...l, eyes: "#d8d2c2", eyeGlow: 0.35, strands, fill: 0.05 });
+      const c = new Character(air, { ...l, eyes: "#d8d2c2", eyeGlow: 0.35, strands, fill: 0.05, bends: light ? 2 : undefined });
       if (i === GREY) c.gaze.children[1].visible = false; // it was never given the other
       c.group.visible = false;
       this.who.push(c);

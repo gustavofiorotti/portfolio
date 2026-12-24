@@ -9,6 +9,7 @@ import "./game.css";
 import { holdPage } from "./hold-page";
 import { hopHome } from "./home";
 import { headerCorner } from "./Pool";
+import { KeyHint } from "./KeyHint";
 import { keepKeys, PauseMenu } from "./PauseMenu";
 import { readProgress } from "./progress";
 import { TouchPad } from "./TouchPad";
@@ -28,17 +29,6 @@ type Props = {
   onLand: () => void;
   onExit: () => void;
 };
-
-/** The keys, drawn: no sentence on the screen, the label is for screen readers. */
-function KeyHint({ kind, label }: { kind: "walk" | "jump"; label: string }) {
-  return (
-    <div className="game-keys" role="img" aria-label={label}>
-      {kind === "walk" ? ["M15 6l-6 6 6 6", "M9 6l6 6-6 6"].map((d) => (
-        <kbd key={d}><svg viewBox="0 0 24 24" width="16" height="16"><path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></kbd>
-      )) : <kbd className="is-space" />}
-    </div>
-  );
-}
 
 /** The game, over the whole home page. Esc pauses it; from the pause, or before it starts, one goes back. */
 export default function GameOverlay({ dark, checkpoint, from, running, ready, onPlace, onMove, onLand, onExit }: Props) {
@@ -125,7 +115,7 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
       {status.leaving && <div className="game-iris" aria-hidden="true" />}
       {/* out of production: the number that brings anyone back to this place, by ?jogo=N */}
       {process.env.BOBBY_METER && live && <p className="game-mark" aria-hidden="true">Tela {status.checkpoint}</p>}
-      {playing && status.hint && <KeyHint kind={status.hint} label={t(status.hint === "walk" ? "walkHint" : "jumpHint")} />}
+      <KeyHint hint={playing ? status.hint : null} />
       {playing && <TouchPad presses={touch} />}
       {playing && saved && !status.moved && (
         <div className="game-words" onKeyDown={keepKeys}>

@@ -111,7 +111,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       step(sim, { left: a.left || b.left, right: a.right || b.right, jump: a.jump || b.jump });
       const g = sim.view.gufi;
       jumped ||= g.vy > 4;
-      const against = (a.left || a.right || b.left || b.right) && g.grounded && Math.abs(g.vx) < 0.1 && !g.pushing;
+      const against = !g.dead && (a.left || a.right || b.left || b.right) && g.grounded && Math.abs(g.vx) < 0.1 && !g.pushing;
       stuck = against ? stuck + STEP : 0;
       lost = g.vx === 0 ? lost + STEP : 0;
       prev = next;

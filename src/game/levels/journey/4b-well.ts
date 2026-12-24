@@ -12,7 +12,7 @@ const TOP = 17;
 export const well: Stretch = {
   width: 72,
   rise: TOP,
-  section: { id: "well", theme: "fuse-room", camera: { height: 13, offsetY: 2.6 } },
+  section: { id: "well", theme: "fuse-room", camera: { height: 14, offsetY: 2.8 } },
   solids: [
     // the way in
     ground(0, 46),

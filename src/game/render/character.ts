@@ -105,8 +105,11 @@ const eyeVertex = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    gl_Position.z -= 0.0012 * gl_Position.w; // over the short fur of the face
+    vec4 seen = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * seen;
+    // over the short fur of the face: a hand's breadth nearer in meters, so from any distance what is in front of him hides them too
+    vec4 nearer = projectionMatrix * vec4(seen.xyz * (1.0 - 0.13 / length(seen.xyz)), 1.0);
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
   }`;
 const eyeFragment = /* glsl */ `
   #define STEPS 1

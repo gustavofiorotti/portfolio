@@ -27,6 +27,7 @@ import { BOWL, CUSHION_TOP, LAMP } from "./scenery/bobby-corner";
 import { ShadowMap } from "./shadow";
 import { Sparks } from "./sparks";
 import { ease } from "./spring";
+import { glimpseAt, WALK_Z, walkOf } from "./glimpse";
 import { moodAt, newMood } from "./themes";
 import { Veils } from "./veils";
 import { watcherEyes } from "./watchers";
@@ -236,15 +237,19 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let arrivedAt = -1;
   // seen once from afar, long before the end: something orange, going away
   const glimpse = extrasOf(level, "bobby-far")[0];
+  const farFace = newFace();
   let since = -1;
-  const glimpseBobby = (x: number, dt: number) => {
-    if (!glimpse || still) return;
-    if (since < 0 && Math.abs(x - glimpse.x) > 1.5) return;
-    since = Math.max(0, since) + dt;
-    if (since > 4.2) return;
-    const hop = Math.abs(Math.sin(since * 7.5)) * 0.35;
-    bobby.pose(glimpse.x + 3 + since * 2.7, glimpse.y - Math.max(0, since - 3.3) * 4, hop, 0.96 + hop * 0.2, 1.25, 0.1, -0.4, -hop);
-    bobby.group.position.z = -6.6;
+  const glimpseBobby = (x: number, y: number, dt: number) => {
+    if (!glimpse || still || Math.abs(x - glimpse.x) > 40) return;
+    if (since >= 0 || (Math.abs(x - glimpse.x) < 2.5 && Math.abs(y - glimpse.y) < 3)) since = Math.max(0, since) + dt;
+    const p = glimpseAt(since, time);
+    if (!p.seen) return;
+    const at = walkOf(glimpse);
+    bobby.pose(at.x + p.x, at.y, p.hop, 0.96 + p.hop * 0.2, p.yaw, p.lean, p.x > 0 ? -0.4 : 0, -p.hop);
+    bobby.group.position.z = WALK_Z;
+    bobby.gaze.rotation.x = 0;
+    moveFace(farFace, p.scared ? "scared" : "calm", dt);
+    bobby.face(farFace, blink(time, 4));
   };
 
   const lightLamps = (state: "sad" | "eating" | "happy", joy: number) => {
@@ -386,7 +391,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       drafts.draw(next, time, dt, cut, still);
       meal.show(next.bobby.mood === "sad" ? 0 : got);
       placeBobby(next.bobby.mood, joy, dt);
-      glimpseBobby(g.x, dt);
+      glimpseBobby(g.x, g.y, dt);
       // a full bowl deserves a shower of crumbs
       if (next.bobby.mood === "happy" && joy >= 0.99 && !still && time > party) {
         party = time + 0.45;

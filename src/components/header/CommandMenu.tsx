@@ -8,6 +8,7 @@ import { CONTACT, SOCIAL_LINKS, type SocialId } from "@/lib/contact";
 import { categoryKeywords, plain, searchScore } from "./command-search";
 import { copyText } from "@/lib/copy";
 import { smoothScrollTo } from "@/lib/motion-utils";
+import { setSound, useSound } from "@/lib/sound";
 import { toggleTheme, useTheme } from "@/lib/theme-client";
 import { celebrate } from "@/components/mascot/gufi-happy";
 import { showToast } from "@/components/ui/Toast";
@@ -26,9 +27,11 @@ import { MenuCloseButton } from "./MenuCloseButton";
 const PROJECT_LINKS = projectLinks(projects).filter((l) => l.key !== "portfolio-online");
 // the networks come from the dock's list; only their labels live here
 const SOCIAL_LABEL = { linkedin: "openLinkedin", x: "openX", github: "openGithub", instagram: "openInstagram" } as const satisfies Record<SocialId, string>;
+/** Other names the sounds are searched by, in both languages. */
+const SOUND_WORDS = ["som", "audio", "mudo", "sound", "mute"];
 const openTab = (href: string) => window.open(href, "_blank", "noopener");
 
-/** ⌘K / Ctrl+K menu: sections, project links, e-mail and site link, résumé, theme, socials and language. */
+/** ⌘K / Ctrl+K menu: sections, project links, e-mail and site link, résumé, theme, sounds, socials and language. */
 export function CommandMenu() {
   const t = useTranslations("cmd");
   const nav = useTranslations("nav");
@@ -59,6 +62,7 @@ export function CommandMenu() {
   }, []);
   // read live from html[data-theme], so the label is right however the menu was opened
   const dark = useTheme() === "dark";
+  const sound = useSound();
   // ⌘K on Apple devices, Ctrl K elsewhere, nothing on phones (no keyboard to talk about)
   // undefined until hydrated: the static HTML cannot know the visitor's OS, and a "⌘K" baked
   // into it blinked on Windows before turning into "Ctrl K"
@@ -162,7 +166,14 @@ export function CommandMenu() {
             <Item label={t("viewResume")} onSelect={() => runAfterClose(openResume)} />
             <Item label={t("downloadResume")} onSelect={run(() => downloadFile(resumeDownload(RESUME_URLS[locale])))} />
             <Item label={dark ? t("lightOn") : t("lightOff")} onSelect={run(toggleTheme)} />
-            {/* sound on/off goes here, next to the theme switch, once the site has sounds */}
+            <Item
+              label={sound ? t("soundOff") : t("soundOn")}
+              keywords={SOUND_WORDS}
+              onSelect={run(() => {
+                setSound(!sound);
+                showToast(sound ? t("soundIsOff") : t("soundIsOn"));
+              })}
+            />
           </Group>
           <Group id="link">
             {SOCIAL_LINKS.map(({ id, href }) => (
@@ -210,11 +221,11 @@ function Group({ id, children }: { id: GroupId; children: ReactNode }) {
   );
 }
 
-function Item({ label, onSelect }: { label: string; onSelect: () => void }) {
+function Item({ label, keywords = [], onSelect }: { label: string; keywords?: string[]; onSelect: () => void }) {
   const category = use(GroupContext);
   return (
     // keywords without accents, so "curriculo" or "codigo" still find "currículo" and "código"
-    <Command.Item value={label} keywords={[plain(label), ...category]} onSelect={onSelect} className="cmd-item flex cursor-pointer items-center rounded-xl px-3 py-2.5 text-[15px]">
+    <Command.Item value={label} keywords={[plain(label), ...keywords, ...category]} onSelect={onSelect} className="cmd-item flex cursor-pointer items-center rounded-xl px-3 py-2.5 text-[15px]">
       {label}
     </Command.Item>
   );

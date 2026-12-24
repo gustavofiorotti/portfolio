@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { ANGRY_MS, LIT_MS, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple, type Fallen, type Topple } from "./bobby-slam";
+import { ANGRY_MS, FALL, LIT_MS, REACH_MS, SLAM_MS, fallKeyframes, handKeyframes, offDelay, planTopple, type Fallen, type Topple } from "./bobby-slam";
 import type { Box } from "./landing";
+import { play } from "@/lib/sound";
 
 export type Mood = "calm" | "shock" | "angry" | "smug";
 
@@ -112,16 +113,23 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
       setKnocked(plan.knocked);
       setTilt(true);
       setFallen(plan.fallen);
+      play("clang", 0.5);
       return;
     }
     busy.current = true;
     stale.current = false;
     el.animate(fallKeyframes(plan.fallen), { duration: plan.landAt });
-    later(() => setKnocked(plan.knocked), plan.knockAt);
+    play("sway");
+    later(() => {
+      setKnocked(plan.knocked);
+      play("letters", Object.keys(plan.knocked).length);
+    }, plan.knockAt);
+    later(() => play("clang"), FALL.wobble + FALL.drop);
     later(() => setTilt(true), plan.tiltAt);
     later(() => {
       setFallen(((stale.current && measureTopple(refs, el)) || plan).fallen);
       busy.current = false;
+      play("clang", 0.35); // the bounce
     }, plan.landAt);
   };
 
@@ -131,6 +139,8 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
     setLean(false);
     setMood("angry");
     offs.current += 1;
+    play("switch", 0);
+    if (!reduce) play("slap", offs.current === 2 ? 1 : 0); // with less motion his hand stays
     if (offs.current === 2) topple();
   };
 
@@ -186,6 +196,7 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
     held.current = false;
     if (litNow.current) {
       // the visitor can turn it off too, before Bobby gets there
+      play("switch", 0);
       setDark(true);
       setLit(false);
       setLean(false);
@@ -194,7 +205,10 @@ export function useBobbySlam(refs: Refs, { reduce, setDark, lightUp }: { reduce:
     }
     // the visitor turns the light on; Bobby only ever turns it off, angry
     // the room light catches: the bulb first, then the whole room lights up (light-catch.ts)
-    litAt.current = Date.now() + lightUp();
+    const wait = lightUp();
+    litAt.current = Date.now() + wait;
+    play("switch", 1);
+    if (wait) play("bulb");
     setLit(true);
     setLean(false);
     if (hold) held.current = true;

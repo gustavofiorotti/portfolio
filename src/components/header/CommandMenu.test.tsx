@@ -120,6 +120,22 @@ describe("CommandMenu", () => {
     expect(toasts).toEqual(["Link copiado"]);
   });
 
+  it("turns the sounds on and off right below the light, and finds them by \"som\"", async () => {
+    localStorage.removeItem("game-muted");
+    setup("MacIntel", true);
+    const openMenu = () => act(async () => fireEvent.click(screen.getByRole("button", { name: /Abrir menu de comandos/ })));
+    await openMenu();
+    const labels = screen.getAllByRole("option").map((o) => o.textContent ?? "");
+    expect(labels[labels.findIndex((l) => / a luz /.test(l)) + 1]).toBe("Ligar os sons");
+    await act(async () => fireEvent.change(screen.getByPlaceholderText("O que você procura?"), { target: { value: "som" } }));
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: "Ligar os sons" })));
+    expect(localStorage.getItem("game-muted")).toBe("0");
+    await openMenu();
+    await act(async () => fireEvent.click(screen.getByRole("option", { name: "Desligar os sons" })));
+    expect(localStorage.getItem("game-muted")).toBe("1");
+    localStorage.removeItem("game-muted");
+  });
+
   it("names the portfolio without the accent on the English site", async () => {
     setup("MacIntel", true, "en");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Open the command menu|command menu/i })));

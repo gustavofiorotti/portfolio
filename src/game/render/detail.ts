@@ -7,7 +7,7 @@ import * as THREE from "three";
 export type Detail = "full" | "near" | "far";
 
 /** How far a flat side may stray from the curve, in meters. */
-const OFF = { near: 0.018, far: 0.035 };
+const OFF = { near: 0.015, far: 0.022 };
 
 /** Sides for a curve of radius `r`, never more than what was asked for. */
 export function sidesFor(r: number, asked: number, detail: Detail, least = 6): number {

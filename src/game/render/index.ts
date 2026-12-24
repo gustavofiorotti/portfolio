@@ -80,7 +80,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const fans = new Fans(level, world, air);
   const lifts = new Lifts(level, world);
   const circuits = new Circuits(level, world, air);
-  const veils = new Veils(level, air);
+  const veils = new Veils(level, air, q.light);
   const cable = new Cable(level, air);
   const pageSwitch = new PageSwitch(level, world, air);
   const cursors = new Cursors(level, world);
@@ -92,8 +92,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let over = false;
   let returning: THREE.Vector3 | null = null;
   // the same two characters as on the site, colours and eyes included
-  const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55, light: q.light });
-  const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, light: q.light });
+  const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55, bends: q.light ? 4 : undefined });
+  const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, bends: q.light ? 4 : undefined });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
   scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
@@ -405,9 +405,13 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         view.height = lerp(rig.height * (1 + back.travel * 0.9), 6.6, back.rise);
       }
       aim(camera, view, time, still);
-      // all his fur, for nothing, through the whole way to him
-      bobby.group.visible = !q.light || Math.abs(bobby.group.position.x - view.x) < (view.height * camera.aspect) / 2 + 8;
-      if (q.light) hanging.only(view.x - (view.height * camera.aspect) / 2 - 2, view.x + (view.height * camera.aspect) / 2 + 2);
+      if (q.light) {
+        const reach = (view.height * camera.aspect) / 2;
+        // all his fur, for nothing, through the whole way to him (and from afar he is seen from further to the side)
+        bobby.group.visible = Math.abs(bobby.group.position.x - view.x) < reach * 1.3 + 2;
+        hanging.only(view.x - reach - 2, view.x + reach + 2);
+        sparks.only(view.x - reach - 3, view.x + reach + 3);
+      }
       front.visible = !arriving;
       // the cables were hung for a wide screen: on a tall one they go up with its top edge
       front.position.y = Math.max(0, view.height - 18) / 2 + (camera.aspect < 1 ? 3 : 0);

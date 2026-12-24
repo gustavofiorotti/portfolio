@@ -140,8 +140,8 @@ export type Look = {
   height: number;
   seed: number;
   fill: number;
-  /** For phones: the same hairs, each bent in fewer places. */
-  light?: boolean;
+  /** For phones: the same hairs, each bent in this many places instead of the site's five. */
+  bends?: number;
 };
 
 /** The coat with `bends` pieces a hair instead of the site's five: he is small on a phone. */
@@ -174,10 +174,10 @@ export class Character {
   private readonly heart = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
 
-  private readonly light: boolean;
+  private readonly bends?: number;
 
   constructor(private readonly air: AirUniforms, look: Look) {
-    this.light = look.light ?? false;
+    this.bends = look.bends;
     this.scale = look.height / DRAWN;
     this.own = {
       uRadius: { value: RADIUS },
@@ -244,7 +244,7 @@ export class Character {
     const fur = this.keep(new THREE.ShaderMaterial({ vertexShader: furVertex, fragmentShader: furFragment, uniforms: all, side: THREE.DoubleSide, forceSinglePass: true }));
     parent.add(new THREE.Mesh(this.keep(new THREE.SphereGeometry(radius * 1.005, 28, 20)), skin));
     const hairs = coatGeometry(strands, seed, -1.1);
-    const coat = new THREE.Mesh(this.keep(this.light ? bent(hairs, 4) : hairs), fur);
+    const coat = new THREE.Mesh(this.keep(this.bends ? bent(hairs, this.bends) : hairs), fur);
     coat.frustumCulled = false;
     parent.add(coat);
   }

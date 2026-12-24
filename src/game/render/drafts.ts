@@ -119,7 +119,7 @@ export class Drafts {
       { color: "#94634b", height: 0.55, seed: 59 },
     ];
     for (const [i, l] of looks.entries()) {
-      const c = new Character(air, { ...l, eyes: "#d8d2c2", eyeGlow: 0.35, strands, fill: 0.05, light });
+      const c = new Character(air, { ...l, eyes: "#d8d2c2", eyeGlow: 0.35, strands, fill: 0.05, bends: light ? 3 : undefined });
       if (i === GREY) c.gaze.children[1].visible = false; // it was never given the other
       c.group.visible = false;
       this.who.push(c);

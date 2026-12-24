@@ -107,6 +107,11 @@ export class Sparks {
     });
   }
 
+  /** Leaves out the bolts that are not between these two x: they are bent in the shader, so nobody else can tell. */
+  only(from: number, to: number) {
+    for (const it of this.items) if (it && (it.x + it.w < from || it.x - it.w > to)) it.arcs.visible = it.glow.visible = false;
+  }
+
   draw(next: GameView, time: number, dt: number, puffs: Puffs, still: boolean) {
     for (const it of this.items) {
       if (!it) continue;

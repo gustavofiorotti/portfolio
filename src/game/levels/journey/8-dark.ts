@@ -3,7 +3,7 @@ import { ground, shelf, step, type Stretch } from "./stretch";
 const card = (id: string, x: number, w: number, top = 0) => ({ id, x, y: top - 0.3, w, h: 0.3 });
 
 /** The shutter that comes down behind him: the only thing the dark does not go through. */
-const GATE = { x: 137, w: 0.6 };
+const GATE = { x: 137, w: 0.8 };
 const PAST = GATE.x + GATE.w + 0.1;
 
 /**

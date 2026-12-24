@@ -11,6 +11,9 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+/* whatever a browser leaves uncovered beside it is dark too, until the page is lit again */
+.game { box-shadow: 0 0 0 100vmax #000; }
+html:has(.game:not([data-waiting], [data-leaving="lit"])), html:has(.game:not([data-waiting], [data-leaving="lit"])) body { background: #000; }
 .game[data-waiting] { visibility: hidden; pointer-events: none; }
 .game-canvas { display: block; width: 100%; height: 100%; }
 .game-words {

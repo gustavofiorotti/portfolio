@@ -117,6 +117,8 @@ const wireFragment = /* glsl */ `
     gl_FragColor = finish(mix(cold, vec3(2.6, 1.35, 0.42), on) + vec3(1.6, 1.2, 0.8) * head, 1.0);
   }`;
 
+/** How much of a door he leans on is left undrawn on his side: his fur is wider than his body. */
+const LEANS = 0.2;
 const BULB = 0.7; // meters between bulbs
 
 /**
@@ -134,11 +136,16 @@ export class Doors {
   private readonly junk: { dispose(): void }[] = [];
 
   constructor(level: LevelData, world: THREE.Material, air: AirUniforms) {
-    this.doors = level.doors.map((d) => {
+    this.doors = level.doors.map((door) => {
+      // the one that shuts behind him he can lean on afterwards: drawn slimmer than it is, and no
+      // further to the front than he is, or it would stand before half of him
+      const slim = door.shutsPast !== undefined;
+      const d = slim ? { ...door, w: door.w - LEANS } : door;
+      const [deep, z] = slim ? [1.9, -0.75] : [2.5, -0.35];
       const b = new Builder();
       const slats = Math.max(4, Math.round(d.h / 0.32));
-      for (let i = 0; i < slats; i++) b.slab(d.w, d.h / slats - 0.025, 2.5, 0.04, { color: i % 2 ? "#6b7276" : "#5c6367", shine: 0.6, wear: 0.9 }, { x: d.w / 2, y: (i + 0.5) * (d.h / slats), z: -0.35 });
-      b.block(-0.03, 0, -0.35, d.w + 0.06, 0.12, 2.6, BRASS);
+      for (let i = 0; i < slats; i++) b.slab(d.w, d.h / slats - 0.025, deep, 0.04, { color: i % 2 ? "#6b7276" : "#5c6367", shine: 0.6, wear: 0.9 }, { x: d.w / 2, y: (i + 0.5) * (d.h / slats), z });
+      b.block(-0.03, 0, z, d.w + 0.06, 0.12, deep + 0.1, BRASS);
       const leaf = new THREE.Mesh(b.build(), world);
       leaf.layers.enable(CASTS);
       leaf.position.set(d.x, d.y, 0);

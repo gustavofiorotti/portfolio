@@ -1,12 +1,24 @@
-const SETTLE_MS = 1000;
+const SETTLE_MS = 1600;
+/** After the viewport changed, once Safari is done with it, and again for a slow phone. */
+const NUDGES_MS = [300, 1100];
 
 /**
  * When the game goes under the notch and back (GameGate changes the viewport), Safari leaves the page
- * scrolled sideways by the width of the notch, and a bare strip on the other side. Returns the way back.
+ * scrolled sideways by the width of the notch, and a bare strip on the other side. Now and then it even
+ * stays so while it says it is at 0: only a scroll that really moves puts it straight. Returns the way back.
  */
 function keepStraight(): () => void {
+  const to = (top: number) => window.scrollTo({ left: 0, top, behavior: "instant" });
+  const nudge = () => {
+    const y = window.scrollY;
+    to(y > 0 ? y - 1 : y + 1);
+    requestAnimationFrame(() => to(y));
+  };
+  let timers: ReturnType<typeof setTimeout>[] = [];
   const straighten = () => {
-    if (window.scrollX) window.scrollTo({ left: 0, top: window.scrollY, behavior: "instant" });
+    if (window.scrollX) to(window.scrollY);
+    timers.forEach(clearTimeout);
+    timers = NUDGES_MS.map((ms) => setTimeout(nudge, ms));
   };
   window.addEventListener("resize", straighten);
   // the viewport goes back only after the game is gone

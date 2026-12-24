@@ -45,7 +45,21 @@ it("undoes the sideways scroll Safari leaves when the viewport changes, also rig
   release();
   resize();
   expect(scrollTo).toHaveBeenCalledTimes(2);
-  vi.advanceTimersByTime(1000);
+  vi.advanceTimersByTime(1600);
+  scrollTo.mockClear();
   resize();
-  expect(scrollTo).toHaveBeenCalledTimes(2);
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
+it("moves the page for real and back, once Safari has settled, even when it says it is straight", () => {
+  document.body.innerHTML = `<section id="game"></section>`;
+  const tops: number[] = [];
+  vi.spyOn(window, "scrollTo").mockImplementation(((o: ScrollToOptions) => void tops.push(o.top!)) as typeof window.scrollTo);
+  vi.stubGlobal("scrollX", 0);
+  vi.stubGlobal("scrollY", 40);
+  holdPage(document.querySelector("#game")!);
+  window.dispatchEvent(new Event("resize"));
+  expect(tops).toEqual([]);
+  vi.advanceTimersByTime(400);
+  expect(tops).toEqual([39, 40]);
 });

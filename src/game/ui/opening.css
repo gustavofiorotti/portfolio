@@ -105,7 +105,7 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
 @keyframes game-iris { from { --iris: 125%; } to { --iris: 0%; } }
 .game[data-leaving="flying"] .game-iris, .game[data-leaving="lit"] .game-iris { display: none; }
 .game[data-leaving="lit"] { opacity: 0; transition: opacity 0.85s ease; pointer-events: none; }
-html[data-home="back"] :is(.mascot-canvas.is-shown, .bobby-box[data-shown="true"] .bobby-canvas) { animation: game-hop-home 1.15s 0.15s both; }
+html[data-home="back"] .bobby-box[data-shown="true"] .bobby-canvas { animation: game-hop-home 1.15s 0.15s both; }
 @keyframes game-hop-home {
   0% { translate: 0 70vh; animation-timing-function: cubic-bezier(0.15, 0.7, 0.4, 1); }
   52% { translate: 0 -5vh; animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
@@ -114,5 +114,5 @@ html[data-home="back"] :is(.mascot-canvas.is-shown, .bobby-box[data-shown="true"
   100% { translate: none; }
 }
 /* his scene has the wall switch in it too, along the right edge: that one stays where it is */
-html[data-home="back"] .mascot-canvas.is-shown { animation-name: game-hop-home, game-hop-alone; }
-@keyframes game-hop-alone { 0%, 99% { clip-path: inset(0 72px 0 0); } 100% { clip-path: none; } }
+html[data-home="back"] .mascot-canvas.is-shown { animation: game-hop-home 1.15s 0.15s both, game-hop-alone 1.15s 0.15s both; }
+@keyframes game-hop-alone { 0%, 99% { clip-path: inset(0 80px 0 0); } 100% { clip-path: none; } }

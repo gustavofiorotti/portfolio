@@ -197,43 +197,6 @@ function scaffold(stage: Stage): Glow[] {
   return [];
 }
 
-/** A mouth in the wall with its grille; some hang open. */
-function vent(set: Builder, x: number, y: number, z: number, r: number, open: boolean) {
-  set.add(new THREE.TorusGeometry(r, r * 0.14, 10, 32), STEEL, { x, y, z });
-  set.add(new THREE.CircleGeometry(r, 32), DARK, { x, y, z: z - 0.12 });
-  for (let i = -2; i <= 2; i++) {
-    const dy = i * r * 0.34, w = 2 * Math.sqrt(Math.max(0, r * r - dy * dy));
-    set.slab(w, r * 0.1, 0.08, 0.02, RUST, open ? { x: x + r * 0.5, y: y + dy - r * 0.7, z: z + 0.5, rz: -0.5 } : { x, y: y + dy, z: z + 0.04, rx: 0.5 });
-  }
-}
-
-/** The lungs of the place: ducts as wide as a room, and the machines that still breathe through them. */
-function ducts(stage: Stage): Glow[] {
-  const { near, far, section, rnd } = stage;
-  const glows: Glow[] = [];
-  for (const { x, y, i } of onFloor(stage, 5.6, 8.4, 2.8)) {
-    if (i % 3 === 1) {
-      // a square trunk stepping up the wall
-      near.block(x - 0.7, y, -5, 1.4, 2.2, 1, STEEL).block(x - 0.7, y + 2.2, -5, 3, 1.1, 1, STEEL);
-      for (const dy of [0.5, 1.4]) near.block(x - 0.76, y + dy, -5, 1.52, 0.1, 1.08, RUST);
-      continue;
-    }
-    const r = rnd.range(0.95, 1.35);
-    vent(near, x, y + r + 0.25, -4.9, r, i % 4 === 2);
-    if (i % 3 === 0) {
-      near.add(new THREE.CircleGeometry(r * 0.5, 24), { color: "#ff8a4a", glow: 0.6, wear: 0 }, { x, y: y + r + 0.25, z: -5 });
-      glows.push({ x, y: y + r + 0.25, z: -3.9 });
-    }
-  }
-  const mid = (section.fromX + section.toX) / 2, long = section.toX - section.fromX + 8;
-  for (const [y, z, r] of [[6.6, -10, 1.5], [1.4, -13, 2.1], [11, -16, 2.6]]) {
-    far.cylinder(r, long, STEEL, { x: mid, y, z, rz: Math.PI / 2 }, r, 22);
-    for (let x = section.fromX - 2; x < section.toX + 3; x += 4.6) far.add(new THREE.TorusGeometry(r + 0.05, 0.13, 6, 24), RUST, { x, y, z, ry: Math.PI / 2 });
-    for (let x = section.fromX + rnd.range(3, 9); x < section.toX; x += rnd.range(11, 17)) vent(far, x, y, z + r + 0.05, r * 0.55, false);
-  }
-  return glows;
-}
-
 /** One fold after another, from the rail down; `gather` 0..1 is how far it was drawn before it stopped. */
 function curtain(set: Builder, x: number, y: number, z: number, w: number, h: number, folds: number, paint: Paint) {
   for (let i = 0; i < folds; i++) {
@@ -270,4 +233,4 @@ function curtains(stage: Stage): Glow[] {
 }
 
 /** By section id; an act that is not here keeps its theme's own scenery. */
-export const ACT_BACKS: Record<string, (stage: Stage) => Glow[]> = { rollers, well: skyline, city: skyline, circuits, sign: circuits, ducts, menu: signs, icons: signs, neon: scaffold, dark: curtains };
+export const ACT_BACKS: Record<string, (stage: Stage) => Glow[]> = { rollers, well: skyline, city: skyline, circuits, sign: circuits, menu: signs, icons: signs, neon: scaffold, dark: curtains };

@@ -9,7 +9,7 @@ import { circuits } from "./6-circuits";
 import { sign } from "./6-sign";
 import { city } from "./6a-city";
 import { descent } from "./6b-descent";
-import { ducts } from "./7-ducts";
+import { glass } from "./7-glass";
 import { hoist } from "./7b-hoist";
 import { gusts } from "./7c-gusts";
 import { heave } from "./6c-heave";
@@ -21,4 +21,4 @@ import type { Stretch } from "./stretch";
 import { underPage } from "./1-under-page";
 
 /** Every stretch, in the order they are walked. */
-export const ACTS: Stretch[] = [underPage, depot, narrow, timer, rollers, well, fuses, updraft, circuits, sign, city, heave, descent, ducts, hoist, gusts, dark, quiet, homeward, corner];
+export const ACTS: Stretch[] = [underPage, depot, narrow, timer, rollers, well, fuses, updraft, circuits, sign, city, heave, descent, glass, hoist, gusts, dark, quiet, homeward, corner];

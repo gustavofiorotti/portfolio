@@ -19,7 +19,7 @@ const STORY: Record<string, Sign[]> = {
   sign: [["sign-four", 9.9, 0], ["sign-four", 13.6, 0]],
   city: [["cable-spark", 6, 3], ["cursor-asleep", 38.4, 6, 3], ["lamp", 60, 0]],
   descent: [["cable-spark", 24, 3.4], ["draft-peek", 32, -4.5], ["lamp", 52, -9]],
-  ducts: [["cursor-wind", 9.4, 0, 3], ["cursor-wind", 25.5, -2, 4], ["cable-spark", 112, 3], ["lamp", 118, 0]],
+  glass: [["cursor-asleep", 22, 0, 3], ["cursor-light", 57, 1.6, 4], ["draft-peek", 76, -5], ["frosted", 92.6, -5], ["fur-scrap", 91, 0], ["lamp", 116, 0]],
   hoist: [["cursor-asleep", 4, 0, 3], ["draft-peek", 36, 0], ["cable-spark", 39, 4], ["fur-scrap", 50, 0], ["lamp", 54, 0], ["bowl", 55, 0]],
   updraft: [["cursor-wind", 16.1, 0, 3], ["fur-scrap", 22, 4.5]],
   heave: [["cable-spark", 22, 7]],

@@ -173,18 +173,6 @@ const BEDS: Record<Theme | "unknown", Bed> & Partial<Record<string, Bed>> = {
     every: [3, 9],
     detail: (s, out, at) => hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2600, gain: 0.09, attack: 0.01, hold: vary(0.03, 0.18), decay: 0.05 }),
   },
-  // ducts: warm machines that still breathe
-  ducts: {
-    drone: [[43, 0.018], [50, 0.026, "triangle"], [59, 0.022, "triangle"], [62, 0.012, "triangle"]],
-    other: [38, 54, 57, 64],
-    lid: 760,
-    air: { freq: 520, q: 0.7, gain: 0.07 },
-    every: [6, 14],
-    detail: (s, out, at) => {
-      hiss(s, out, { at, color: "pink", freq: 340, to: 620, q: 0.9, gain: 0.12, attack: 1.3, decay: 1.1 });
-      hiss(s, out, { at: at + 2.7, color: "pink", freq: 520, to: 260, q: 0.9, gain: 0.09, attack: 0.7, decay: 1.9 });
-    },
-  },
   // the last light is going: a held breath
   dark: {
     drone: [[38, 0.018], [44, 0.01, "triangle"], [50, 0.012, "triangle"]],

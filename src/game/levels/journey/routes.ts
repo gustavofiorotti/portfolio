@@ -42,12 +42,10 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
     p.jump(8.95, 11.8).stand(16.8).gate("curtain-descent").run(20).jump(27.95, 30.8).run(37).stand(40)
       .jump(28.4, 25.3).jump(24.8, 21.7).jump(4.7, 2.9).stand(2.7).wind("fan-descent").until(() => p.y > -2).drift(7).jump(12.7, 14.6).run(15.8).stand(16).push("box-descent", 4.8).run(5).stand(3.1)
       .push("box-descent", 26).jump(p.x, 26.6).run(32).jump(32.95, 35.8).run(59),
-  ducts: (p) =>
-    p.run(9.6).until(() => p.y > 3.8).drift(12).run(17).run(21).run(25).wind("fan-hole-2").drift(36).stand(43)
-      .lift("lift-past").run(45).stand(45.3).until(() => p.y > 3.6).jump(45.9, 48.8).run(58)
-      .push("box-lift", 66.4).jump(p.x, 67).jump(70, 73).until(() => p.y > 4.19).run(77).run(83.5)
-      .jump(87.4, 91.4).stand(96).lift("lift-across").run(99).stand(99.4)
-      .until(() => p.at("lift-across").x > 103.95).run(106).leap(115).run(121),
+  glass: (p) =>
+    p.run(13.7).jump(13.9, 17).run(24.6).jump(24.7, 26.8).run(36.4).jump(36.9, 39.6).jump(42.6, 45).jump(45.6, 48.2).jump(48.7, 51.6).run(57)
+      .push("box-glass", 62.95).run(63.4).until(() => p.sim.view.gufi.grounded).run(64).jump(p.x, 66.2).run(78).jump(79, 82.2).stand(82.4).jump(82.6, 84.7).stand(84.5).jump(84.6, 87.6)
+      .run(96).jump(97.2, 99.6).run(107).jump(107.6, 111.6).run(117),
   hoist: (p) =>
     p.push("box-hoist", 10.4).lift("lift-hoist").push("box-hoist", 14.7).until(() => p.at("lift-hoist").y > 4.69).push("box-hoist", 19.3)
       .climb(20).stand(20.4).bump().stand(18.2).push("box-hoist", 32.63).run(33).until(() => p.y < 1.3).stand(31.6).wind("fan-hoist").until(() => !p.blows("fan-hoist"))
@@ -79,8 +77,8 @@ export const SECRETS: Record<string, { from: string; play: (p: Pilot) => unknown
   "t-hollow": { from: "companion", play: (p) => p.push("box-companion", 68.4).jump(p.x, 69).stand(79.2).wind("fan-hollow").until(() => !p.blows("fan-hollow")).stand(81).until(() => p.y < -10.9).jump(76.9, 74).stand(71.6).gate("curtain-under").run(63.9).stand(68.6).gate("curtain-under").jump(74, 76.9).stand(81).until(() => p.y > -0.2).drift(79.2).run(72) },
   "t-wrong-half": { from: "halves", play: (p) => p.stand(21.2).bump().jump(23.6, 27).jump(27.7, 30.2).stand(31.9).jump(32.6, 34.5).jump(34.8, 37.2).stand(37.2).run(40).stand(40.4).wind("fan-lid").until(() => !p.blows("fan-lid")).stand(43.3).until(() => p.y < -10.9).jump(48.9, 51.8).run(57.4).run(53).jump(52, 49).stand(43.3).until(() => p.y > -0.01).drift(45.5) },
   "t-climb": { from: "climb", play: (p) => p.stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(97.7, 94.8).stand(94.2).lift("lift-climb").stand(92.2).until(() => p.y > 15.79).jump(91.2, 87.4).run(85.4).run(90).until(() => p.y === 0) },
-  "t-past-stop": { from: "lift", play: (p) => p.stand(43).lift("lift-past").run(45).stand(45.3).until(() => p.y > 7.3).run(45.9).until(() => p.y > 16.6, () => ({ jump: true, right: p.x < 49.8 })).drift(45.8).run(43).run(42).until(() => p.y === 0) },
-  "t-breath": { from: "lift-sent", play: (p) => p.push("box-lift", 66.4).jump(p.x, 67).jump(70, 73).until(() => p.y > 4.19).run(77).stand(85.4).wind("fan-breath").until(() => !p.blows("fan-breath")).stand(89.3).until(() => p.y < -10.9).jump(83.9, 81).stand(78.4).gate("curtain-breath").run(72.2).stand(74.6).gate("curtain-breath").jump(80.9, 83.8).stand(89.3).until(() => p.y > 0.6).drift(91.4) },
+  "t-under-glass": { from: "glass-box", play: (p) => p.push("box-glass", 62.95).run(63.4).until(() => p.sim.view.gufi.grounded).run(63.4).stand(63.6).jump(p.x, 62).run(54.6).jump(54, 51).run(45.4).run(50).jump(51, 54).run(62).jump(62.4, 66) },
+  "t-past-roof": { from: "glass-low", play: (p) => p.run(88).stand(88.2).gate("curtain-glass").run(102.6).run(91).stand(90.8).gate("curtain-glass").run(80.5).run(71).run(78).jump(79, 82.2) },
   "t-higher": { from: "quiet", play: (p) => p.stand(27.2).bump().push("box-last", 51.78).jump(p.x, 52.2).leap(47.4).jump(46.6, 43.4).jump(42.6, 39.6).jump(38.8, 35.8).jump(35, 32).jump(31.2, 28).run(25).run(23).until(() => p.y === 0) },
   "t-well": { from: "well", play: (p) => p.run(45).until(() => p.y < -3.9, () => (p.x < 47.6 ? { right: true } : {})).run(68.4).run(48).wind("fan-well").until(() => p.y > 6.8).drift(44) },
 };

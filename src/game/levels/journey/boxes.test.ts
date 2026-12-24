@@ -36,13 +36,23 @@ describe("what needs a box cannot be passed without it", () => {
     ["fuse-room", "companion", 80],
     ["circuits", "box-circuit", 84],
     ["descent", "descent-box", 46], // the wall over the door: back over the cards he can reach it
-    ["ducts", "lift-sent", 76],
+    ["glass", "glass-box", 68],
     ["heave", "gust-box", 26],
     ["quiet", "quiet", 53],
   ])("%s, from %s: stops before %s", (act, checkpoint, wall) => {
     const p = at(alone(act, { boxes: [] }), checkpoint);
     // the hollow foot of the wall in the fuse room lets him in, not through
     expect(insist(p.sim, 40)).toBeLessThan(checkpoint === "companion" ? 82 : wall);
+  });
+});
+
+describe("nor what needs the page's own things, without them", () => {
+  it.each([
+    ["glass", "glass", 16, { docks: [] }],
+    ["glass", "glass-over", 39, { docks: [] }],
+    ["glass", "glass-out", 110.2, { docks: [] }],
+  ])("%s, from %s: stops before %s", (act, checkpoint, wall, over) => {
+    expect(insist(at(alone(act, over), checkpoint).sim, 30)).toBeLessThan(wall);
   });
 });
 
@@ -53,7 +63,7 @@ describe("a box pushed the wrong way can always be brought back", () => {
     ["card-depot", "weight", "box-weight"],
     ["fuse-room", "stone", "box-stone"],
     ["fuse-room", "companion", "box-companion"],
-    ["ducts", "lift-sent", "box-lift"],
+    ["glass", "glass-box", "box-glass"],
     ["quiet", "quiet", "box-last"],
   ])("%s, from %s: %s", (act, checkpoint, id) => {
     const p = at(alone(act), checkpoint);

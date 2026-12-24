@@ -70,7 +70,8 @@ export class Ember {
     this.tail.scale.set(0.16, 1.3, 1);
     const flare = falling ? 0 : Math.exp(-since * 2.6);
     const pulse = 0.9 + Math.sin(time * 6.3) * 0.05 + Math.sin(time * 2.1) * 0.05;
-    this.pool.draw(x, this.floor, Z, since, left * (1 + flare * 0.5));
+    // and cools by itself too, down to a glow in the cracks
+    this.pool.draw(x, this.floor, Z, since, left * (0.55 + 0.45 * Math.exp(-Math.max(0, since - 2) * 0.35) + flare * 0.5));
     this.lamp.power = (falling ? 1.6 : 2.2 + flare * 2.6) * pulse * left;
   }
 

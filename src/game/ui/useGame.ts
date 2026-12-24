@@ -231,8 +231,8 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         lesson = createLesson(JOURNEY.solids);
         hints = [];
         gameAudio.start(JOURNEY);
-        // from the spark on; before that the picture is black, so where he would be does not matter
-        from = { x: el.clientWidth / 2, y: 0, size: 40 };
+        // from the spark on; until he falls in after it he waits far out of the picture, to its right
+        from = { x: el.clientWidth * 3, y: el.clientHeight + 32, size: 40 };
         since = SPARK_IN - 0.3;
         arriving = true;
       }

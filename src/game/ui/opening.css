@@ -41,12 +41,10 @@ html[data-light="broken"] .brand-logo { visibility: hidden; } /* he is the one i
   inset: 0;
   background: radial-gradient(circle calc(var(--r) * 1.6) at var(--x) var(--y), rgb(255 226 188 / 0.28), rgb(255 214 170 / 0.12) 46%, rgb(255 214 170 / 0) 100%);
   mix-blend-mode: screen;
-  transition: opacity 2.4s ease;
 }
-/* once he is the canvas's, under this light, it opens a hole for him or it would wash him out */
-.game-pool[data-drawn="true"] i { background: radial-gradient(circle calc(var(--r) * 1.6) at var(--x) var(--y), rgb(255 226 188 / 0) 10%, rgb(255 226 188 / 0.26) 15%, rgb(255 214 170 / 0.12) 46%, rgb(255 214 170 / 0) 100%); }
+/* once he is the canvas's, so is the light round him (render/aura.ts): it fits his body there */
+.game-pool[data-drawn="true"] i { opacity: 0; transition: none; }
 .game-pool span { position: absolute; translate: 0 -50%; color: #ececee; white-space: nowrap; opacity: calc(var(--name, 1) * 0.72); }
-.game-pool[data-gone="true"] i { opacity: 0; }
 .game-logo {
   position: fixed;
   z-index: 102;

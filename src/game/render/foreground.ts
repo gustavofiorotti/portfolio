@@ -10,7 +10,7 @@ const vertex = /* glsl */ `
   varying float vAcross, vSoft;
   void main() {
     vAcross = aAcross; vSoft = aSoft;
-    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
   }`;
 const fragment = /* glsl */ `
   #define STEPS 1

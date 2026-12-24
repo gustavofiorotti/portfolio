@@ -137,6 +137,15 @@ export const AIR = /* glsl */ `
     return uKey * (sum * stepT * length(ray) * uShaft * 0.021 * piercing(gl_FragCoord.xy / uView));
   }
 
+  // how much is left of anything far below where he stands: all of it goes out, air included, little
+  // by little, so nothing is ever covered at once when he climbs. Measured where the sight crosses the way
+  float sunk(vec3 p) {
+    vec3 ray = p - cameraPosition;
+    float y = cameraPosition.y - ray.y * cameraPosition.z / ray.z;
+    float k = 1.0 - smoothstep(2.0, 9.0, uFloor - y);
+    return k * k;
+  }
+
   // haze by depth, mist on the floor, the dark near the lens, and the shafts in front
   vec3 through(vec3 col, vec3 p) {
     vec2 screen = gl_FragCoord.xy / uView;
@@ -145,10 +154,8 @@ export const AIR = /* glsl */ `
     vec2 drift = vec2(p.x * 0.035 - uTime * 0.012, p.y * 0.09 + p.z * 0.05);
     float mist = texture2D(uNoise, drift).g;
     fog = max(fog, (1.0 - exp(-back * 0.5)) * exp(-max(0.0, p.y - uFloor + 0.4) * 0.75) * smoothstep(0.25, 0.8, mist) * 0.75);
-    // pits swallow what falls below the floor
-    col *= 1.0 - smoothstep(0.2, 4.5, uFloor - p.y) * step(p.z, 40.0) * 0.96;
     col *= 1.0 - smoothstep(1.4, 4.0, p.z) * 0.72;
-    return mix(col, haze(screen), fog) + shafts(p);
+    return (mix(col, haze(screen), fog) + shafts(p)) * sunk(p);
   }
 
   uniform vec4 uDark;

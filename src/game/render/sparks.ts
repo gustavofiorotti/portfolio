@@ -114,7 +114,10 @@ export class Sparks {
       it.on = ease(it.on, active ? 1 : 0, active ? 40 : 12, dt);
       // steady with reduced motion: no strobing
       const flicker = still ? 0.8 : 0.65 + 0.35 * Math.sin(time * 61) * Math.sin(time * 37 + 1);
-      it.arcs.visible = it.on > 0.03;
+      // far under his floor all is dark (air.ts, sunk): their light does not give away what is down there
+      const deep = it.glow.material.uniforms.uFloor.value - it.y > 7.5;
+      it.arcs.visible = it.on > 0.03 && !deep;
+      it.glow.visible = !deep;
       it.arcs.material.uniforms.uOn.value = it.on;
       it.lamp.power = it.on * flicker;
       // the terminals stay faintly charged when off, so the danger is never invisible

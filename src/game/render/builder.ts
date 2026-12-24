@@ -3,6 +3,8 @@ import { recut, sidesFor, type Detail } from "./detail";
 
 /** How a surface reads: `glow` adds its own colour, `shine` is a worn reflection, `wear` its stains. */
 export type Paint = { color: string; glow?: number; shine?: number; wear?: number };
+/** The inside of the ground: no light gets there. `wear: 0` with no glow is what tells the shader. */
+export const VOID: Paint = { color: "#1c2023", wear: 0 };
 export type Place = { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; s?: number };
 
 const euler = new THREE.Euler();

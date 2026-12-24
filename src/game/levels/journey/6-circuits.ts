@@ -1,5 +1,7 @@
 import { ground, shelf, step, wall, type Stretch } from "./stretch";
 
+/** The ones that swap in halves are strokes that fold into an ×. */
+const stroke = (id: string, when: boolean, x: number, w: number, top = 0) => ({ ...card(id, "halves", when, x, w, top), look: "stroke" as const });
 const card = (id: string, circuit: string, when: boolean, x: number, w: number, top = 0) => ({ id, circuit, when, x, y: top - 0.3, w, h: 0.3 });
 /** Over his head: walking under it does nothing, he has to jump into it. */
 const above = (id: string, circuit: string, x: number) => ({ id, circuit, x, y: 1.5, w: 0.4, h: 0.8 });
@@ -44,14 +46,14 @@ export const circuits: Stretch = {
     above("switch-halves-rest", "halves", 31.2),
     { id: "switch-air", circuit: "air", x: 52.9, y: 0.4, w: 0.4, h: 2.6 },
     above("switch-box", "box", 69.5),
-    { id: "switch-climb", circuit: "climb", x: 100.2, y: 2.1, w: 0.3, h: 5 },
+    { id: "switch-climb", circuit: "climb", x: 100.2, y: 2.1, w: 0.3, h: 5, look: "china" },
   ],
   phantoms: [
     card("ph-bridge", "bridge", true, 10.4, 4.8),
-    card("ph-half-1", "halves", true, 26, 2),
-    card("ph-half-2", "halves", false, 34.6, 2),
-    card("ph-wrong", "halves", true, 33.8, 1.4, 1.3),
-    card("ph-lid", "halves", false, 42, 2.6),
+    stroke("ph-half-1", true, 26, 2),
+    stroke("ph-half-2", false, 34.6, 2),
+    stroke("ph-wrong", true, 33.8, 1.4, 1.3),
+    stroke("ph-lid", false, 42, 2.6),
     card("ph-air-1", "air", false, 50, 1.8),
     card("ph-air-2", "air", true, 54.4, 2),
     card("ph-box", "box", false, 72.6, 2.2, 3),

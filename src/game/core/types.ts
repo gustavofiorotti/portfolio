@@ -57,9 +57,9 @@ export type Fan = Rect & { id: string; period?: number; onFor?: number; phase?: 
  */
 export type Lift = Rect & { id: string; toX: number; toY: number; seconds: number; rest?: number; plate?: string };
 /** A wall switch: flips its circuit each time Gufi bumps into it (never again until he leaves it). */
-export type Switch = Rect & { id: string; circuit: string };
+export type Switch = Rect & { id: string; circuit: string; /** Only how it is drawn: the porcelain one, that the page used to have. */ look?: "china" };
 /** A platform that is there only while its circuit is `when` (every circuit starts off, false). */
-export type Phantom = Rect & { id: string; circuit: string; when: boolean };
+export type Phantom = Rect & { id: string; circuit: string; when: boolean; /** Only how it is drawn: a stroke that folds into an ×, like the icons of the page. */ look?: "stroke" };
 /** Something in front that hides a side way and fades while Gufi is behind it. It never blocks. */
 export type Veil = Rect & { id: string };
 

@@ -4,7 +4,6 @@ import { LAMPS, airUniforms } from "./air";
 import { ARRIVAL, flight, flightHome, LOGO_FACE } from "./arrival";
 import { bobbyAt, cheer } from "./bobby";
 import { Cable } from "./cable";
-import { extrasOf } from "./cast";
 import { lightReturns } from "./ending";
 import { Aura } from "./aura";
 import { homecoming, PageSwitch } from "./page-switch";
@@ -19,6 +18,7 @@ import { Drafts } from "./drafts";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
 import { frightened, movePose, newPose } from "./gufi-motion";
+import { FarBobby } from "./far-bobby";
 import { Fans, Lifts } from "./machines";
 import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
@@ -35,7 +35,6 @@ import { ease } from "./spring";
 import { gazeAt, interestOf } from "./attention";
 import { Curtain } from "./curtain";
 import { Death } from "./dying";
-import { glimpseAt, WALK_Z, walkOf } from "./glimpse";
 import { moodAt, newMood } from "./themes";
 import { Veils } from "./veils";
 import { watcherEyes } from "./watchers";
@@ -105,8 +104,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   // the same two characters as on the site, colours and eyes included
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55, bends: q.light ? 4 : undefined });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, bends: q.light ? 3 : undefined });
+  const farBobby = new FarBobby(level, bobby, air);
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -240,23 +240,6 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let turning = 1;
   /** Seconds since the light got back to the page, or -1. */
   let arrivedAt = -1;
-  // seen once from afar, long before the end: something orange, going away
-  const glimpse = extrasOf(level, "bobby-far")[0];
-  const farFace = newFace();
-  let since = -1;
-  const glimpseBobby = (x: number, y: number, dt: number) => {
-    if (!glimpse || still || Math.abs(x - glimpse.x) > 40) return;
-    if (since >= 0 || (Math.abs(x - glimpse.x) < 2.5 && Math.abs(y - glimpse.y) < 3)) since = Math.max(0, since) + dt;
-    const p = glimpseAt(since, time);
-    if (!p.seen) return;
-    const at = walkOf(glimpse);
-    bobby.pose(at.x + p.x, at.y, p.hop, 0.96 + p.hop * 0.2, p.yaw, p.lean, p.x > 0 ? -0.4 : 0, -p.hop);
-    bobby.group.position.z = WALK_Z;
-    bobby.gaze.rotation.x = 0;
-    moveFace(farFace, p.scared ? "scared" : "calm", dt);
-    bobby.face(farFace, blink(time, 4));
-  };
-
   /** The slow opening: nothing of the game shows before he goes down to it. */
   const lands = () => (arriving?.light ? THREE.MathUtils.smoothstep(arriving.seconds, DIVE + 0.6, DIVE + 1.6) : 1);
   const lightLamps = (joy: number, met: boolean) => {
@@ -274,6 +257,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     if (carried > 0) lamps.push({ x: gufi.center.x + 0.15, y: gufi.center.y + 0.75, z: gufi.group.position.z + 0.9, reach: 3.4, color: HIS, power: 1.5 * carried });
     lamps.push({ x: level.bobby.x + LAMP.dx, y: level.bobby.y + LAMP.y - 0.5, z: LAMP.z + 0.9, reach: 8.5, color: WARM, power: met ? 1.9 + joy * 1.5 : 1.5 });
     if (rebuild.lamp.power > 0.02) lamps.push({ ...rebuild.lamp.position, reach: 7, color: WARM, power: rebuild.lamp.power });
+    if (farBobby.lamp.power > 0) lamps.push({ ...farBobby.lamp.position, reach: 6, color: WARM, power: farBobby.lamp.power });
     for (const c of cable.lamps) if (c.power > 0.02) lamps.push({ x: c.position.x, y: c.position.y, z: c.position.z, reach: 5, color: ARC, power: c.power * 2.2 });
     if (returning) lamps.push({ x: returning.x, y: returning.y, z: returning.z + 1, reach: 9, color: EMBER, power: 3 });
     for (const f of fans.lamps) lamps.push({ x: f.position.x, y: f.position.y, z: f.position.z, reach: 4.5, color: EMBER, power: f.power * 1.5 });
@@ -418,7 +402,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       meal.draw(next, gufi.center, puffs, time, still);
       rebuild.draw(next, time, puffs, still);
       placeBobby(next, dt);
-      glimpseBobby(g.x, g.y, dt);
+      farBobby.draw(g.x, g.y, time, dt, still);
       // a full bowl deserves a shower of crumbs
       if (ending > 0 && joy >= 0.99 && !still && time > party) {
         party = time + 0.45;
@@ -500,7 +484,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { GameView, LevelData } from "../core/types";
+import type { GameView, LevelData, Phantom } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder } from "./builder";
 import { halo } from "./props";
@@ -34,6 +34,23 @@ const fragment = /* glsl */ `
 export const glowing = (air: AirUniforms, tint: THREE.Color) =>
   new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...air, uTint: { value: tint.clone() }, uThere: { value: 1 } } });
 
+/** The one the page had for a while, in porcelain: old, and the only one of its kind that still works. */
+const CHINA = { color: "#ece6d8", shine: 0.95, glow: 0.06, wear: 0.15 };
+const SUN = { color: "#c98a2e", shine: 0.6, glow: 0.12, wear: 0.4 };
+const MOON = { color: "#4f6f92", shine: 0.6, glow: 0.12, wear: 0.4 };
+
+/** Painted on its key: the sun over the moon, `dy` from its middle. */
+function sunAndMoon(set: Builder, r: number, dy: number, z: number) {
+  set.add(new THREE.CircleGeometry(r * 0.55, 24), SUN, { y: dy, z });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    set.slab(r * 0.12, r * 0.32, 0.01, r * 0.05, SUN, { x: Math.sin(a) * r * 0.86, y: dy + Math.cos(a) * r * 0.86, z, rz: -a });
+  }
+  const moon = new THREE.Shape().absarc(0, 0, r * 0.8, Math.PI * 0.35, Math.PI * 1.65, false);
+  moon.quadraticCurveTo(-r * 0.35, 0, Math.cos(Math.PI * 0.35) * r * 0.8, Math.sin(Math.PI * 0.35) * r * 0.8);
+  set.add(new THREE.ShapeGeometry(moon), MOON, { y: -dy, z });
+}
+
 /** Wall switches like the one Bobby broke, and the platforms their circuits bring in and out. */
 export class Circuits {
   readonly group = new THREE.Group();
@@ -49,13 +66,16 @@ export class Circuits {
       const h = Math.max(s.h, 0.9);
       const w = h * 0.66;
       const plate = new Builder();
-      plate.slab(w, h, 0.12, 0.12, { color: "#c9c4b8", shine: 0.5, wear: 0.35 }, { x, y, z: -0.62 });
+      const china = s.look === "china";
+      plate.slab(w, h, 0.12, 0.12 * (china ? 3 : 1), china ? CHINA : { color: "#c9c4b8", shine: 0.5, wear: 0.35 }, { x, y, z: -0.62 });
       plate.slab(w * 0.56, h * 0.64, 0.05, 0.05, { color: "#2a2724", wear: 0.3 }, { x, y, z: -0.55 });
       // a post, so it stands on its own wherever the level puts it
       plate.block(x - 0.07, s.y - 0.4, -0.78, 0.14, h + 0.4, 0.14, { color: "#25282b", shine: 0.4, wear: 0.6 });
       const base = new THREE.Mesh(plate.build(), world);
       base.layers.enable(CASTS);
-      const key = new THREE.Mesh(new Builder().slab(w * 0.48, h * 0.56, 0.12, 0.04, { color: "#dcd7cb", shine: 0.6, wear: 0.25 }, {}).build(), world);
+      const cap = new Builder().slab(w * 0.48, h * 0.56, 0.12, china ? 0.16 : 0.04, china ? CHINA : { color: "#dcd7cb", shine: 0.6, wear: 0.25 }, {});
+      if (china) sunAndMoon(cap, w * 0.1, h * 0.15, 0.07);
+      const key = new THREE.Mesh(cap.build(), world);
       key.position.set(x, y, -0.5);
       const led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), glowing(air, OFF));
       led.position.set(x, y + h * 0.41, -0.52);
@@ -70,6 +90,7 @@ export class Circuits {
 
     this.phantoms = level.phantoms.map((p) => {
       const tint = p.when ? ON : OFF;
+      if (p.look === "stroke") return this.stroke(p, tint, world, air);
       const cx = p.x + p.w / 2;
       const cy = p.y + p.h / 2;
       const body = new THREE.Mesh(new Builder().slab(p.w - 0.05, p.h - 0.05, 2.2, 0.05, { color: p.when ? "#8a6f55" : "#566879", shine: 0.7, wear: 0.5 }, {}).build(), world);
@@ -90,8 +111,28 @@ export class Circuits {
       edge.position.set(cx, cy, 0);
       this.group.add(body, edge);
       this.junk.push(body.geometry, rim[0], edge.material);
-      return { body, edge, k: -1 };
+      return { body, edge, k: -1, bars: null };
     });
+  }
+
+  /**
+   * One that is a thick stroke while it is there, and folds into an × when it goes, as the icons of
+   * the page do. The × stands behind the way: it is seen, and nobody would try to walk on it.
+   */
+  private stroke(p: Phantom, tint: THREE.Color, world: THREE.Material, air: AirUniforms) {
+    const bars = [-0.86, 0.26].map((z, i) => {
+      const bar = new THREE.Group();
+      const body = new THREE.Mesh(new Builder().slab(p.w, p.h - 0.04, 1.06, 0.12, { color: p.when ? "#a07a55" : "#5f7890", shine: 0.7, wear: 0.4 }, {}).build(), world);
+      body.layers.enable(CASTS);
+      const line = new Builder();
+      for (const e of [-1, 1]) line.slab(p.w - 0.16, 0.035, 0.03, 0.01, { color: "#ffffff" }, { y: (e * (p.h - 0.06)) / 2, z: 0.54 });
+      const edge = new THREE.Mesh(line.build(), glowing(air, tint));
+      bar.add(body, edge);
+      this.group.add(bar);
+      this.junk.push(body.geometry, edge.geometry, edge.material);
+      return { bar, edge, z, turn: i ? -1 : 1 };
+    });
+    return { body: null, edge: null, k: -1, bars, at: { x: p.x + p.w / 2, y: p.y + p.h / 2, w: p.w } };
   }
 
   draw(next: GameView, cut: boolean, dt: number, still: boolean) {
@@ -112,6 +153,16 @@ export class Circuits {
     this.phantoms.forEach((p, i) => {
       const solid = next.phantoms[i]?.solid ?? false;
       p.k = p.k < 0 || cut || still ? Number(solid) : ease(p.k, Number(solid), solid ? 24 : 16, dt);
+      if (p.bars) {
+        const off = 1 - p.k;
+        for (const b of p.bars) {
+          b.bar.position.set(p.at.x, p.at.y - off * 0.1, b.z + (-1.75 + b.turn * 0.05 - b.z) * off);
+          b.bar.rotation.z = (b.turn * Math.PI * off) / 4;
+          b.bar.scale.set(1 - off * 0.45, 1 - off * 0.55, 1 - off * 0.88);
+          b.edge.material.uniforms.uThere.value = 0.25 + p.k * 0.75;
+        }
+        return;
+      }
       p.body.visible = p.k > 0.03;
       // it snaps in from its middle: solid at once for the eye, as it is for his feet
       p.body.scale.set(0.9 + 0.1 * p.k, Math.max(0.05, p.k), Math.max(0.05, p.k));

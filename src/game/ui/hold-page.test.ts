@@ -1,7 +1,14 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { holdPage } from "./hold-page";
 
-afterEach(() => { document.body.innerHTML = ""; });
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  vi.runAllTimers(); // what stays listening for a moment after leaving
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.body.innerHTML = "";
+});
 
 it("puts the page out of reach and gives it back as it was", () => {
   document.body.innerHTML = `<aside></aside><div><header></header><main inert></main><section id="game"><button></button></section></div>`;
@@ -25,4 +32,20 @@ it("puts the page out of reach and gives it back as it was", () => {
   press({ key: "k", metaKey: true });
   expect(menu).toHaveBeenCalledTimes(2);
   document.body.removeEventListener("keydown", menu);
+});
+
+it("undoes the sideways scroll Safari leaves when the viewport changes, also right after leaving", () => {
+  document.body.innerHTML = `<section id="game"></section>`;
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.stubGlobal("scrollX", -62);
+  const resize = () => window.dispatchEvent(new Event("resize"));
+  const release = holdPage(document.querySelector("#game")!);
+  resize();
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 0 }));
+  release();
+  resize();
+  expect(scrollTo).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(1000);
+  resize();
+  expect(scrollTo).toHaveBeenCalledTimes(2);
 });

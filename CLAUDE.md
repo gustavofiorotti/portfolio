@@ -24,6 +24,8 @@ de usar uma API.
   (há teste para isso).
 - `src/i18n/` — locales e configuração do next-intl (`setRequestLocale` em cada layout e página).
 - `src/components/site/` — componentes do site; `RootShell` monta `<html>`, fontes e tema.
+- `src/lib/sound/` — sons do site, gerados por código: `play("nome")` em `index.ts`, um som por receita em
+  `recipes.ts`. Desligados por padrão; a escolha usa a mesma chave do jogo (`game-muted`: "0" com som, "1" mudo).
 - `src/lib/theme.ts` — script inline que aplica o tema salvo (ou o do sistema) antes da primeira pintura.
 
 ## Deploy

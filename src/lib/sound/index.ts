@@ -1,0 +1,148 @@
+"use client";
+import { useSyncExternalStore } from "react";
+import type { Engine } from "./engine";
+import type { Sound } from "./recipes";
+
+/**
+ * The game's own key and values ("1" muted, "0" with sound), so it is one choice for both. Only the
+ * default differs, when nothing is stored: the site is silent, the game is not.
+ */
+const KEY = "game-muted";
+const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
+/** Nothing to play for this long: the audio of the device is let go. */
+const IDLE_MS = 8000;
+/** A sound later than this (engine or device still waking up) is worse than none. */
+const LATE_MS = 400;
+/** Except the answer to turning the sounds on: it may wait for the download. */
+const ANSWER_LATE_MS = 4000;
+
+type Wanted = { name: Sound; amount: number; at: number };
+
+let memory = false; // storage blocked: only this visit remembers
+const listeners = new Set<() => void>();
+let ctx: AudioContext | null = null;
+let engine: Engine | null = null;
+let create: ((ctx: BaseAudioContext) => Engine) | null = null;
+let loading: Promise<void> | null = null;
+let idle: ReturnType<typeof setTimeout> | undefined;
+let waiting: Wanted[] = [];
+
+/** Read live, not cached: the game may have changed it on this same page. */
+export function soundOn(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(KEY) === "0";
+  } catch {
+    return memory;
+  }
+}
+
+function rest(after: number) {
+  clearTimeout(idle);
+  idle = setTimeout(() => void ctx?.suspend().catch(() => {}), after);
+}
+
+function flush() {
+  if (!engine || ctx?.state !== "running") return;
+  const now = performance.now();
+  for (const { name, amount, at } of waiting) {
+    if (now - at <= (name === "on" ? ANSWER_LATE_MS : LATE_MS)) engine.play(name, amount);
+  }
+  waiting = [];
+}
+
+function build() {
+  if (!engine && ctx && create) engine = create(ctx);
+  flush();
+}
+
+/** The sounds themselves are downloaded only by who turned them on. */
+function load() {
+  loading ??= import("./engine").then(
+    (m) => {
+      create = m.createEngine;
+      build();
+    },
+    () => {
+      loading = null; // no network: the site goes on in silence
+    },
+  );
+}
+
+function wake() {
+  if (!ctx) return;
+  // "interrupted" (a call, Siri) is a state of Safari alone
+  if (ctx.state !== "running") void ctx.resume().then(flush, () => {});
+  rest(IDLE_MS);
+}
+
+/** Runs inside a gesture, the only moment browsers let the audio start. */
+function gesture() {
+  if (!soundOn() || document.hidden) return;
+  load();
+  if (!ctx) {
+    if (!window.AudioContext) return;
+    // iPhone: obeys the silent switch and does not stop the visitor's own music
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "ambient";
+    try {
+      ctx = new AudioContext({ latencyHint: "interactive" });
+    } catch {
+      return;
+    }
+    build();
+  }
+  wake();
+}
+
+/** Plays a sound now or never: with the sounds off, the tab hidden or no gesture yet, nothing happens. */
+export function play(name: Sound, amount = 1) {
+  if (!ctx || !soundOn() || document.hidden) return;
+  waiting.push({ name, amount, at: performance.now() });
+  wake();
+  flush();
+}
+
+/** Call it from a click or a key: turning the sounds on is what starts the audio. */
+export function setSound(on: boolean) {
+  memory = on;
+  try {
+    localStorage.setItem(KEY, on ? "0" : "1");
+  } catch {}
+  listeners.forEach((l) => l());
+  if (on) {
+    gesture();
+    engine?.mute(false);
+    play("on");
+  } else {
+    waiting = [];
+    engine?.mute(true);
+    rest(200);
+  }
+}
+
+/** Follows the visitor's gestures, for who comes back with the sounds on. Returns the cleanup. */
+export function armSound(): () => void {
+  if (soundOn()) load();
+  const options = { capture: true, passive: true };
+  const hidden = () => {
+    if (document.hidden) rest(0);
+  };
+  GESTURES.forEach((g) => window.addEventListener(g, gesture, options));
+  document.addEventListener("visibilitychange", hidden);
+  return () => {
+    GESTURES.forEach((g) => window.removeEventListener(g, gesture, options));
+    document.removeEventListener("visibilitychange", hidden);
+  };
+}
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  window.addEventListener("storage", onChange); // changed in another tab
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+export const useSound = () => useSyncExternalStore(subscribe, soundOn, () => false);

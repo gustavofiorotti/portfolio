@@ -49,9 +49,9 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
       .jump(87.4, 91.4).stand(96).lift("lift-across").run(99).stand(99.4)
       .until(() => p.at("lift-across").x > 103.95).run(106).leap(115).run(121),
   hoist: (p) =>
-    p.push("box-hoist", 12.4).lift("lift-hoist").push("box-hoist", 16.7).until(() => p.at("lift-hoist").y > 4.69).push("box-hoist", 23.9)
-      .climb(24.6).stand(25).bump().stand(22.8).push("box-hoist", 44.03).run(44.5).until(() => p.y < 1.3).stand(43).wind("fan-hoist").until(() => !p.blows("fan-hoist"))
-      .push("box-hoist", 55.78).climb(56.4).climb(58).run(77),
+    p.push("box-hoist", 10.4).lift("lift-hoist").push("box-hoist", 14.7).until(() => p.at("lift-hoist").y > 4.69).push("box-hoist", 19.3)
+      .climb(20).stand(20.4).bump().stand(18.2).push("box-hoist", 32.63).run(33).until(() => p.y < 1.3).stand(31.6).wind("fan-hoist").until(() => !p.blows("fan-hoist"))
+      .push("box-hoist", 40.38).climb(41).climb(42.6).run(61),
   timer: (p) => p.run(16.8).run(21),
   updraft: (p) => p.run(9).jump(9.8, 13).run(16).until(() => p.y > 4.6).drift(18).run(26.4).until(() => p.sim.view.gufi.grounded).run(33),
   heave: (p) =>

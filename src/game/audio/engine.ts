@@ -1,5 +1,6 @@
 import type { GameView, LevelData } from "../core/types";
-import { DEAD_TIME, EAT_TIME } from "../core/tuning";
+import { EAT_TIME } from "../core/reunion";
+import { DEAD_TIME } from "../core/tuning";
 import { createAmbience } from "./ambience";
 import type { GameCue } from "./index";
 import * as electric from "./electric";
@@ -202,6 +203,14 @@ function createRun(desk: Stage, level: LevelData) {
         emptyUntil = quietUntil = at + EMPTY;
         aloneAt = at + EMPTY - 1;
         break;
+      case "amazed": voices.amazed(s, spot(s, { pan: 0.4, gain: 0.75, room: 0.35 }), at); break;
+      case "met":
+        ended = true;
+        voices.hug(s, spot(s, { pan: 0.1, gain: 0.8, room: 0.2 }), at);
+        break;
+      case "poured": foley.poured(s, spot(s, { pan: 0.05, gain: 0.8, room: 0.25 }), at, e.count); break;
+      case "fixed": foley.fixed(s, spot(s, { pan: -0.12, gain: 0.8, room: 0.35 }), at, e.n); break;
+      case "key": electric.toggle(s, spot(s, { pan: -0.12, room: 0.5 }), at, true); break;
       case "eating":
         ended = true;
         voices.munch(s, spot(s, { pan: 0.15, gain: 0.55, room: 0.15 }), at, view.bobby.joy, EAT_TIME);

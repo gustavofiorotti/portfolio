@@ -2,6 +2,7 @@ import { beyondChase, createMachines, inFan, machineSolids, publishMachines, rol
 import { isOn, type Ride } from "./lifts";
 import { overlaps, sweep } from "./physics";
 import * as T from "./tuning";
+import { reunionOf } from "./reunion";
 import type { Fate, GameView, Hazard, LevelData, Rect } from "./types";
 
 export type Input = { left: boolean; right: boolean; jump: boolean };
@@ -66,7 +67,7 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
       switches: [],
       phantoms: [],
       veils: [],
-      bobby: { mood: "sad", joy: 0 },
+      bobby: { mood: "sad", joy: 0, since: -1 },
       ending: 0,
       light: dark ? 0 : 1,
       respawns: 0,
@@ -301,16 +302,20 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
 
 function finish(sim: Sim) {
   const { gufi, bobby } = sim.view;
+  const at = sim.level.bobby;
   if (sim.endingFor === null) {
-    if (gufi.grounded && Math.abs(gufi.x - sim.level.bobby.x) < T.BOBBY_REACH && Math.abs(gufi.y - sim.level.bobby.y) < T.CHECKPOINT_REACH) {
-      sim.endingFor = 0;
+    const [dx, dy] = [Math.abs(gufi.x - at.x), Math.abs(gufi.y - at.y)];
+    if (dx < T.BOBBY_SEES && dy < T.CHECKPOINT_REACH) bobby.mood = "amazed";
+    if (gufi.grounded && dx < T.BOBBY_REACH && dy < T.CHECKPOINT_REACH) {
+      sim.endingFor = bobby.since = 0;
       bobby.joy = tokensTaken(sim) / Math.max(1, sim.level.tokens.length);
     }
     return;
   }
-  sim.endingFor += T.STEP;
-  sim.view.ending = Math.min(1, Math.max(0, (sim.endingFor - T.RELIGHT_AT) / T.RELIGHT_TIME));
-  bobby.mood = tokensTaken(sim) > 0 && sim.endingFor < T.EAT_TIME ? "eating" : "happy";
+  const r = reunionOf(tokensTaken(sim));
+  bobby.since = sim.endingFor += T.STEP;
+  sim.view.ending = Math.min(1, Math.max(0, (bobby.since - r.relight) / T.RELIGHT_TIME));
+  bobby.mood = bobby.since >= r.eat && bobby.since < r.eaten ? "eating" : "happy";
 }
 
 function publish(sim: Sim) {

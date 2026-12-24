@@ -1,7 +1,9 @@
 import * as THREE from "three";
+import { POUR_FLIES, reunionOf } from "../core/reunion";
 import type { GameView, LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
+import type { Puffs } from "./particles";
 import { Rebirth } from "./rebirth";
 import { CASTS } from "./shadow";
 import { zero } from "./sign";
@@ -164,24 +166,34 @@ export function starMark(b: Builder, r: number, paint: Paint, at: { x: number; y
 
 const TAKE = 0.55; // seconds a taken token flies to Gufi
 
-/** What Gufi brought, poured into Bobby's bowl: a star for each token taken. */
+/** What Gufi brought, poured into Bobby's bowl one by one, and then eaten: a star for each token taken. */
 export class Meal {
   readonly group = new THREE.Group();
   private readonly geometry = star();
-  constructor(at: THREE.Vector3, count: number, material: THREE.Material) {
-    this.group.position.copy(at);
-    for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(this.geometry, material);
-      const a = i * 2.4;
-      m.position.set(Math.cos(a) * 0.17, 0.13 + (i % 3) * 0.055, Math.sin(a) * 0.13);
-      m.rotation.set(-1.1 + (i % 2) * 0.5, a, 0);
-      m.scale.setScalar(0.62);
-      m.visible = false;
-      this.group.add(m);
-    }
+  constructor(private readonly at: THREE.Vector3, count: number, material: THREE.Material) {
+    for (let i = 0; i < count; i++) this.group.add(new THREE.Mesh(this.geometry, material));
   }
-  show(count: number) {
-    this.group.children.forEach((m, i) => (m.visible = i < count));
+  draw(view: GameView, from: THREE.Vector3, puffs: Puffs, time: number, still: boolean) {
+    const n = view.tokens.filter((t) => t.taken).length;
+    const { since } = view.bobby;
+    const r = reunionOf(n);
+    this.group.children.forEach((m, i) => {
+      const k = (since - r.pour - i * r.gap) / POUR_FLIES;
+      // the last one in is the first to go
+      const bitten = since > r.eat + ((n - i) / (n + 0.5)) * (r.eaten - r.eat);
+      const was = m.visible;
+      m.visible = since >= 0 && i < n && k > 0 && !bitten;
+      if (was && bitten && !still) puffs.sparks(time, this.at.x, this.at.y + 0.4, 3, 1.2);
+      if (!m.visible) return;
+      const a = i * 2.4, e = Math.min(1, k);
+      const slot = { x: this.at.x + Math.cos(a) * 0.17, y: this.at.y + 0.13 + (i % 9) * 0.03, z: this.at.z + Math.sin(a) * 0.13 };
+      const { lerp } = THREE.MathUtils;
+      // out of his fur, up over the rim, and in; it settles with a small bounce
+      const settle = k > 1 && k < 1.5 ? Math.sin((k - 1) * 2 * Math.PI) * 0.05 : 0;
+      m.position.set(lerp(from.x, slot.x, e), lerp(from.y, slot.y, e * e) + Math.sin(e * Math.PI) * 0.75 + settle, lerp(0.3, slot.z, e));
+      m.rotation.set(lerp(0.25, -1.1 + (i % 2) * 0.5, e), a + (1 - e) * 7, 0);
+      m.scale.setScalar(lerp(0.25, 0.62, Math.min(1, e * 2.5)) + Math.sin(e * Math.PI) * 0.18);
+    });
   }
   dispose() {
     this.geometry.dispose();

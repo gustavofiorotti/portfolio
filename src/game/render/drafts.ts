@@ -173,7 +173,7 @@ export class Drafts {
       if (cut && s.t !== null && s.t < 12) s.t = s.away = null;
       const far = Math.abs(g.x - s.x);
       const ready =
-        s.kind === "draft-home" ? next.bobby.mood !== "sad"
+        s.kind === "draft-home" ? next.bobby.since >= 0
         : s.kind === "draft-run" ? next.dark !== null && far < 14
         : Math.abs(g.y - s.y) < 6 && far < REACH[s.kind];
       if (s.t === null && ready && !g.dead) s.t = 0;
@@ -196,7 +196,8 @@ export class Drafts {
         if (!p.seen) return;
         const c = this.who[id];
         this.yaws[id] += (p.yaw - this.yaws[id]) * (1 - Math.exp(-10 * dt));
-        const hop = still ? 0 : p.hop;
+        // the party: they jump as high as Bobby is glad
+        const hop = still ? 0 : p.hop * (s.kind === "draft-home" && next.ending > 0 ? 1.5 + next.bobby.joy * 4 : 1);
         c.pose(p.x, p.y, hop, 0.96 + hop * 0.22, this.yaws[id], p.yaw * (hop > 0 ? 0.12 : 0), 0, -hop);
         c.group.position.z = p.z;
         moveFace(this.faces[id], p.mood, dt);

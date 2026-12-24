@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_LEVEL } from "../levels/first";
 import { sweep } from "./physics";
+import { reunionOf } from "./reunion";
 import { createSim, hazardActive, NO_INPUT, respawn, snapshot, step, tokensTaken, type Input, type Sim } from "./sim";
 import type { LevelData } from "./types";
 
@@ -188,10 +189,24 @@ describe("first level", () => {
     expect(sim.endingFor).not.toBeNull();
     expect(sim.view.respawns).toBe(0);
     expect(tokensTaken(sim)).toBeGreaterThan(0);
+    const { eat, eaten } = reunionOf(tokensTaken(sim));
     run(sim, NO_INPUT, 1);
+    expect(sim.view.bobby.mood).toBe("happy"); // he is glad before there is any food
+    run(sim, NO_INPUT, eat - 0.9);
     expect(sim.view.bobby.mood).toBe("eating");
-    run(sim, NO_INPUT, 3);
+    run(sim, NO_INPUT, eaten - eat);
     expect(sim.view.bobby.mood).toBe("happy");
+  });
+
+  it("Bobby sees him coming before he gets there", () => {
+    const sim = createSim({ ...FIRST_LEVEL, hazards: [] });
+    const { x, y } = FIRST_LEVEL.bobby;
+    place(sim, x - 12, y);
+    step(sim, NO_INPUT);
+    expect(sim.view.bobby.mood).toBe("sad");
+    place(sim, x - 6, y);
+    step(sim, NO_INPUT);
+    expect(sim.view.bobby).toMatchObject({ mood: "amazed", since: -1 });
   });
 
   it.each([[36, 0], [58.5, 0]])("the wall at %s cannot be climbed without the box", (wall) => {

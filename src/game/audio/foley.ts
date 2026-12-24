@@ -1,5 +1,5 @@
 import type { Floor } from "./events";
-import { bell, clamp, hiss, METAL, tone, vary, WOOD, type Stage } from "./synth";
+import { bell, clamp, GLASS, hiss, hz, METAL, tone, vary, WOOD, type Stage } from "./synth";
 
 /** How each floor answers: the pitch of its body, how dull it is, how loud its grain is. */
 const FLOORS: Record<Floor, { body: number; dull: number; grain: number; ring?: "wood" | "metal" }> = {
@@ -152,4 +152,19 @@ export function doorStop(s: Stage, out: AudioNode, at: number, open: boolean) {
   tone(s, out, { at, freq: open ? 150 : 104, to: open ? 80 : 42, glide: 0.1, gain: open ? 0.26 : 0.55, decay: open ? 0.16 : 0.34 });
   hiss(s, out, { at, color: "brown", filter: "lowpass", freq: open ? 700 : 480, gain: open ? 0.4 : 0.8, decay: 0.17 });
   bell(s, out, at, open ? 330 : 172, 0.055, 0.5, METAL);
+}
+
+/** A token lands in a clay bowl: each one a step up, the fuller the bowl the duller. */
+export function poured(s: Stage, out: AudioNode, at: number, count: number) {
+  const up = [0, 2, 4, 7, 9][count % 5] + 12 * Math.min(1, Math.floor(count / 5));
+  bell(s, out, at, hz(74 + up), 0.13, 0.42, WOOD);
+  bell(s, out, at + 0.07, hz(74 + up) * 1.01, 0.045, 0.2, WOOD);
+  hiss(s, out, { at, color: "crackle", freq: 2300, gain: 0.6, attack: 0.002, decay: 0.05 });
+}
+
+/** A piece of the switch goes back where it was. `n`: which; the last is the key. */
+export function fixed(s: Stage, out: AudioNode, at: number, n: number) {
+  tone(s, out, { at, freq: 210 + n * 24, to: 96, glide: 0.05, gain: 0.45, attack: 0.001, decay: 0.14 });
+  hiss(s, out, { at, freq: 2100, q: 1.3, gain: 0.34, attack: 0.001, decay: 0.035 });
+  bell(s, out, at, hz([69, 73, 76, 81][n]), 0.1, n === 3 ? 0.9 : 0.4, GLASS);
 }

@@ -34,13 +34,12 @@ export const DEAD_REST = 0.42;
 /** After the opening the light comes back by itself, this slowly; walking wakes it a little faster. */
 export const LIGHT_TIME = 11;
 export const LIGHT_WALKING = 1.7;
-export const EAT_TIME = 3;
-/** The reunion: seconds until the wire is whole again, and until its light reaches the page. */
-export const RELIGHT_AT = 4.5;
+/** The switch works again: until its light has reached the page (the rest of the last scene is in reunion.ts). */
 export const RELIGHT_TIME = 7;
 /** Then the switch glows and the view comes back to all of them (render): only after that, the buttons. */
 export const REUNION_TIME = 3.7;
-export const END_AT = RELIGHT_AT + RELIGHT_TIME + REUNION_TIME;
+/** From this far Bobby sees who is coming. */
+export const BOBBY_SEES = 8;
 export const BOBBY_REACH = 1.6;
 /** Beside Bobby, touching his fur; and how high one has to jump to pass over him. */
 export const BOBBY_BESIDE = 1.25;

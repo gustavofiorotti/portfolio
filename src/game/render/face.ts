@@ -4,7 +4,8 @@ import { ease } from "./spring";
 /** The site's eye (Eye.tsx) in numbers: openness, width, lid tilt and height, the ^ of a smile. */
 export type Face = { open: number; width: number; lidA: number; lidO: number; happy: number };
 
-const FACES: Record<GufiMood | "sad" | "eating", Face> = {
+const FACES: Record<GufiMood | BobbyMood, Face> = {
+  amazed: { open: 1.5, width: 1.3, lidA: 0, lidO: 0.5, happy: 0 },
   calm: { open: 1, width: 1, lidA: 0, lidO: 0.3, happy: 0 },
   scared: { open: 1.38, width: 1.24, lidA: 0, lidO: 0.4, happy: 0 },
   happy: { open: 1, width: 1.05, lidA: 0, lidO: 0.3, happy: 1 },

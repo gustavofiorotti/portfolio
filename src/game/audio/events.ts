@@ -1,4 +1,5 @@
 import { hazardActive } from "../core/sim";
+import { FIX_AT, FIX_FLIES, POUR_FLIES, reunionOf } from "../core/reunion";
 import { sectionAt } from "./places";
 import type { Fate, GameView, LevelData, Rect, Theme } from "../core/types";
 
@@ -34,6 +35,11 @@ export type GameSound =
   | { kind: "darkWakes"; dir: 1 | -1 }
   | { kind: "lamp"; x: number }
   | { kind: "darkGone" }
+  | { kind: "amazed" }
+  | { kind: "met" }
+  | { kind: "poured"; count: number }
+  | { kind: "fixed"; n: number }
+  | { kind: "key" }
   | { kind: "eating" }
   | { kind: "happy" };
 
@@ -164,9 +170,17 @@ export function createListener(level: LevelData) {
       lamp += LAMP_EVERY * view.dark.dir;
     } else if (!view.dark && was.dark) out.push({ kind: "darkGone" });
 
-    if (view.bobby.mood !== was.bobby.mood) {
-      if (view.bobby.mood === "eating") out.push({ kind: "eating" });
-      if (view.bobby.mood === "happy") out.push({ kind: "happy" });
+    if (view.bobby.mood === "amazed" && was.bobby.mood === "sad") out.push({ kind: "amazed" });
+    if (view.bobby.since >= 0) {
+      const tokens = view.tokens.filter((t) => t.taken).length;
+      const r = reunionOf(tokens);
+      const now = (at: number) => view.bobby.since >= at && was.bobby.since < at;
+      if (now(0)) out.push({ kind: "met" });
+      for (let i = 0; i < tokens; i++) if (now(r.pour + i * r.gap + POUR_FLIES)) out.push({ kind: "poured", count: i });
+      if (tokens && now(r.eat)) out.push({ kind: "eating" });
+      if (now(r.eaten)) out.push({ kind: "happy" });
+      FIX_AT.forEach((at, n) => { if (now(r.build + at + FIX_FLIES)) out.push({ kind: "fixed", n }); });
+      if (now(r.relight)) out.push({ kind: "key" });
     }
     return out;
   };

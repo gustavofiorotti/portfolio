@@ -2,7 +2,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { createClock } from "../core/loop";
 import { createSim, respawn, snapshot, step, tokensTaken, type Sim } from "../core/sim";
-import { END_AT, RELIGHT_TIME, STEP } from "../core/tuning";
+import { reunionOf } from "../core/reunion";
+import { RELIGHT_TIME, STEP } from "../core/tuning";
 import type { Spot } from "../core/types";
 import { gameAudio } from "../audio";
 import { bindKeyboard } from "../input/keyboard";
@@ -87,6 +88,9 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let sim = createSim(JOURNEY, { dark });
     if (checkpoint > 0) {
       sim.checkpoint = Math.min(checkpoint, JOURNEY.checkpoints.length - 1);
+      // out of production: ?jogo=99&tokens=7 shows the end as it is with seven of them
+      const given = process.env.BOBBY_METER ? Number(new URLSearchParams(location.search).get("tokens")) : 0;
+      sim.view.tokens.forEach((t, i) => { t.taken = i < given; });
       respawn(sim);
     }
     const renderer = createRenderer(el, JOURNEY, {
@@ -241,7 +245,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       }
       const moved = sim.checkpoint > 0 || Math.abs(next.gufi.x - JOURNEY.start.x) > 1;
       const status: GameStatus = {
-        moved, tokens: tokensTaken(sim), ended: (sim.endingFor ?? 0) >= END_AT,
+        moved, tokens: tokensTaken(sim), ended: sim.endingFor !== null && sim.endingFor >= reunionOf(tokensTaken(sim)).end,
         hint: sim.endingFor !== null ? null : !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
         paused, checkpoint: sim.checkpoint, leaving: trip?.stage ?? null,
       };

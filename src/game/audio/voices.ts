@@ -72,6 +72,20 @@ export function coo(s: Stage, out: AudioNode, at: number, lift = 1, gain = 0.4) 
   say(s, out, { at, from: 235 * lift, top: 330 * lift, to: 290 * lift, len: 0.34, gain, mouth: 640 });
 }
 
+/** He sees who is coming: his breath stops, a yelp as he jumps, and then he cannot stop calling. */
+export function amazed(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at: at + 0.05, freq: 900, to: 2500, q: 1.2, gain: 0.15, attack: 0.2, decay: 0.06 });
+  say(s, out, { at: at + 0.36, from: 290, top: 620, to: 470, len: 0.34, gain: 0.5, mouth: 900, open: 1.3 });
+  for (const [d, lift] of [[1.72, 1.15], [2.05, 1.32], [2.4, 1.5], [2.95, 1.28], [3.25, 1.6]]) coo(s, out, at + d, lift, 0.3);
+}
+
+/** Cheek to cheek: one low and long, one high and small, together. */
+export function hug(s: Stage, out: AudioNode, at: number) {
+  say(s, out, { at: at + 0.15, from: 250, top: 340, to: 215, len: 1, gain: 0.34, mouth: 560 });
+  say(s, out, { at: at + 0.3, from: 560, top: 760, to: 520, len: 0.75, gain: 0.2, mouth: 1000 });
+  hiss(s, out, { at, color: "pink", filter: "lowpass", freq: 900, gain: 0.2, attack: 0.05, decay: 0.3 });
+}
+
 export function sigh(s: Stage, out: AudioNode, at: number, gain = 0.16) {
   say(s, out, { at, from: 300, top: 290, to: 172, len: 0.85, gain, mouth: 480 });
   hiss(s, out, { at: at + 0.1, freq: 900, to: 420, gain: gain * 0.35, attack: 0.25, decay: 0.6 });

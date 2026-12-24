@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Paint } from "../builder";
 import { starMark } from "../props";
 import { solidsOf } from "./ground";
+import { flatSack, tornSack } from "./sacks";
 import type { Stage } from "./shared";
 import { wires } from "./under-page";
 
@@ -12,8 +13,6 @@ const CLAY: Paint = { color: "#b9a08a", shine: 0.6, wear: 0.4 };
 const DARK: Paint = { color: "#2a1a11", wear: 0.5 };
 /** What the tokens are, everywhere else in the game: here only their print is left. */
 const MARK: Paint = { color: "#d97757", glow: 0.4, wear: 0.3 };
-const PAPER: Paint = { color: "#c2a27c", wear: 0.7 };
-const FOLD: Paint = { color: "#a88a67", wear: 0.8 };
 const FRAME: Paint = { color: "#54361f", wear: 0.6 };
 
 /** Where things stand around Bobby, so bobby.ts and the lamp agree with the set. */
@@ -46,15 +45,10 @@ export function bobbyCorner(stage: Stage) {
   // whose bowl it is, and what goes in it
   starMark(near, 0.1, MARK, { x: bx + BOWL.dx, y: by + 0.14, z: BOWL.z + 0.4, rx: 0.3 });
   // (one behind his way and one before it: nobody walks through them)
-  // the food itself: a sack with the token on it, sagging, and another on its side with its mouth to the bowl
-  const sack = bx - 2.15;
-  near.slab(1.05, 1.2, 0.5, 0.2, PAPER, { x: sack, y: by + 0.6, z: -1.55, rz: 0.05 });
-  near.slab(0.92, 0.3, 0.3, 0.08, FOLD, { x: sack - 0.05, y: by + 1.24, z: -1.6, rz: 0.16 });
-  near.slab(0.74, 0.1, 0.34, 0.04, DARK, { x: sack - 0.07, y: by + 1.37, z: -1.58, rz: 0.16 });
-  starMark(near, 0.32, MARK, { x: sack, y: by + 0.62, z: -1.28 }, 0.05);
-  near.slab(1.1, 0.4, 0.7, 0.16, PAPER, { x: bx - 1.95, y: by + 0.2, z: 1.65, rz: -0.03 });
-  near.slab(0.08, 0.32, 0.54, 0.03, DARK, { x: bx - 1.38, y: by + 0.18, z: 1.65 });
-  starMark(near, 0.15, MARK, { x: bx - 2.02, y: by + 0.21, z: 2.02 }, 1.2);
+  // what was the food: torn open and empty, one still up on its side of the bowl, one flat with its mouth to it
+  tornSack(near, { x: bx - 2.15, y: by, z: -1.55 }, 1.25, 1);
+  flatSack(near, { x: bx - 2, y: by, z: 1.65 }, 1.15);
+  flatSack(near, { x: bx + 2.7, y: by, z: 0.9 }, 0.95, -1);
 
   // standing lamp
   const lx = bx + LAMP.dx;
@@ -71,8 +65,9 @@ export function bobbyCorner(stage: Stage) {
   }
   near.block(fromX + 0.8, by + 2.5, -4.7, 3.1, 0.12, 0.9, WOOD);
   for (let i = 0; i < 8; i++) near.block(fromX + 1 + i * 0.31, by + 2.62, -4.7, 0.24, rnd.range(0.55, 0.95), 0.6, { color: rnd.pick(["#7d5236", "#93704e", "#5e3c28", "#a17c58"]), wear: 0.6 });
-  // bags of food, all of them empty
-  for (const [dx, tilt] of [[-4.3, 0.06], [-3.5, -0.5]] as const) near.slab(0.95, 1.35, 0.36, 0.16, { color: "#8f6a49", wear: 0.8 }, { x: bx + dx, y: by + (tilt < -0.2 ? 0.45 : 0.66), z: -3.4, rz: tilt * 2.4 });
+  // and the ones from before, just as empty
+  tornSack(near, { x: bx - 4.3, y: by, z: -3.4 }, 1.3, -1);
+  tornSack(near, { x: bx - 3.35, y: by, z: -3.5 }, 0.95, 1);
   for (let x = fromX - 2; x < toX + 14; x += 7.5) far.block(x, -4, -20, 1, 24, 1, FRAME);
   near.block(fromX, ceiling, -7, toX - fromX + 14, 0.25, 3, DARK);
   wires(stage, 3);

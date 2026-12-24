@@ -89,6 +89,8 @@ export type ExtraKind =
   | "niche" // empty, his shape
   | "sign-four" // each of the two that stand where the 0 belongs (render/sign.ts)
   | "room" // the one of the page that does not exist, with nobody in it
+  | "shard" | "sack" // the pieces of the switch he dropped on his way, and what he ate
+  | "drawing" // chalk, by him: `count` tells which (1 alone, 2 someone small, 3 the two of them)
   | "lamp" | "bowl"; // the small light he left on for the drafts, and what he fed them from
 export type Extra = { id: string; kind: ExtraKind; x: number; y: number; count?: number };
 
@@ -117,7 +119,8 @@ export type LevelData = {
 };
 
 export type GufiMood = "calm" | "scared" | "happy" | "strain";
-export type BobbyMood = "sad" | "eating" | "happy";
+/** `amazed`: he has seen Gufi coming, still some way off. */
+export type BobbyMood = "sad" | "amazed" | "eating" | "happy";
 
 /** What got him. */
 export type Fate = "fall" | "shock" | "crush" | "dark";
@@ -173,7 +176,7 @@ export type GameView = {
   /** `open`: Gufi is behind it. Same order as `LevelData.veils`. */
   veils: { id: string; open: boolean }[];
   /** `joy`: 0..1, the share of the tokens Gufi brought; every single one shows. */
-  bobby: { mood: BobbyMood; joy: number };
+  bobby: { mood: BobbyMood; joy: number; /** Seconds since they met (what happens when: reunion.ts), or -1. */ since: number };
   /** The end: 0 = the wire's two ends apart, 1 = the light has run back along it to the page's switch. */
   ending: number;
   /** 0 = dark (he has just landed), 1 = lit: it comes up by itself, over many seconds, never all at once. */

@@ -10,7 +10,7 @@ const UP = 5;
  */
 export const hoist: Stretch = {
   width: 78,
-  section: { id: "hoist", theme: "card-depot", camera: { height: 14, offsetY: 2.8 } },
+  section: { id: "hoist", theme: "card-depot", camera: { height: 13, offsetY: 2.6 } },
   solids: [
     ground(0, 14),
     ground(18, 30, UP),

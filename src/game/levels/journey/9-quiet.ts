@@ -6,7 +6,7 @@ import { ground, shelf, wall, type Stretch } from "./stretch";
  */
 export const quiet: Stretch = {
   width: 70,
-  section: { id: "quiet", theme: "under-page", camera: { height: 16, offsetY: 3.4 } },
+  section: { id: "quiet", theme: "under-page", camera: { height: 14, offsetY: 3 } },
   solids: [
     ground(0, 38),
     ground(42.4, 70),

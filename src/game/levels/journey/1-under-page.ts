@@ -4,7 +4,7 @@ import { ground, shelf, step, wall, type Stretch } from "./stretch";
 export const underPage: Stretch = {
   width: 88,
   lead: 20,
-  section: { id: "under-page", theme: "under-page", camera: { height: 13, offsetY: 2.6 } },
+  section: { id: "under-page", theme: "under-page", camera: { height: 9, offsetY: 2 } },
   solids: [
     // behind the start, far out of sight: only for who tries the other way first
     wall(-20, -19, 14, -6),

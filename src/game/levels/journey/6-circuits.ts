@@ -10,7 +10,7 @@ const above = (id: string, circuit: string, x: number) => ({ id, circuit, x, y: 
  */
 export const circuits: Stretch = {
   width: 128,
-  section: { id: "circuits", theme: "fuse-room", camera: { height: 15, offsetY: 3.2 } },
+  section: { id: "circuits", theme: "fuse-room", camera: { height: 10.5, offsetY: 2.4 } },
   solids: [
     // 1. a switch, and the bridge it brings
     ground(0, 10),

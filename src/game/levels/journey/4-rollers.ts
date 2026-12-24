@@ -5,7 +5,7 @@ const R = 0.35;
 /** Rollers: one to watch and jump, two in a row, and then one that comes from behind. */
 export const rollers: Stretch = {
   width: 80,
-  section: { id: "rollers", theme: "fuse-room", camera: { height: 14, offsetY: 2.6 } },
+  section: { id: "rollers", theme: "fuse-room", camera: { height: 10, offsetY: 2.2 } },
   solids: [
     ground(0, 20),
     // each run lies between two pipes: rollers leave one and vanish into the other

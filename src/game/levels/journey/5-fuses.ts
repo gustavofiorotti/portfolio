@@ -10,7 +10,7 @@ const curtain = (id: string, x: number, period: number, onFor: number, phase = 0
  */
 export const fuses: Stretch = {
   width: 92,
-  section: { id: "fuse-room", theme: "fuse-room", camera: { height: 13, offsetY: 2.4 } },
+  section: { id: "fuse-room", theme: "fuse-room", camera: { height: 9, offsetY: 2 } },
   solids: [
     ground(0, 49),
     ground(49, 52.5, -1.2),

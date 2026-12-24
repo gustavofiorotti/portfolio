@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { GameView, LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
+import { Rebirth } from "./rebirth";
 import { CASTS } from "./shadow";
 
 const CARD = { color: "#a07a52", wear: 0.9 };
@@ -67,20 +68,29 @@ const KINDS = [crate, keycap, cardBox];
 export class Boxes {
   readonly group = new THREE.Group();
   private readonly meshes: THREE.Mesh[] = [];
-  constructor(level: LevelData, material: THREE.Material) {
+  private readonly back: Rebirth[] = [];
+  constructor(private readonly level: LevelData, material: THREE.Material) {
     for (const [i, s] of level.boxes.entries()) {
       const m = new THREE.Mesh(KINDS[i % KINDS.length](s.w, s.h), material);
       m.layers.enable(CASTS);
       this.meshes.push(m);
+      this.back.push(new Rebirth());
       this.group.add(m);
     }
   }
-  draw(prev: GameView, next: GameView, alpha: number, cut: boolean) {
+  draw(prev: GameView, next: GameView, alpha: number, cut: boolean, dt: number, still: boolean) {
     this.meshes.forEach((m, i) => {
       const b = next.boxes[i];
       if (!b) return;
-      const a = cut ? b : (prev.boxes[i] ?? b);
+      let a = cut ? b : (prev.boxes[i] ?? b);
+      // lost down a hole and back where it started: no lift goes that far in one step
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 1.5) {
+        a = b;
+        this.back[i].begin();
+      }
       m.position.set(a.x + (b.x - a.x) * alpha, a.y + (b.y - a.y) * alpha, 0);
+      const { w, h } = this.level.boxes[i];
+      this.back[i].apply(m, { x: w / 2, y: h / 2 }, dt, still);
     });
   }
   dispose() {

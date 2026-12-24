@@ -12,7 +12,7 @@ const open = () => {
   const view = render(
     <NextIntlClientProvider locale="pt" messages={pt} timeZone="America/Sao_Paulo"><TouchPad presses={presses} /></NextIntlClientProvider>,
   );
-  const key = (name: string) => screen.getByRole("button", { name });
+  const key = (name: string) => screen.getByLabelText(name);
   return { ...view, presses, jump: key(pt.game.jump), left: key(pt.game.left) };
 };
 

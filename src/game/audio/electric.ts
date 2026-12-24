@@ -97,6 +97,12 @@ export function breakLamp(s: Stage, out: AudioNode, at: number) {
   bell(s, out, at + 0.02, 520, 0.09, 0.5, METAL);
 }
 
+/** One spit of the bare cable. */
+export function spit(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at, freq: vary(3000, 5200), to: 1500, q: 0.8, gain: 0.3, attack: 0.001, decay: 0.045 });
+  tone(s, out, { at, type: "sawtooth", freq: vary(900, 1400), to: 140, glide: 0.03, gain: 0.06, attack: 0.001, decay: 0.045 });
+}
+
 /** The light stutters: call it each time it dips. */
 export function flicker(s: Stage, out: AudioNode, at: number) {
   hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 1700, gain: 0.7, attack: 0.002, hold: 0.05, decay: 0.05 });

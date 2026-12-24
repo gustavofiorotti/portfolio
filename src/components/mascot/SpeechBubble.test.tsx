@@ -50,32 +50,21 @@ describe("useSpeech", () => {
     vi.restoreAllMocks();
   });
 
-  it("the secret's bar stays through the clicks, and nothing speaks over it", () => {
+  it("clicked and clicked, he says every angry line in order, each long enough to be read, then blows up", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     const { result } = renderHook(() => useSpeech(), { wrapper });
-    const step = (filled: number, done = false) => act(() => result.current.say("eggStep", { filled, total: 5, done }));
-    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
-    wait(60_000);
-    step(1);
-    const id = result.current.line?.id;
-    for (let i = 0; i < 6; i++) {
-      wait(1000);
-      act(() => result.current.say("angry"));
-      act(() => result.current.say("held"));
-      step(2);
-      expect(result.current.line).toMatchObject({ id, egg: { filled: 2 } });
-      expect(result.current.line?.leaving).toBeUndefined();
+    act(() => void vi.advanceTimersByTime(60_000));
+    const heard: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      act(() => result.current.say(i < 2 ? "poke" : "angry"));
+      const text = result.current.line!.text;
+      if (heard.at(-1) !== text) heard.push(text);
+      act(() => void vi.advanceTimersByTime(180));
     }
-    step(5, true);
+    expect(heard).toEqual([pt.bobby.poke[0], ...pt.bobby.angry]);
+    act(() => result.current.say("eggDone"));
     act(() => result.current.say("switchOff"));
     expect(result.current.line?.text).toBe(pt.bobby.eggDone[0]);
-    wait(2500);
-    expect(result.current.line).toBeNull();
-    step(1);
-    wait(1500);
-    expect(result.current.line?.leaving).toBe(true); // the count is lost: so is the bar
-    wait(300);
-    expect(result.current.line).toBeNull();
     vi.useRealTimers();
   });
 

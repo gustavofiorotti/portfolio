@@ -21,7 +21,6 @@ import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
 import { PhoneRig, phonePointer } from "./PhoneRig";
 import { LightBulb } from "./LightBulb";
 import { MeterProbe } from "./MeterProbe";
-import { readClicks, writeClicks } from "./egg-clicks";
 import { walkOffsetPx } from "./walk";
 import { bringHome } from "./lost";
 import { bulbHand, handPose, punch } from "./hands";
@@ -42,10 +41,9 @@ const damp = THREE.MathUtils.damp;
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 /** What Bobby says in a bubble; the stage picks the words (messages bobby.*). */
 export type Say =
-  | "hello" | "poke" | "angry" | "eggStep" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
+  | "hello" | "poke" | "angry" | "eggDone" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
   | "yawn" | "doze" | "jolt" | "asleep" | "wake"
   | "hush"; // not a line: the happy face came, so an angry bubble goes away with the angry face
-export type SayExtra = { filled: number; total: number; done: boolean };
 const HAND_Z = 0.13; // the pressing hand, in front of the switch plane (units)
 const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway
 
@@ -63,7 +61,9 @@ type SceneProps = {
   onContextLost?: () => void; dark: boolean; onToggle: () => void; press: MutableRefObject<PressRequest>;
   pointer: MutableRefObject<Pointer>; still: boolean; th: MutableRefObject<Throw>; anchor: MutableRefObject<Anchor>;
   layout: MutableRefObject<Layout>; onBehind: (behind: boolean) => void; onFirstFrame?: () => void;
-  onSay?: (what: Say, extra?: SayExtra) => void;
+  onSay?: (what: Say) => void;
+  /** The n-th click on him in a row. */
+  onClicks?: (n: number) => void;
   /** a burst of hearts over his head (petting, rate-limited here) */
   onHearts?: () => void;
   /** greeting wave: the left hand waves until this time (performance.now ms) */
@@ -78,13 +78,13 @@ type SceneProps = {
 
 const wallS = () => performance.now() / 1000;
 
-function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, onFirstFrame, onSay, onHearts, greet, phone }: SceneProps) {
+function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, onFirstFrame, onSay, onClicks, onHearts, greet, phone }: SceneProps) {
   const feel = useRef(createFeel());
   const zzz = useRef<Zzz>({ count: 0, nextAt: 0 });
   const carrier = useRef<THREE.Group>(null);
   const scene = useRef<THREE.Group>(null);
   const drool = useRef<THREE.Mesh>(null);
-  const clicks = useRef<number | null>(null); // clicks in a row, towards the secret
+  const clicks = useRef(0); // clicks in a row, towards the secret
   const clickAt = useRef(-Infinity); // last click (wall clock s): a pause resets the count
   const clock = useThree((s) => s.clock);
   const { grab, hover, dragged } = useGrab({ th, layout, clock, still });
@@ -251,7 +251,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const swell = pose?.stage === "asleep" ? BREATH_SWELL : 0.012; // deeper breaths while asleep (sleep.ts)
     const sy = s.squash * (1 + Math.sin(t * 1.6 + 1.2) * swell * motion) * (1 + (pose?.yawn ?? 0) * 0.09);
     // click after click he puffs up and trembles harder, until he blows up (feelings.ts)
-    s.rage = damp(s.rage, rageAt(clicks.current ?? 0, wallS() - clickAt.current), 6, delta);
+    s.rage = damp(s.rage, rageAt(clicks.current, wallS() - clickAt.current), 6, delta);
     const puff = 1 + s.rage * 0.09;
     body.current.scale.set(1 + (1 - sy) * 0.65, sy, 1 + (1 - sy) * 0.65).multiplyScalar(puff);
     s.shake = Math.max(0, s.shake - delta * 2.5);
@@ -347,14 +347,11 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     s.shake = Math.min(1.6, 0.8 + lvl * 0.2);
     s.pokeAt = true;
     s.needsSoothe = true;
-    if (clicks.current === null) clicks.current = readClicks();
     // wall clock, not the scene clock: that one runs at ~1 fps while he is still
-    const next = nextEggCount(clicks.current, clickAt.current, wallS());
+    clicks.current = nextEggCount(clicks.current, clickAt.current, wallS());
     clickAt.current = wallS();
-    clicks.current = next.n;
-    writeClicks(next.n);
-    const said = pokeSay(next, petting);
-    if (said) onSay?.(said.what, said.egg);
+    onSay?.(pokeSay(clicks.current, petting));
+    onClicks?.(clicks.current); // after his words: the last one has a line of its own
   };
   const petMove = (ev: ThreeEvent<PointerEvent>) => {
     const s = st.current;

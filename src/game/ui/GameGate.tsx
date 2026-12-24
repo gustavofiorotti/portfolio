@@ -2,7 +2,6 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gameAudio } from "../audio";
-import { writeClicks } from "@/components/mascot/egg-clicks";
 import { SceneBoundary } from "@/components/mascot/stage-support";
 import "./opening.css";
 import type { Spot } from "../core/types";
@@ -48,7 +47,6 @@ export function GameGate() {
     setBroken(lightSpot());
     setLanded(!here);
     setCheckpoint(0);
-    writeClicks(0); // the secret can be found again after the game
     const html = document.documentElement;
     html.dataset.light = "broken";
     const bulb = lightSpot()?.glass ?? false;

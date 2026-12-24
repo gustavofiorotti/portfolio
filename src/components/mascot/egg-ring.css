@@ -1,0 +1,23 @@
+/* behind his canvas (16): his hands and his fur pass in front of the ring */
+.egg-ring { position: fixed; left: 0; top: 0; z-index: 15; width: 0; height: 0; pointer-events: none; }
+.egg-ring svg {
+  position: absolute;
+  width: 148px;
+  height: 148px;
+  margin: -74px;
+  overflow: visible;
+  transform: rotate(-90deg); /* it fills from the top */
+  animation: egg-ring-in 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
+  transition: opacity 0.3s ease, scale 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.egg-ring circle { fill: none; stroke: var(--line); stroke-width: 2.6; stroke-linecap: round; }
+.egg-ring .is-filled { stroke: var(--bobby); transition: stroke-dashoffset 0.22s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.egg-ring[data-state="leaving"] svg { opacity: 0; }
+.egg-ring[data-state="full"] svg { opacity: 0; scale: 1.18; transition-delay: 0.1s, 0s; }
+html[data-bobby="behind"] .egg-ring { display: none; }
+@keyframes egg-ring-in { from { opacity: 0; scale: 0.92; } }
+@media (prefers-reduced-motion: reduce) {
+  .egg-ring svg { animation: none; }
+  .egg-ring svg, .egg-ring .is-filled { transition: none; }
+  .egg-ring[data-state="full"] svg { scale: none; }
+}

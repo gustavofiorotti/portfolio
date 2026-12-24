@@ -9,6 +9,8 @@ import { clickSwitch, createPressRequest, type PressRequest } from "./press";
 import { createThrow } from "./throw";
 import { scrollProgress } from "./walk";
 import { hasWebGL } from "./webgl";
+import { EggRing, useEggRing } from "./EggRing";
+import { EGG_GOAL } from "./feelings";
 import { Hearts, useHearts } from "./Hearts";
 import { SpeechBubble, useSpeech } from "./SpeechBubble";
 import type { Anchor, Layout } from "./ViewRig";
@@ -22,6 +24,7 @@ import { breakLight, preloadGame, setGamePhase } from "@/game/ui/game-open";
 
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
+const PRELOAD_AT = 4; // clicks in a row: someone is up to something, the game starts to download
 
 // ?jogo=abertura plays once per page load: Bobby is mounted again after the game
 let reviewed = false;
@@ -68,6 +71,7 @@ export function MascotStage() {
   const comeback = useComeback({ onPhone: phone, leave: disable3d, wait: waitForHim, enter: bringBack });
   const onFirstFrame = useCallback(() => setShown(true), []);
   const { line, say } = useSpeech();
+  const { ring, count } = useEggRing();
   const { bursts, add: addHearts } = useHearts();
   const greet = useRef(0); // the scene waves until this time (performance.now ms)
 
@@ -263,11 +267,13 @@ export function MascotStage() {
     setGamePhase("armed");
     clickSwitchNow();
   }, [clickSwitchNow]);
-  const sayOrBlow = useCallback<typeof say>((what, extra) => {
-    say(what, extra);
-    if (what === "eggStep") preloadGame();
-    if (extra?.done) blowUp();
-  }, [say, blowUp]);
+  const onClicks = useCallback((n: number) => {
+    count(n);
+    if (n >= PRELOAD_AT) preloadGame();
+    if (n !== EGG_GOAL) return;
+    say("eggDone");
+    blowUp();
+  }, [count, say, blowUp]);
   // ?jogo=abertura: straight to the opening, to review it
   useEffect(() => {
     if (!shown || reviewed || new URLSearchParams(location.search).get("jogo") !== "abertura") return;
@@ -292,7 +298,8 @@ export function MascotStage() {
         layout={layout}
         onBehind={onBehind}
         onFirstFrame={onFirstFrame}
-        onSay={sayOrBlow}
+        onSay={say}
+        onClicks={onClicks}
         onHearts={addHearts}
         greet={greet}
         phone={phone}
@@ -306,6 +313,7 @@ export function MascotStage() {
     <>
       {scene && !phone && <div className={`mascot-canvas ${shown ? "is-shown" : ""}`} aria-hidden="true">{scene}</div>}
       {ready && shown && <SpeechBubble line={line} layout={layout} />}
+      {ready && shown && <EggRing ring={ring} layout={layout} />}
       {ready && shown && <Hearts bursts={bursts} layout={layout} />}
       {BobbyMeter && debug && <BobbyMeter />}
       {phone && (

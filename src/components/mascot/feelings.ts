@@ -96,45 +96,17 @@ export function calm(f: Feel, t: number, amount = 1.2) {
   f.angerT = t - COOL_AFTER;
 }
 
-// The secret: EGG_GOAL clicks (counted for the browser session) unlock it (the game comes later). Every EGG_STEP clicks
-// a bubble shows how far along the visitor is, so it reads as something being unlocked.
+// The secret: EGG_GOAL clicks in a row open the game. A ring around him fills with them (EggRing), so
+// it reads as something being unlocked, while his bubble keeps saying what he thinks of it.
 export const EGG_GOAL = 20;
 const EGG_STEP = 4;
 export const EGG_PAUSE_S = 1.5; // only clicks in a row count: a longer pause starts over
-/** The bar shown empty, when a pause reset the count. */
-export const EGG_EMPTY = { filled: 0, total: EGG_GOAL / EGG_STEP, done: false };
 
-/**
- * The count after a click at time now (s), given the count so far and the last click's time.
- * After a pause longer than EGG_PAUSE_S the count starts over (dropped: a bar that had shown
- * comes back empty, so the visitor sees it reset). Once hatched it stays hatched.
- */
-export function nextEggCount(n: number, lastAt: number, now: number): { n: number; dropped: boolean } {
-  if (n >= EGG_GOAL) return { n: n + 1, dropped: false };
-  // no click yet this page load (lastAt -Infinity): a count saved before a reload resets quietly,
-  // the visitor never saw that bar on this page
-  if (now - lastAt > EGG_PAUSE_S) return { n: 1, dropped: n >= EGG_STEP && Number.isFinite(lastAt) };
-  return { n: n + 1, dropped: false };
-}
+/** The count after a click at time now (s), given the count so far and the last click's time. A longer pause starts it over. */
+export const nextEggCount = (n: number, lastAt: number, now: number) => (now - lastAt > EGG_PAUSE_S ? 1 : n + 1);
 
-/** For the n-th click in a row: the secret's bar (steps filled of total), if any. From the first step on every click shows it. */
-export function eggProgress(n: number): { filled: number; total: number; done: boolean } | null {
-  const total = EGG_GOAL / EGG_STEP;
-  if (n >= EGG_GOAL) return n === EGG_GOAL ? { filled: total, total, done: true } : null; // the hatch shows once
-  if (n < EGG_STEP) return null;
-  return { filled: Math.floor(n / EGG_STEP), total, done: false };
-}
-
-/**
- * What he says to a click. Only the first one in a row gets words: soon the bubble belongs to the
- * secret alone, and his temper shows in the face and the body (rageAt), never over the bar.
- */
-export function pokeSay({ n, dropped }: { n: number; dropped: boolean }, petting: boolean) {
-  const egg = dropped ? EGG_EMPTY : eggProgress(n);
-  if (egg) return { what: "eggStep", egg } as const;
-  if (n > 1) return null;
-  return { what: petting ? "angry" : "poke", egg: undefined } as const;
-}
+/** What he says to the n-th click in a row: a yelp, then he asks for it to stop, more and more cross. */
+export const pokeSay = (n: number, petting: boolean) => (petting || n > 2 ? "angry" : "poke");
 
 /** 0..1: how close he is to blowing up, `since` seconds after the last of n clicks in a row. */
 export function rageAt(n: number, since: number): number {

@@ -33,6 +33,17 @@ function glassTop(b: Builder, w: number, h: number) {
   b.slab(w - 0.1, 0.02, 0.02, 0.008, LINE, { x: w / 2, y: h - 0.02, z: 0.81 });
 }
 
+/** Glass nobody breaks by standing on it: whole, twice as deep, in a steel frame bolted at its corners. */
+function thickTop(b: Builder, w: number, h: number) {
+  const STEEL: Paint = { color: "#3a484b", shine: 0.7, wear: 0.6 };
+  b.slab(w - 0.2, h + 0.3, 2.2, 0.06, { color: "#2f6f7c", shine: 1, glow: 0.32, wear: 0.05 }, { x: w / 2, y: h / 2 - 0.15, z: -0.35 });
+  b.slab(w - 0.24, 0.03, 0.02, 0.008, { color: "#dcf0ee", glow: 0.55, wear: 0 }, { x: w / 2, y: h - 0.02, z: 0.77 });
+  for (const e of [0.07, w - 0.07]) {
+    b.block(e - 0.07, -0.34, -0.35, 0.14, h + 0.35, 2.34, STEEL);
+    b.cylinder(0.05, 0.05, { color: "#a3937c", shine: 0.8, wear: 0.4 }, { x: e, y: 0, z: 0.84, rx: Math.PI / 2 }, 0.05, 10);
+  }
+}
+
 /** A floor tile cracked through and held by nothing: it trembles, sheds dust, and drops. Glass bursts instead (glass.ts). */
 export class Crumbles {
   readonly group = new THREE.Group();
@@ -53,7 +64,8 @@ export class Crumbles {
         b.block(x + 0.018, c.h - deep, rnd.range(-0.5, -0.3), w - 0.036, deep, rnd.range(1.9, 2.5), { color: rnd.pick(["#8b8174", "#9a8f80", "#7c7469"]), wear: 1 }, );
         x += w;
       }
-      if (c.look === "glass") glassTop(b, c.w, c.h);
+      if (c.thick) thickTop(b, c.w, c.h);
+      else if (c.look === "glass") glassTop(b, c.w, c.h);
       // two bent rods are all that holds it
       for (const e of [0.12, c.w - 0.12]) b.cable([e, c.h - 0.1, -1.1], [e + (e < 1 ? -0.5 : 0.5), c.h - 0.02, -1.5], 0.1, 0.025, DARK, 6);
       const mesh = new THREE.Mesh(b.build(), world);

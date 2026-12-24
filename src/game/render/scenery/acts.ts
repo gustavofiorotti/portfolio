@@ -153,6 +153,50 @@ function circuits(stage: Stage): Glow[] {
   return glows;
 }
 
+/** The marks a page draws with, as [x, y, length, turn] strokes in a square of side 1. */
+const SIGNS: [number, number, number, number][][] = [
+  [[0, 0.28, 0.8, 0], [0, 0, 0.8, 0], [0, -0.28, 0.8, 0]],
+  [[0, 0, 1, Math.PI / 4], [0, 0, 1, -Math.PI / 4]],
+  [[0, 0, 0.9, 0], [0, 0, 0.9, Math.PI / 2]],
+  [[-0.24, -0.12, 0.42, -Math.PI / 4], [0.14, 0.04, 0.78, Math.PI / 4]],
+  [[0.02, 0.2, 0.6, -Math.PI / 4], [0.02, -0.2, 0.6, Math.PI / 4]],
+];
+
+/** Every icon the page ever tried, big and unlit, leaning on the wall or hung behind it. */
+function signs(stage: Stage): Glow[] {
+  const { near, far, section, rnd, ceiling } = stage;
+  const draw = (set: Builder, x: number, y: number, z: number, s: number, kind: number, paint: Paint, tilt: number) => {
+    const c = Math.cos(tilt), n = Math.sin(tilt);
+    for (const [dx, dy, long, rz] of SIGNS[kind % SIGNS.length]) set.slab(long * s, s * 0.13, s * 0.12, s * 0.05, paint, { x: x + (dx * c - dy * n) * s, y: y + (dx * n + dy * c) * s, z, rz: rz + tilt });
+  };
+  for (const { x, y, i } of onFloor(stage, 5.2, 7.4, 2.6)) {
+    const s = rnd.range(1.9, 2.6);
+    near.slab(s * 1.25, s * 1.25, 0.16, s * 0.26, DARK, { x, y: y + s * 0.63, z: -5 }).slab(s * 1.16, s * 1.16, 0.16, s * 0.24, STEEL, { x, y: y + s * 0.63, z: -4.96 });
+    draw(near, x, y + s * 0.63, -4.84, s, i + 1, i % 3 ? PALE : RUST, 0);
+  }
+  let kind = 0;
+  for (const [z, size, step] of [[-9.5, 2.4, 4.6], [-16, 4.4, 7.4], [-24, 7, 11]]) {
+    for (let x = section.fromX - 3; x < section.toX + 4; x += step * rnd.range(0.85, 1.2)) draw(far, x, rnd.range(0.15, 0.85) * ceiling, z, size, kind++, rnd() > 0.5 ? STEEL : PALE, rnd.range(-0.2, 0.2));
+  }
+  return [];
+}
+
+/** The back of a sign on a roof: its scaffolding, and nothing that gives light. */
+function scaffold(stage: Stage): Glow[] {
+  const { near, far, section, ceiling, rnd } = stage;
+  for (let x = section.fromX + 1; x < section.toX; x += 5.2) {
+    far.block(x, -16, -7.4, 0.22, ceiling + 16, 0.22, STEEL);
+    for (let y = -6; y < ceiling; y += 4.6) far.slab(6.6, 0.12, 0.1, 0.03, RUST, { x: x + 2.6, y: y + 2.2, z: -7.5, rz: (Math.round(y) % 2 ? 1 : -1) * 0.7 });
+  }
+  for (const y of [-4, 0.4, 5, 9.6]) far.block(section.fromX - 4, y, -7.3, section.toX - section.fromX + 8, 0.2, 0.3, STEEL);
+  for (const { x, y } of onFloor(stage, 5, 7, 2)) {
+    // transformers, dead
+    near.slab(1.3, rnd.range(1, 1.5), 0.9, 0.08, STEEL, { x, y: y + 0.6, z: -4.6 });
+    for (const dx of [-0.3, 0.3]) near.cylinder(0.09, 0.5, PALE, { x: x + dx, y: y + 1.5, z: -4.6 }, 0.05, 10);
+  }
+  return [];
+}
+
 /** A mouth in the wall with its grille; some hang open. */
 function vent(set: Builder, x: number, y: number, z: number, r: number, open: boolean) {
   set.add(new THREE.TorusGeometry(r, r * 0.14, 10, 32), STEEL, { x, y, z });
@@ -226,4 +270,4 @@ function curtains(stage: Stage): Glow[] {
 }
 
 /** By section id; an act that is not here keeps its theme's own scenery. */
-export const ACT_BACKS: Record<string, (stage: Stage) => Glow[]> = { rollers, well: skyline, city: skyline, circuits, sign: circuits, ducts, dark: curtains };
+export const ACT_BACKS: Record<string, (stage: Stage) => Glow[]> = { rollers, well: skyline, city: skyline, circuits, sign: circuits, ducts, menu: signs, icons: signs, neon: scaffold, dark: curtains };

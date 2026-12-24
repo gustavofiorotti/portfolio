@@ -6,6 +6,7 @@ const FLOORS: Record<Theme, { top: Paint; mass: string; tile: [number, number]; 
   "under-page": { top: { color: "#4a5557", shine: 0.35, wear: 0.45 }, mass: "#1c2326", tile: [1.6, 3.4], gap: 0.05 },
   "card-depot": { top: { color: "#54544e", shine: 0.25, wear: 0.5 }, mass: "#22221f", tile: [2.2, 4.2], gap: 0.04 },
   "fuse-room": { top: { color: "#3d3b3e", shine: 0.6, wear: 0.45 }, mass: "#17161a", tile: [1.1, 1.1], gap: 0.06 },
+  "glass-hall": { top: { color: "#4d666b", shine: 0.9, wear: 0.3 }, mass: "#132022", tile: [1.9, 2.3], gap: 0.05 },
   "bobby-corner": { top: { color: "#6d4a33", shine: 0.25, wear: 0.4 }, mass: "#2a1910", tile: [2.6, 4.6], gap: 0.02 },
 };
 

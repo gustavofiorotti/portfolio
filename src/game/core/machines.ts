@@ -1,5 +1,6 @@
 import { createLifts, liftRect, stepLifts, type LiftState, type Ride } from "./lifts";
 import { EPS, overlaps } from "./physics";
+import { createShapes, publishShapes, shapeSolids, type Shapes } from "./shapes";
 import * as T from "./tuning";
 import type { Chase, Door, Fan, GameView, LevelData, Rect, Roller, Siege } from "./types";
 
@@ -20,6 +21,7 @@ export type Machines = {
   phantoms: boolean[];
   /** The chase that is on, and where its front is. */
   chase: { index: number; x: number } | null;
+  shapes: Shapes;
   /** The dark that a door shut out: it stays behind it. */
   siege: Siege | null;
   /** Where he was put down: a chase already on around there waits until he sets off. */
@@ -47,6 +49,7 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
   circuits: on,
   touched: level.switches.map(() => false),
   phantoms: level.phantoms.map((p) => on.has(p.circuit) === p.when),
+  shapes: createShapes(level),
   chase: null,
   siege: null,
   from: -Infinity,
@@ -93,6 +96,7 @@ export function machineSolids(level: LevelData, m: Machines): Rect[] {
     ...level.doors.map((d, i) => doorRect(d, m.doors[i])),
     ...level.lifts.map((l, i) => liftRect(l, m.lifts[i])),
     ...level.phantoms.filter((_, i) => m.phantoms[i]),
+    ...shapeSolids(level, m.shapes),
   ];
 }
 
@@ -108,7 +112,7 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
     const s = m.crumbles[i];
     if (m.shattered.has(i)) return;
     if (s.since === null) {
-      if (movers.some((r) => standsOn(r, c.y + c.h, c.x, c.w, 0))) s.since = 0;
+      if (movers.some((r, k) => (k > 0 || !c.thick) && standsOn(r, c.y + c.h, c.x, c.w, 0))) s.since = 0;
       return;
     }
     s.since += T.STEP;
@@ -269,6 +273,7 @@ export function publishMachines(level: LevelData, m: Machines, view: GameView, b
   // only to who is in there with his feet: a jump under it that brushes it with the head shows nothing
   const feet = { x: body.x, y: body.y, w: body.w, h: 0.05 };
   view.veils = level.veils.map((v, i) => ({ id: v.id, open: overlaps(feet, v) || ((view.veils[i]?.open ?? false) && overlaps(body, v)) }));
+  publishShapes(level, m.shapes, view);
   view.siege = m.siege && { ...m.siege };
   view.dark = m.chase && { x: m.chase.x, dir: chaseDir(level.chases[m.chase.index]) };
 }

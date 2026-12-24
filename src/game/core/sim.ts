@@ -1,6 +1,7 @@
 import { createMachines, inFan, machineSolids, publishMachines, rollerHits, rollOn, shatter, startFrom, stepChase, stepMachines, wholeCrumbles, windUnder, type Machines } from "./machines";
 import { isOn, type Ride } from "./lifts";
 import { overlaps, sweep } from "./physics";
+import { buttShapes, stepShapes } from "./shapes";
 import * as T from "./tuning";
 import { reunionOf } from "./reunion";
 import type { Fate, GameView, Hazard, LevelData, Rect } from "./types";
@@ -68,6 +69,9 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
       switches: [],
       phantoms: [],
       veils: [],
+      docks: [],
+      tubes: [],
+      morphs: [],
       bobby: { mood: "sad", joy: 0, since: -1 },
       ending: 0,
       light: dark ? 0 : 1,
@@ -136,6 +140,8 @@ export function step(sim: Sim, input: Input) {
   const ending = sim.endingFor !== null;
   const rides = stepMachines(level, sim.machines, [bodyOf(sim), ...sim.boxes]);
   ride(sim, rides);
+  const others = [...level.solids, ...sim.boxes];
+  g.y += stepShapes(level, sim.machines.shapes, view.time, bodyOf(sim), g.vx, g.vy, others);
   const struck = moveBoxes(sim) && !ending;
   if (!struck) moveGufi(sim, ending ? NO_INPUT : input, pressed && !ending);
 
@@ -324,6 +330,7 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
   }
   g.y += movedY;
   const blocked = movedY !== wantedY;
+  if (blocked && wantedY > 0) buttShapes(sim.level, sim.machines.shapes, { ...bodyOf(sim), y: g.y + 0.02 });
   g.grounded = blocked && wantedY < 0;
   if (g.grounded && !wasGrounded) {
     g.landSpeed = -g.vy;
@@ -340,7 +347,7 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
 function breakThrough(sim: Sim, wanted: number, moved: number): boolean {
   const body = bodyOf(sim);
   const reached = { ...body, y: body.y + moved + (wanted > 0 ? 0.01 : -0.01) };
-  const weak = wholeCrumbles(sim.level, sim.machines).filter(({ c }) => (wanted > 0 || c.brittle) && overlaps(reached, c));
+  const weak = wholeCrumbles(sim.level, sim.machines).filter(({ c }) => (wanted > 0 || c.brittle) && !c.thick && overlaps(reached, c));
   const firm = [...sim.level.solids, ...machineSolids(sim.level, sim.machines), ...sim.boxes].some((r) => overlaps(reached, r) && !weak.some(({ c }) => c === r));
   if (!weak.length || firm) return false;
   for (const { i } of weak) shatter(sim.machines, i, wanted > 0);

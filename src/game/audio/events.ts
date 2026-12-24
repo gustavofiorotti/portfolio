@@ -33,6 +33,11 @@ export type GameSound =
   | { kind: "switch"; x: number; y: number; on: boolean }
   | { kind: "veil"; open: boolean }
   | { kind: "dock"; x: number; y: number }
+  /** He runs onto another icon of the dock: `n`, which one it is in its row; `force`, how awake it is. */
+  | { kind: "icon"; n: number; force: number }
+  | { kind: "tube"; x: number; y: number; on: boolean }
+  /** An icon as big as a room turns into another, or back. */
+  | { kind: "turn"; x: number; y: number; on: boolean }
   | { kind: "arrive"; place: number }
   | { kind: "darkWakes"; dir: 1 | -1 }
   | { kind: "lamp"; x: number }
@@ -74,6 +79,7 @@ export function createListener(level: LevelData) {
   let fall: number[] = [];
   let lamp = 0;
   const going: boolean[] = [];
+  let icon = "";
   const greeted = new Set<string>();
 
   return (view: GameView): GameSound[] => {
@@ -173,6 +179,32 @@ export function createListener(level: LevelData) {
       const moves = !!before && Math.hypot(l.x - before.x, l.y - before.y) > 1e-4;
       if (going[i] && !moves) out.push({ kind: "dock", x: l.x + level.lifts[i].w / 2, y: l.y });
       going[i] = moves;
+    });
+
+    let under = "";
+    level.docks?.forEach((d, i) => {
+      const n = Math.floor((g.x - d.x) / d.w);
+      const now = view.docks[i];
+      if (n < 0 || n >= d.n || g.dead || !g.grounded || !now || now.energy < 0.12 || Math.abs(g.y - d.y - now.tops[n]) > 0.6) return;
+      under = `${i}/${n}`;
+      if (under !== icon) out.push({ kind: "icon", n, force: now.energy });
+    });
+    // in the air he is still on the last one: coming down on it again is no other icon
+    if (under || g.grounded) icon = under;
+    level.tubes?.forEach((t, i) => {
+      const on = view.tubes[i]?.on;
+      if (on !== was.tubes[i]?.on) out.push({ kind: "tube", x: middle(t), y: t.y, on: !!on });
+    });
+    level.morphs?.forEach((m, i) => {
+      const now = view.morphs[i], before = was.morphs[i];
+      const at = m.parts[1].off ?? m.parts[1].on;
+      if (!now || !before || !at) return;
+      const spot = { x: middle(at), y: at.y };
+      if (now.on !== before.on) out.push({ kind: "turn", ...spot, on: now.on });
+      if (now.shaking && !before.shaking) out.push({ kind: "crack", ...spot });
+      // the same clock as a key coming back up
+      const left = now.left * m.holds, last = before.left * m.holds;
+      if (!m.stays && now.on && before.on && tickOf(left) !== tickOf(last)) out.push({ kind: "tick", ...spot, hurry: left < HURRY });
     });
 
     if (view.dark && !was.dark) {

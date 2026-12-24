@@ -12,6 +12,7 @@ const CLOTH: Record<Theme, string[]> = {
   "under-page": ["#74858a", "#66767b", "#7f9094"],
   "card-depot": ["#8d8c80", "#7a7b73", "#98948a"],
   "fuse-room": ["#8b867c", "#7b776f", "#96918a"],
+  "glass-hall": ["#5f8e94", "#4f7a80", "#6f9ca0"],
   "bobby-corner": ["#6d4a33", "#5c3e2b", "#7a553c"],
 };
 const ROPE: Paint = { color: "#23272a", wear: 0.5, shine: 0.4 };

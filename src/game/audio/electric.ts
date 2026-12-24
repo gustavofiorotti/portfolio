@@ -137,3 +137,15 @@ export function goDark(s: Stage, out: AudioNode, at: number) {
   tone(s, out, { at, freq: 74, to: 36, glide: 1, gain: 0.32, attack: 0.008, decay: 1.7 });
 }
 const PLASTIC = [[1, 1, 1], [2.3, 0.5, 0.5], [4.1, 0.3, 0.3]] as const;
+
+/** A tube of the sign: it stutters and catches, or goes out with a tick. */
+export function tube(s: Stage, out: AudioNode, at: number, on: boolean) {
+  if (!on) {
+    hiss(s, out, { at, freq: 3100, q: 5, gain: 0.16, attack: 0.001, decay: 0.03 });
+    tone(s, out, { at, type: "triangle", freq: 233, gain: 0.05, attack: 0.002, decay: 0.16 });
+    return;
+  }
+  for (const d of [0, 0.05, 0.13]) hiss(s, out, { at: at + d, freq: vary(2500, 3300), q: 4, gain: 0.2, attack: 0.001, decay: 0.022 });
+  tone(s, out, { at: at + 0.13, type: "sawtooth", freq: 116.5, gain: 0.035, attack: 0.02, decay: 0.5 });
+  tone(s, out, { at: at + 0.13, type: "triangle", freq: 466, gain: 0.03, attack: 0.02, decay: 0.35 });
+}

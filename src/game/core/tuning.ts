@@ -55,6 +55,22 @@ export const CRUMBLE_BUTT = 0.97;
 /** What a pane of glass that breaks under him leaves of his fall. */
 export const GLASS_KEEPS = 0.35;
 export const ROLLER_FLOOR = 5; // how far over its floor he still counts as in its way
+/** The dock: how thick it is, how far from him an icon still swells, and how fast he has to go to wake it. */
+export const DOCK_DEEP = 0.3;
+export const DOCK_REACH = 2.6;
+export const DOCK_RUNS = 2;
+/** Seconds it takes to wake, to go back to sleep under him, and once he is off it. */
+export const DOCK_WAKES = 1.1;
+export const DOCK_SLEEPS = 0.9;
+export const DOCK_LEFT = 0.4;
+/** Up to this far over its highest icon he is still on it, as when he jumps. */
+export const DOCK_OVER = 2.4;
+/** What comes up under him by more than this in one step was beside him, not under him. */
+export const LIFTED = 0.5;
+/** Seconds an icon takes to turn into another. */
+export const MORPH_TIME = 0.32;
+/** A tube stutters this long before it goes out. */
+export const TUBE_WARNS = 0.7;
 export const DOOR_TIME = 0.6;
 /** The one that shuts behind him is not lowered: it drops. */
 export const SLAM_TIME = 0.24;

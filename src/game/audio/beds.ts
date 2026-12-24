@@ -1,6 +1,6 @@
 import type { Section, Theme } from "../core/types";
 import { chime, piece } from "./music";
-import { bell, hiss, hz, METAL, tone, vary, WOOD, type Stage } from "./synth";
+import { bell, GLASS, hiss, hz, METAL, tone, vary, WOOD, type Stage } from "./synth";
 
 // What each place sounds like when nothing happens. How it is played is in ambience.ts.
 
@@ -150,6 +150,28 @@ const BEDS: Record<Theme | "unknown", Bed> & Partial<Record<string, Bed>> = {
       hiss(s, out, { at, color: "crackle", freq: 2300, to: 1200, q: 0.8, gain: 0.16, attack: 0.3, hold: vary(0.3, 1), decay: 0.9 });
       if (Math.random() < 0.4) bell(s, out, at + 1.4, vary(210, 260), 0.03, 0.8, METAL);
     },
+  },
+  // the glass hall: high, clear, and the whole of it rings a little by itself
+  "glass-hall": {
+    drone: [[50, 0.018, "triangle"], [57, 0.02, "triangle"], [64, 0.014], [69, 0.009]],
+    other: [47, 54, 62, 66],
+    lid: 1100,
+    air: { freq: 760, q: 0.6, gain: 0.04 },
+    every: [5, 15],
+    detail: (s, out, at) => {
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) bell(s, out, at + i * vary(0.2, 0.5), hz([74, 78, 81, 85, 88][Math.floor(Math.random() * 5)]), 0.02, 1.8, GLASS);
+    },
+  },
+  // the sign: one transformer for all of it, and it is not well
+  neon: {
+    drone: [[34, 0.02], [41, 0.014, "triangle"], [46, 0.01, "triangle"]],
+    other: [33, 40, 48],
+    lid: 420,
+    air: { freq: 260, q: 1, gain: 0.03 },
+    hum: 116.5,
+    every: [3, 9],
+    detail: (s, out, at) => hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2600, gain: 0.09, attack: 0.01, hold: vary(0.03, 0.18), decay: 0.05 }),
   },
   // ducts: warm machines that still breathe
   ducts: {

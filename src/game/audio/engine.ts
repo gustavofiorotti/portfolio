@@ -205,6 +205,9 @@ function createRun(desk: Stage, level: LevelData) {
       case "switch": electric.toggle(s, spot(s, { pan: sideOf(e.x - g.x), gain: 0.85, room: 0.3 }), at, e.on); break;
       case "veil": foley.veil(s, his(1, 0.2), at, e.open); break;
       case "dock": far(e, (o) => foley.dock(s, o, at)); break;
+      case "icon": foley.icon(s, spot(s, { gain: 0.35 + e.force * 0.5, room: 0.45 }), at, e.n); break;
+      case "tube": far(e, (o) => electric.tube(s, o, at, e.on), 0.6); break;
+      case "turn": far(e, (o) => foley.turn(s, o, at, e.on), 1, 20); break;
       case "arrive":
         // nothing greets him while the silence after the dark lasts
         if (at < emptyUntil) break;

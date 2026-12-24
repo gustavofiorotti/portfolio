@@ -5,7 +5,7 @@
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
-export type Theme = "under-page" | "card-depot" | "fuse-room" | "bobby-corner";
+export type Theme = "under-page" | "card-depot" | "fuse-room" | "glass-hall" | "bobby-corner";
 
 /** What a solid looks like; all of them collide the same way. */
 export type SolidKind = "ground" | "ledge" | "wall";
@@ -26,7 +26,7 @@ export type BoxSpawn = Rect & { id: string; look?: "zero" };
  * Shakes under Gufi's feet, then falls; it is back a few seconds later. From below, his head goes through it.
  * Glass does not come back; `brittle`: nor does it hold him even for an instant.
  */
-export type Crumble = Rect & { id: string; look?: "glass"; brittle?: boolean };
+export type Crumble = Rect & { id: string; look?: "glass"; brittle?: boolean; /** Only the weight of a box breaks it. */ thick?: boolean };
 /**
  * Slides up while its plate is down. The rect is the closed door. `opensNear`: someone on the other
  * side opens it for good once Gufi has waited a moment closer than this (meters, along x). `sinks`:
@@ -64,6 +64,20 @@ export type Lift = Rect & { id: string; toX: number; toY: number; seconds: numbe
 export type Switch = Rect & { id: string; circuit: string; /** Only how it is drawn: the porcelain one, that the page used to have. */ look?: "china" };
 /** A platform that is there only while its circuit is `when` (every circuit starts off, false). */
 export type Phantom = Rect & { id: string; circuit: string; when: boolean; /** Only how it is drawn: a stroke that folds into an ×, like the icons of the page. */ look?: "stroke" };
+/**
+ * A row of `n` icons, `w` wide each, flush with the floor at `y`. They swell under whoever runs over
+ * them, up to `rise`, the nearest the most, and go back down when he stops.
+ */
+export type Dock = { id: string; x: number; y: number; n: number; w: number; rise: number };
+/** A tube of light that holds him only while it is lit. `period`/`onFor`/`phase` as in `Hazard`; none = always lit. */
+export type Tube = Rect & { id: string; period?: number; onFor?: number; phase?: number };
+/**
+ * An icon as big as a room, that turns into another when he touches it: with his head from below, or
+ * by standing on it. `parts`: what holds him in each of its two shapes, null where a part holds
+ * nobody. Turned, it stays `holds` seconds; `stays`: and all the while he is on it. `delay`: seconds
+ * from his touch until it turns.
+ */
+export type Morph = { id: string; look: "menu" | "plus"; by: "head" | "feet"; holds: number; delay?: number; stays?: boolean; parts: { off: Rect | null; on: Rect | null }[] };
 /** Something in front that hides a side way and fades while Gufi is behind it. It never blocks. */
 export type Veil = Rect & { id: string };
 
@@ -117,6 +131,9 @@ export type LevelData = {
   switches: Switch[];
   phantoms: Phantom[];
   veils: Veil[];
+  docks?: Dock[];
+  tubes?: Tube[];
+  morphs?: Morph[];
   extras?: Extra[];
   tokens: TokenSpawn[];
   checkpoints: Checkpoint[];
@@ -186,6 +203,12 @@ export type GameView = {
   switches: { id: string; on: boolean }[];
   /** Same order as `LevelData.phantoms`. */
   phantoms: { id: string; solid: boolean }[];
+  /** How far each icon stands over the floor; `energy`: how awake it is, 0..1. Same order as `LevelData.docks`. */
+  docks: { id: string; energy: number; tops: number[] }[];
+  /** `left`: seconds until it goes out, or until it is back. Same order as `LevelData.tubes`. */
+  tubes: { id: string; on: boolean; left: number }[];
+  /** `turn`: 0..1, how far it is into its other shape; `left`: what is left of its time there, 0..1; `shaking`: about to turn. Same order as `LevelData.morphs`. */
+  morphs: { id: string; on: boolean; turn: number; left: number; shaking: boolean }[];
   /** `open`: Gufi is behind it. Same order as `LevelData.veils`. */
   veils: { id: string; open: boolean }[];
   /** `joy`: 0..1, the share of the tokens Gufi brought; every single one shows. */

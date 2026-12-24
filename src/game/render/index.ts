@@ -17,6 +17,7 @@ import { Sign } from "./sign";
 import { buildCookie, buildNoise } from "./cookie";
 import { Cursors } from "./cursors";
 import { DarkFront } from "./dark-front";
+import { Docks } from "./dock";
 import { Drafts } from "./drafts";
 import { blink, moveFace, newFace } from "./face";
 import { foreground } from "./foreground";
@@ -28,6 +29,8 @@ import { Gate } from "./gate";
 import { Keepsakes } from "./keepsakes";
 import { Fans, Lifts } from "./machines";
 import { Crumbles, Doors, Rollers } from "./mechanisms";
+import { Morphs } from "./morphs";
+import { Neon } from "./neon";
 import { newPace, pace } from "./pace";
 import { outlineMaterial } from "./outlines";
 import { Puffs, motes } from "./particles";
@@ -56,6 +59,7 @@ const EMBER = new THREE.Color("#ff8a3a");
 const HIS = new THREE.Color("#ffdcc4");
 const ARC = new THREE.Color("#8fc0ff");
 const WARM = new THREE.Color("#ffb066");
+const PALE = new THREE.Color("#a9e4e6");
 
 /** What the light that came back adds to the haze. */
 const RETURNED = new THREE.Color("#ffdcb0");
@@ -98,6 +102,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const lifts = new Lifts(level, world);
   const circuits = new Circuits(level, world, air);
   const sign = new Sign(level, world, air, boxes.zero);
+  const docks = new Docks(level, world, air);
+  const neon = new Neon(level, world, air);
+  const morphs = new Morphs(level, world, air);
   const veils = new Veils(level, air, q.light);
   const cable = new Cable(level, air);
   const pageSwitch = new PageSwitch(level, world, air);
@@ -117,7 +124,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const drawing = new Chalk(air);
   const farBobby = new FarBobby(level, bobby, air);
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, ember.group, ...(gate ? [gate.group] : []), drawing.mesh, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, ember.group, ...(gate ? [gate.group] : []), drawing.mesh, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, docks.group, neon.group, morphs.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -299,6 +306,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     for (const s of circuits.lamps) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 3.2, color: s.color, power: s.power });
     for (const s of sign.lamps) if (s.power > 0.02) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 6, color: WARM, power: s.power * 1.6 });
     for (const d of doors.lamps) if (d.power > 0.02) lamps.push({ x: d.position.x, y: d.position.y, z: d.position.z, reach: 6, color: WARM, power: d.power * 2 });
+    for (const d of docks.lamps) if (d.power > 0.02) lamps.push({ x: d.position.x, y: d.position.y, z: d.position.z, reach: 5, color: PALE, power: d.power * 1.3 });
+    for (const t of neon.lamps) if (t.power > 0.02) lamps.push({ x: t.position.x, y: t.position.y, z: t.position.z, reach: 6.5, color: t.color, power: t.power * 2.2 });
+    for (const m of morphs.lamps) lamps.push({ x: m.position.x, y: m.position.y, z: m.position.z, reach: 5.5, color: WARM, power: m.power * 1.6 });
     // the dark puts them out as it goes by; the ones it is about to reach sputter
     if (dark.power > 0) for (const l of lamps) {
       const d = l.x - dark.x;
@@ -429,6 +439,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       lifts.draw(from, next, alpha, cut);
       circuits.draw(next, cut, dt, still);
       sign.draw(next, cut, dt, still);
+      docks.draw(from, next, alpha, cut);
+      neon.draw(next, time, still);
+      morphs.draw(from, next, alpha, cut, time, still);
       veils.draw(next, cut, dt);
       // the last scene: the light runs back along the cable and the view goes with it
       const back = ending > 0 ? lightReturns(ending, 0, cable.length) : null;
@@ -562,7 +575,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, ember, ...(gate ? [gate] : []), drawing, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, docks, neon, morphs, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, ember, ...(gate ? [gate] : []), drawing, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

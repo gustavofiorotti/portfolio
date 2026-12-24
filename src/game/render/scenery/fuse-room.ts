@@ -44,7 +44,7 @@ export function fuseRoom(stage: Stage): Glow[] {
 
   solidsOf(stage, (s) => {
     if (section.id === "city") return tower(near, s, plates);
-    if (s.h > TALL) {
+    if (s.h > TALL || (s.kind === "wall" && (section.id === "menu" || section.id === "icons"))) {
       panelled(near, s, plates, hangs(level, s));
       return;
     }

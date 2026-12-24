@@ -160,6 +160,12 @@ export class Pilot {
     return this.until(() => !this.sim.view.fans[i].active).until(() => this.sim.view.fans[i].active);
   }
 
+  /** Waits for a tube to light: all the time it holds is his. */
+  glow(id: string) {
+    const i = this.level.tubes!.findIndex((t) => t.id === id);
+    return this.until(() => !this.sim.view.tubes[i].on).until(() => this.sim.view.tubes[i].on);
+  }
+
   blows(id: string) {
     return this.sim.view.fans[this.level.fans.findIndex((f) => f.id === id)].active;
   }

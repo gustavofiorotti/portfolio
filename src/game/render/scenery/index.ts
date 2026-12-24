@@ -8,6 +8,7 @@ import { CASTS } from "../shadow";
 import { bobbyCorner } from "./bobby-corner";
 import { cardDepot } from "./card-depot";
 import { fuseRoom, type Glow } from "./fuse-room";
+import { glassHall } from "./glass-hall";
 import { ground } from "./ground";
 import { floorOf, type Stage } from "./shared";
 import { relics, type Watcher } from "./relics";
@@ -50,6 +51,7 @@ export function buildScenery(level: LevelData, material: THREE.Material, outline
         if (section.theme === "under-page") underPage(stage);
         else if (section.theme === "card-depot") cardDepot(stage);
         else if (section.theme === "fuse-room") glows.push(...up(fuseRoom(stage)));
+        else if (section.theme === "glass-hall") glows.push(...up(glassHall(stage)));
         else bobbyCorner(stage);
       },
       () => {

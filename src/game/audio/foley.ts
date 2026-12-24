@@ -6,6 +6,7 @@ const FLOORS: Record<Floor, { body: number; dull: number; grain: number; ring?: 
   "under-page": { body: 128, dull: 1500, grain: 0.5 }, // thick paper over nothing
   "card-depot": { body: 168, dull: 1050, grain: 0.36, ring: "wood" },
   "fuse-room": { body: 104, dull: 2400, grain: 0.3, ring: "metal" },
+  "glass-hall": { body: 236, dull: 3200, grain: 0.22 },
   "bobby-corner": { body: 112, dull: 620, grain: 0.3 }, // rug
   crate: { body: 205, dull: 900, grain: 0.26, ring: "wood" },
 };
@@ -213,4 +214,21 @@ export function fixed(s: Stage, out: AudioNode, at: number, n: number) {
 export function tick(s: Stage, out: AudioNode, at: number, hurry: boolean) {
   hiss(s, out, { at, freq: hurry ? 3400 : 2600, q: 3, gain: 0.3, attack: 0.001, decay: 0.022 });
   bell(s, out, at, hurry ? 1240 : 930, 0.05, 0.06, WOOD);
+}
+
+/** One icon of the dock taking his weight: glass, and each one a note further up than the last. */
+export function icon(s: Stage, out: AudioNode, at: number, n: number) {
+  const STEPS = [62, 66, 69, 71, 74, 78, 81, 83, 86];
+  bell(s, out, at, hz(STEPS[n % STEPS.length]), 0.085, 0.75, GLASS);
+  hiss(s, out, { at, freq: 1500, to: 2600, q: 1.2, gain: 0.05, attack: 0.03, decay: 0.09 });
+}
+
+/** The bars of an icon swing round and lock: a slide, and then as many knocks as it has bars. */
+export function turn(s: Stage, out: AudioNode, at: number, on: boolean) {
+  hiss(s, out, { at, color: "pink", freq: on ? 420 : 900, to: on ? 1300 : 380, q: 1.4, gain: 0.3, attack: 0.05, decay: 0.24 });
+  [0, 0.07, 0.13].forEach((d, i) => {
+    const t = at + 0.24 + d;
+    bell(s, out, t, (on ? 250 + i * 62 : 340 - i * 55) * vary(0.98, 1.02), 0.12, 0.32, METAL);
+    tone(s, out, { at: t, type: "sine", freq: 120, gain: 0.16, attack: 0.002, decay: 0.07 });
+  });
 }

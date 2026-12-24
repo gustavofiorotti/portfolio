@@ -63,6 +63,25 @@ describe("what the game sounds like", () => {
     expect(of(listenTo(level({ doors }), 3, () => ({ right: true })), "doorStop")).toMatchObject([{ open: false, slams: true }]);
   });
 
+  it("plays the dock icon by icon, and only while he runs", () => {
+    const docks = [{ id: "d", x: 3, y: 0, n: 8, w: 1.25, rise: 1.7 }];
+    const heard = of(listenTo(level({ docks }), 4, () => ({ right: true })), "icon");
+    expect(heard.map((e) => e.n)).toEqual([...heard.map((e) => e.n)].sort());
+    expect(heard.at(-1)!.n).toBe(7);
+    expect(heard.length).toBeGreaterThan(5);
+    expect(of(listenTo(level({ docks, start: { x: 6, y: 0 } }), 2, () => ({})), "icon")).toEqual([]);
+  });
+
+  it("hears a tube come and go, and an icon turn, tick, and turn back", () => {
+    const tubes = [{ id: "t", x: 8, y: 1, w: 2, h: 0.3, period: 2, onFor: 1.2 }];
+    expect(of(listenTo(level({ tubes }), 3.5, () => ({})), "tube").map((e) => e.on)).toEqual([false, true, false]);
+    const bar = (y: number) => ({ x: 0, y, w: 2, h: 0.3 });
+    const morphs = [{ id: "m", look: "menu" as const, by: "head" as const, holds: 3, parts: [{ off: null, on: bar(4) }, { off: bar(2), on: bar(2.4) }, { off: null, on: bar(5) }] }];
+    const heard = listenTo(level({ morphs }), 5, (t) => ({ jump: t < 0.4 }));
+    expect(of(heard, "turn").map((e) => e.on)).toEqual([true, false]);
+    expect(of(heard, "tick").length).toBeGreaterThan(5);
+  });
+
   it("hears the shortest tap", () => {
     expect(of(listenTo(level(), 2, (t) => ({ jump: t > 0.5 && t < 0.52 })), "jump")).toHaveLength(1);
   });

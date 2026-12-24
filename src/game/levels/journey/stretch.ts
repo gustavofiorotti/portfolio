@@ -56,13 +56,13 @@ function pits(solids: Solid[]) {
   });
 }
 
-const LISTS = ["solids", "hazards", "boxes", "crumbles", "doors", "plates", "fans", "switches", "phantoms", "veils", "tokens", "checkpoints"] as const;
+const LISTS = ["solids", "hazards", "boxes", "crumbles", "doors", "plates", "fans", "switches", "phantoms", "veils", "tokens", "checkpoints", "docks", "tubes"] as const;
 
 /** `base`: the height the first of them starts at. */
 export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bobby: LevelData["bobby"] }, base = 0): LevelData {
   const level: LevelData = {
     width: 0, ...ends, sections: [], solids: [], hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [],
-    fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [], checkpoints: [],
+    fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [], checkpoints: [], docks: [], tubes: [], morphs: [],
   };
   const origins = originsOf(stretches, base);
   for (const [i, s] of stretches.entries()) {
@@ -71,6 +71,8 @@ export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bo
     for (const key of LISTS) (level[key] as { x: number; y: number }[]).push(...shift(s[key] as { x: number; y: number }[] | undefined, by, up));
     level.rollers.push(...(s.rollers ?? []).map((r) => ({ ...r, y: r.y + up, fromX: r.fromX + by, toX: r.toX + by, ...(r.trip !== undefined && { trip: r.trip + by }) })));
     level.lifts.push(...(s.lifts ?? []).map((l) => ({ ...l, x: l.x + by, y: l.y + up, toX: l.toX + by, toY: l.toY + up })));
+    const moved = <R extends { x: number; y: number }>(r: R | null) => r && { ...r, x: r.x + by, y: r.y + up };
+    level.morphs!.push(...(s.morphs ?? []).map((m) => ({ ...m, parts: m.parts.map((p) => ({ off: moved(p.off), on: moved(p.on) })) })));
     level.chases.push(...(s.chases ?? []).map((c) => ({ ...c, triggerX: c.triggerX + by, startX: c.startX + by, endX: c.endX + by })));
     level.doors.forEach((d, k) => { if (k >= level.doors.length - (s.doors?.length ?? 0) && d.shutsPast !== undefined) d.shutsPast += by; });
     level.width = by + s.width;

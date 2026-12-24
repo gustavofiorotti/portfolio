@@ -45,6 +45,9 @@ function paintSection(theme: string, from: number, to: number, paint: Paint, rnd
     for (let x = from + 2; x < to; x += rnd.range(5, 8)) {
       for (let i = 0; i < 4; i++) paint(x + i * 0.75, -8, 0.46, 12, 0.9, 0.16);
     }
+  } else if (theme === "glass-hall") {
+    // the panes of a glass roof, one after another between thin bars
+    for (let x = from; x < to; x += 2.3) for (let z = FAR; z < NEAR; z += 3.6) if (rnd() > 0.3) paint(x, z, 1.9, 3.1, rnd.range(0.5, 1), 0.2);
   } else {
     // one generous window over Bobby
     paint((from + to) / 2 - 3.6, -9, 3.1, 12, 1, 0.7);

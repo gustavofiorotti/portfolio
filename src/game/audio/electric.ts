@@ -25,7 +25,7 @@ export function toggle(s: Stage, out: AudioNode, at: number, on: boolean) {
 }
 
 /** Thin glass on the floor: each splinter its own note. */
-export function shards(s: Stage, out: AudioNode, at: number, amount: number, gain: number) {
+function shards(s: Stage, out: AudioNode, at: number, amount: number, gain: number) {
   for (let i = 0; i < amount; i++) {
     const late = Math.random() ** 1.7 * 0.55;
     bell(s, out, at + late, vary(2300, 6200), gain * vary(0.3, 1) * (1 - late), vary(0.05, 0.22), GLASS);

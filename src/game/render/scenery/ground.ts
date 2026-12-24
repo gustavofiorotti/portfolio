@@ -1,5 +1,5 @@
 import type { Solid, Theme } from "../../core/types";
-import { VOID, type Paint } from "../builder";
+import type { Paint } from "../builder";
 import { inside, type Stage } from "./shared";
 
 const FLOORS: Record<Theme, { top: Paint; mass: string; tile: [number, number]; gap: number }> = {
@@ -8,6 +8,9 @@ const FLOORS: Record<Theme, { top: Paint; mass: string; tile: [number, number]; 
   "fuse-room": { top: { color: "#3d3b3e", shine: 0.6, wear: 0.45 }, mass: "#17161a", tile: [1.1, 1.1], gap: 0.06 },
   "bobby-corner": { top: { color: "#6d4a33", shine: 0.25, wear: 0.4 }, mass: "#2a1910", tile: [2.6, 4.6], gap: 0.02 },
 };
+
+/** What the ground under each floor is made of. */
+export const massOf = (theme: Theme): Paint => ({ color: FLOORS[theme].mass, wear: 0.8 });
 
 /** Depth rows of the floor: it runs well behind the play plane and ends a little in front of it. */
 const ROWS: [number, number][] = [[2.3, 0.75], [0.7, -1.1], [-1.15, -3.2], [-3.25, -6]];
@@ -40,12 +43,7 @@ export function ground({ level, section, near, rnd }: Stage) {
     const to = Math.min(s.x + s.w, section.toX);
     if (to - from < 0.01) continue;
     const top = s.y + s.h;
-    for (const [x, end, depth] of massUnder(level.solids, top, from, to)) {
-      near.block(x, top - depth, -2.25, end - x, depth - 0.1, 7.5, { color: f.mass, wear: 0.8 });
-      // its cut face, towards us: lit along the top, black below
-      near.block(x, top - 1.3, 1.86, end - x, 1.2, 0.72, { color: f.mass, wear: 0.8 });
-      near.block(x, top - depth, 1.86, end - x, depth - 1.3, 0.72, VOID);
-    }
+    for (const [x, end, depth] of massUnder(level.solids, top, from, to)) near.earth(x, top - depth, -1.89, end - x, depth - 0.1, 8.22, massOf(section.theme));
     for (const [front, back] of ROWS) {
       let x = from;
       while (x < to - 0.01) {

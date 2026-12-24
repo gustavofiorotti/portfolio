@@ -27,6 +27,7 @@ import { BOWL, CUSHION_TOP, LAMP } from "./scenery/bobby-corner";
 import { ShadowMap } from "./shadow";
 import { Sparks } from "./sparks";
 import { ease } from "./spring";
+import { gazeAt, interestOf } from "./attention";
 import { Curtain } from "./curtain";
 import { causeOf, dying, type Cause } from "./dying";
 import { glimpseAt, WALK_Z, walkOf } from "./glimpse";
@@ -347,6 +348,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       g.vx = mix(from.gufi.vx, next.gufi.vx);
       g.vy = mix(from.gufi.vy, next.gufi.vy);
 
+      const { ending } = next;
       if (cut) Object.assign(pose, newPose(g.facing));
       const landed = !cut && next.gufi.sinceLand < sinceLand && next.gufi.grounded;
       sinceLand = next.gufi.sinceLand;
@@ -357,6 +359,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         gufi.gaze.rotation.y = 0;
         touchdown = false;
       }
+      const gaze = gazeAt(ending > 0 || g.dead ? null : interestOf(level, next), next, pose.yaw, pose.stillFor > 0.25);
+      pose.look = gaze.turn;
       movePose(pose, g, landed, dt, still);
       if (!g.dead) [fate, falling] = [null, Math.max(0, -g.vy)];
       else if (fate) fate.t += dt;
@@ -373,7 +377,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       jolt.material.uniforms.uGain.value = charge * 1.6;
       moveFace(face, g.mood, dt);
       gufi.face(face, last ? last.eyes : blink(time, 1));
-      gufi.gaze.rotation.x = ease(gufi.gaze.rotation.x, g.grounded ? 0 : Math.max(-0.22, Math.min(0.22, -g.vy * 0.035)), 9, dt);
+      gufi.gaze.rotation.x = ease(gufi.gaze.rotation.x, g.grounded ? gaze.up : Math.max(-0.22, Math.min(0.22, -g.vy * 0.035)), 9, dt);
+      gufi.gaze.rotation.y = ease(gufi.gaze.rotation.y, gaze.side, 9, dt);
       if (last?.up) gufi.gaze.rotation.x = -0.34 * last.up;
       if (charge > 0.3) puffs.sparks(time, gufi.center.x, gufi.center.y, 3, 3.4);
       if (pose.puff && !still && !last) puffs.dust(time, g.x - g.facing * 0.1, g.y, pose.puff);
@@ -392,7 +397,6 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       circuits.draw(next, cut, dt, still);
       veils.draw(next, cut, dt);
       // the last scene: the light runs back along the cable and the view goes with it
-      const { ending } = next;
       const back = ending > 0 ? lightReturns(ending, 0, cable.length) : null;
       const wire = back ? cable.at(back.front) : null;
       arrivedAt = ending >= 1 ? Math.max(0, arrivedAt) + dt : -1;

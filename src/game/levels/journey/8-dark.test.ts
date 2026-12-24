@@ -88,6 +88,22 @@ describe("the dark behind him", () => {
       expect(at.sim.view.dark).toBeNull();
     }
   });
+
+  it("keeps beating on the door while he is about, and only waits there once he has been away", () => {
+    const p = new Pilot(level);
+    ROUTES.dark(p);
+    p.wait(10).wait(10);
+    expect(p.sim.view.siege).toMatchObject({ x: dark.doors![0].x, dir: 1, over: false });
+    expect(p.sim.view.siege!.lasts).toBeGreaterThan(19);
+    p.sim.view.gufi.x += 14; // out of there, and back
+    p.tick({});
+    Object.assign(p.sim.view.gufi, { x: 142, y: 0.1, vy: 0 });
+    p.wait(1);
+    expect(p.sim.view.siege).toMatchObject({ x: dark.doors![0].x, over: true });
+    // the same for whoever starts again on this side of it
+    expect(new Pilot(level, 3).wait(0.1).sim.view.siege).toMatchObject({ x: dark.doors![0].x, over: true });
+    expect(new Pilot(level, 2).wait(0.1).sim.view.siege).toBeNull();
+  });
 });
 
 it("the second flight can also be run high, over the sparks", () => {

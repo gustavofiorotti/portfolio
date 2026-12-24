@@ -153,6 +153,9 @@ export type GufiView = {
   deadFor: number;
 };
 
+/** `x`: the face of the door it is at; `lasts`: seconds it has been at it; `over`: he left, and it only waits there. */
+export type Siege = { x: number; dir: 1 | -1; lasts: number; over: boolean };
+
 export type GameView = {
   /** Seconds of simulation. */
   time: number;
@@ -173,6 +176,8 @@ export type GameView = {
   rollers: { id: string; x: number; y: number; active: boolean }[];
   /** Front of the dark that is after him, in x, and which way it runs; null when nothing is. */
   dark: { x: number; dir: 1 | -1 } | null;
+  /** The dark behind the door that shut it out; null until then. */
+  siege: Siege | null;
   /** Same order as `LevelData.fans`. */
   fans: { id: string; active: boolean }[];
   /** Bottom-left corner now. Same order as `LevelData.lifts`. */

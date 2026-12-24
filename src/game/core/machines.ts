@@ -1,7 +1,7 @@
 import { createLifts, liftRect, stepLifts, type LiftState, type Ride } from "./lifts";
 import { EPS, overlaps } from "./physics";
 import * as T from "./tuning";
-import type { Chase, Door, Fan, GameView, LevelData, Rect, Roller } from "./types";
+import type { Chase, Door, Fan, GameView, LevelData, Rect, Roller, Siege } from "./types";
 
 /** What the level does by itself: floors that give way, doors on plates, rolling things, the dark. */
 export type Machines = {
@@ -20,6 +20,8 @@ export type Machines = {
   phantoms: boolean[];
   /** The chase that is on, and where its front is. */
   chase: { index: number; x: number } | null;
+  /** The dark that a door shut out: it stays behind it. */
+  siege: Siege | null;
   /** Where he was put down: a chase already on around there waits until he sets off. */
   from: number;
   /** Seconds each roller has been running; null: nobody is in its way, so it waits inside its pipe. */
@@ -46,6 +48,7 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
   touched: level.switches.map(() => false),
   phantoms: level.phantoms.map((p) => on.has(p.circuit) === p.when),
   chase: null,
+  siege: null,
   from: -Infinity,
   rollers: level.rollers.map(() => null),
   waits: false,
@@ -59,7 +62,13 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
 export function startFrom(level: LevelData, m: Machines, at: { x: number; y: number }) {
   m.from = at.x;
   level.doors.forEach((d, i) => { if (d.shutsPast !== undefined && at.x > d.shutsPast) { m.shut.add(i); m.doors[i] = 0; } });
-  level.chases.forEach((c, i) => { if (beyondChase(c, at)) m.outrun.add(i); });
+  level.chases.forEach((c, i) => {
+    if (!beyondChase(c, at)) return;
+    m.outrun.add(i);
+    // it was over long before he came back here
+    const door = shutOut(level, m, chaseDir(c), at.x, c.endX);
+    if (door) m.siege = { x: door.x, dir: chaseDir(c), lasts: 0, over: true };
+  });
   // halfway through one: it is there already, and follows as soon as he moves
   const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && hunts(c, at.x, at.y));
   if (index < 0) return;
@@ -200,6 +209,10 @@ export function rollerHits(r: Roller, time: number | null, body: Rect): boolean 
 
 /** Moves the dark; true when it got him. */
 export function stepChase(level: LevelData, m: Machines, x: number, y: number): boolean {
+  if (m.siege && !m.siege.over) {
+    m.siege.lasts += T.STEP;
+    m.siege.over = Math.abs(x - m.siege.x) > T.DARK_HEARS;
+  }
   if (!m.chase) {
     const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && hunts(c, x, y));
     if (index < 0) return false;
@@ -212,7 +225,8 @@ export function stepChase(level: LevelData, m: Machines, x: number, y: number): 
   const gap = (x - m.chase.x) * dir;
   m.chase.x += dir * (c.speed + Math.max(0, gap - T.DARK_LEASH) * T.DARK_HURRY) * T.STEP;
   // shut out: it stops against the door that came down behind him
-  const door = level.doors.find((d, i) => m.shut.has(i) && (x - d.x) * dir > 0 && (m.chase!.x - d.x) * dir >= 0);
+  const door = shutOut(level, m, dir, x, m.chase.x);
+  if (door) m.siege = { x: door.x, dir, lasts: 0, over: false };
   if (door || m.chase.x * dir >= c.endX * dir) {
     m.outrun.add(m.chase.index);
     m.chase = null;
@@ -220,6 +234,10 @@ export function stepChase(level: LevelData, m: Machines, x: number, y: number): 
   }
   return m.chase.x * dir > x * dir;
 }
+
+/** The door between him, at `x`, and a dark that has got as far as `front`. */
+const shutOut = (level: LevelData, m: Machines, dir: number, x: number, front: number) =>
+  level.doors.find((d, i) => m.shut.has(i) && (x - d.x) * dir > 0 && (front - d.x) * dir >= 0);
 
 const chaseDir = (c: Chase): 1 | -1 => (c.endX < c.triggerX ? -1 : 1);
 /** Whether whoever is there is on its way. */
@@ -251,5 +269,6 @@ export function publishMachines(level: LevelData, m: Machines, view: GameView, b
   // only to who is in there with his feet: a jump under it that brushes it with the head shows nothing
   const feet = { x: body.x, y: body.y, w: body.w, h: 0.05 };
   view.veils = level.veils.map((v, i) => ({ id: v.id, open: overlaps(feet, v) || ((view.veils[i]?.open ?? false) && overlaps(body, v)) }));
+  view.siege = m.siege && { ...m.siege };
   view.dark = m.chase && { x: m.chase.x, dir: chaseDir(level.chases[m.chase.index]) };
 }

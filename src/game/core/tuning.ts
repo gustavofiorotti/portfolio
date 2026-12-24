@@ -58,8 +58,11 @@ export const ROLLER_FLOOR = 5; // how far over its floor he still counts as in i
 export const DOOR_TIME = 0.6;
 /** The one that shuts behind him is not lowered: it drops. */
 export const SLAM_TIME = 0.24;
-/** When the dark hits it, in seconds since it was shut out, and how hard: the picture and the sound share them. */
-export const DARK_BLOWS = [[0.08, 1], [0.72, 0.8], [1.36, 0.6], [1.94, 0.35]] as const;
+/** When the dark hits it, in seconds since it was shut out, and how hard; the same again every `DARK_ROUND` (core/siege.ts). */
+export const DARK_BLOWS = [[0.08, 1], [0.72, 0.8], [1.36, 0.6], [3.5, 0.95], [4.1, 0.6]] as const;
+export const DARK_ROUND = 6.5;
+/** It keeps at it until he is this far past the door, which is then well out of the picture. */
+export const DARK_HEARS = 14;
 /** How long he waits by an `opensNear` door before someone opens it. */
 export const HELP_TIME = 1.5;
 /** How far onto a plate something has to be to hold it down. */

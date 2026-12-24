@@ -28,6 +28,10 @@ export function interestOf(level: LevelData, view: GameView): Interest | null {
 
   if (view.dark && Math.abs(view.dark.x - x) < CLOSE) return { x: view.dark.x - view.dark.dir * 1.5, y: y + 1.6, dread: true };
 
+  // the door it is beating on
+  const { siege } = view;
+  if (siege && !siege.over && Math.abs(siege.x - x) < CLOSE) return { x: siege.x, y: y + 1.6, dread: true };
+
   const roller = view.rollers.find((r) => r.active && within(r.x, r.y, 9, 4));
   if (roller) return calm(roller.x, roller.y);
 

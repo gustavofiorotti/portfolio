@@ -1,3 +1,4 @@
+import { besieged, blowsBetween } from "../core/siege";
 import { hazardActive } from "../core/sim";
 import { FIX_AT, FIX_FLIES, POUR_FLIES, reunionOf } from "../core/reunion";
 import { sectionAt } from "./places";
@@ -36,6 +37,8 @@ export type GameSound =
   | { kind: "darkWakes"; dir: 1 | -1 }
   | { kind: "lamp"; x: number }
   | { kind: "darkGone" }
+  /** The dark against the door: it lands `wait` seconds from now, so what comes before it is heard too. */
+  | { kind: "blow"; x: number; y: number; force: number; wait: number }
   | { kind: "amazed" }
   | { kind: "met" }
   | { kind: "poured"; count: number }
@@ -55,6 +58,8 @@ function floorUnder(view: GameView, level: LevelData): Floor {
   return onCrate ? "crate" : sectionAt(level, x, y)?.theme ?? "under-page";
 }
 
+/** The rush of air before each blow. */
+const BLOW_AHEAD = 0.18;
 const HURRY = 1.5;
 /** Which tick of a key coming back up this is. */
 const tickOf = (left: number) => (left < HURRY ? Math.ceil(left * 4) + 100 : Math.ceil(left * 2));
@@ -177,6 +182,12 @@ export function createListener(level: LevelData) {
       out.push({ kind: "lamp", x: lamp });
       lamp += LAMP_EVERY * view.dark.dir;
     } else if (!view.dark && was.dark) out.push({ kind: "darkGone" });
+    const at = besieged(view.siege);
+    if (at !== null) {
+      const { x } = view.siege!;
+      const before = besieged(was.siege);
+      for (const b of blowsBetween(before === null ? 0 : before + BLOW_AHEAD, at + BLOW_AHEAD)) out.push({ kind: "blow", x, y: g.y, force: b.force, wait: Math.max(0, b.at - at) });
+    }
 
     if (view.bobby.mood === "amazed" && was.bobby.mood === "sad") out.push({ kind: "amazed" });
     if (view.bobby.since >= 0) {

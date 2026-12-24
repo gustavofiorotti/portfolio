@@ -518,7 +518,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         const front = next.dark ? (from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x) : 0;
         // it does not stop at him: on it goes, over him, for as long as he is in there
         const over = g.dead && g.fate === "dark" && next.dark ? next.dark.dir * 9 * (1 - Math.exp(-g.deadFor * 0.9)) : 0;
-        dark.follow(next.dark, front + over, dt, cut);
+        dark.follow(next.dark, front + over, next.siege, dt, cut, still);
       }
       const across = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
       front3.set(dark.x, view.y + view.offset, 0).project(camera);

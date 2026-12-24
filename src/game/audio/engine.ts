@@ -1,6 +1,6 @@
 import type { GameView, LevelData } from "../core/types";
 import { SPARK_IN, SPARK_LANDS } from "../render/prowl";
-import { DARK_BLOWS, DEAD_TIME } from "../core/tuning";
+import { DEAD_TIME } from "../core/tuning";
 import { createAmbience } from "./ambience";
 import type { GameCue } from "./index";
 import * as electric from "./electric";
@@ -221,8 +221,12 @@ function createRun(desk: Stage, level: LevelData) {
       case "darkGone":
         // light it cannot put out: it stops as if a door had closed, and nothing is left but his steps
         if (g.dead) break;
-        // and throws itself at the steel, weaker each time, when the picture does
-        for (const [d, k] of DARK_BLOWS) foley.battered(s, spot(s, { pan: -0.35, gain: k, room: 0.8 }), at + d, k);
+        emptyUntil = quietUntil = at + EMPTY;
+        aloneAt = at + EMPTY - 1;
+        break;
+      case "blow":
+        far(e, (o) => foley.battered(s, o, at + e.wait, e.force), 0.4 + e.force * 0.6, 30);
+        // and the silence begins again after each one, until he has gone
         emptyUntil = quietUntil = at + EMPTY;
         aloneAt = at + EMPTY - 1;
         break;

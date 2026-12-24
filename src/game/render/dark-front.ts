@@ -1,66 +1,75 @@
-import { DARK_BLOWS } from "../core/tuning";
-import type { GameView } from "../core/types";
+import { besieged, blowsAround, blowsBetween } from "../core/siege";
+import type { GameView, Siege } from "../core/types";
 
 /** Meters behind its true place it is first seen, and seconds until it is really there. */
 const BEHIND = 10;
 const COMES = 1.1;
-/** Shut out, it throws itself at the door again and again, weaker each time, then draws back, faster and faster, before it goes. */
-const STUNNED = DARK_BLOWS[DARK_BLOWS.length - 1][0] + 0.35;
-/** Meters it presses past where it was stopped, so all of it is up against the steel, and how far it takes its run. */
+/** Meters it presses past the face of the door, so all of it is up against the steel, and how far it takes its run. */
 const PRESSED = 5;
 const RUN = 7;
-const LEAVES = 1.8;
+/** The longer it has, the further back it goes: meters more for each second. */
+const FURTHER = 2.6;
+/** Seconds of its last rush at the door. */
+const RUSH = 0.2;
+/** The picture waits for the first blows, no longer. */
+const HELD = 2.3;
 
 /**
- * How the dark comes in and goes out. It crawls in from out of the picture and creeps back out of it:
- * it never simply appears or fades where he is looking.
+ * How the dark comes in and where it stays. It crawls in from out of the picture, and once a door
+ * shuts it out it is there for good: throwing itself at the steel while he can hear it, and then
+ * just lying against it.
  */
 export class DarkFront {
   x = 0;
   way: 1 | -1 = 1;
   power = 0;
-  /** How hard it hits what stopped it, in this very frame, 0..1. */
+  /** How hard it hits the door, in this very frame, 0..1. */
   blow = 0;
   /** How much of it still squeezes through around the door, 0..1. */
   leak = 0;
-  /** Shut out, and at the door. */
-  get held() {
-    return this.left > 0 && this.left < STUNNED;
-  }
+  /** Just shut out: the picture stays to see it held. */
+  held = false;
   private since = 0;
-  private left = Infinity;
-  private stoppedAt = 0;
+  /** Seconds at the door as of the last frame; null: not at it. */
+  private at: number | null = null;
 
-  /** `x`: where it is in this frame; `cut`: he was sent back, so nothing is left of it. */
-  follow(dark: GameView["dark"], x: number, dt: number, cut: boolean) {
+  /** `x`: where it is in this frame; `cut`: he was sent back, so nothing is left of what it was doing. */
+  follow(dark: GameView["dark"], x: number, siege: Siege | null, dt: number, cut: boolean, still = false) {
     this.blow = 0;
+    if (cut) this.since = this.leak = 0;
     if (dark) {
-      if (cut || this.left > 0) this.since = 0;
-      this.left = this.leak = 0;
       this.since += dt;
+      this.at = null;
+      this.held = false;
       this.way = dark.dir;
       const late = 1 - Math.min(1, this.since / COMES);
-      this.x = this.stoppedAt = x - dark.dir * BEHIND * late * late;
+      this.x = x - dark.dir * BEHIND * late * late;
       this.power = 1;
       return;
     }
-    const before = this.left;
-    this.left = cut ? Infinity : this.left + dt;
-    this.leak = cut ? 0 : this.leak * Math.exp(-dt * 4.5);
-    if (!cut) for (const [at, force] of DARK_BLOWS) if (before < at && this.left >= at) this.blow = this.leak = force;
-    const back = Math.max(0, this.left - STUNNED);
-    this.power = this.left === Infinity ? 0 : Math.max(0, Math.min(1, (LEAVES - back) / 0.5));
-    if (this.power > 0) this.x = this.stoppedAt + this.way * (this.pressed() - 8 * back * back);
+    this.since = 0;
+    this.leak *= Math.exp(-dt * 4.5);
+    const there = this.power > 0 && !cut;
+    this.power = siege ? 1 : 0;
+    const now = besieged(siege);
+    if (siege) {
+      const wanted = siege.x + siege.dir * (now === null || still ? PRESSED : pressed(now));
+      this.way = siege.dir;
+      // left in the middle of a run, it does not jump back to the door
+      this.x = now === null && there ? this.x + (wanted - this.x) * (1 - Math.exp(-dt * 2)) : wanted;
+      if (now !== null) for (const b of blowsBetween(this.at ?? 0, now)) this.blow = this.leak = b.force;
+    }
+    this.held = now !== null && now < HELD;
+    this.at = now;
   }
+}
 
-  /** Against the door at each blow, and drawn back between one and the next. */
-  private pressed(): number {
-    const i = DARK_BLOWS.findIndex(([at]) => this.left < at);
-    if (i < 0) return PRESSED;
-    if (i === 0) return PRESSED * (this.left / DARK_BLOWS[0][0]);
-    const [[from], [to, force]] = [DARK_BLOWS[i - 1], DARK_BLOWS[i]];
-    const k = (this.left - from) / (to - from);
-    // slowly back, and then all at once
-    return PRESSED - RUN * (0.4 + force * 0.6) * Math.sin(Math.PI * k ** 0.7) ** 2;
-  }
+/** Against the door at each blow, slowly drawn back after it, and then all at once. */
+function pressed(time: number): number {
+  const { last, next } = blowsAround(time);
+  if (!last) return PRESSED * (time / next.at);
+  const gap = next.at - last.at;
+  const since = time - last.at, rush = gap - RUSH;
+  const away = since < rush ? Math.sin((Math.PI / 2) * (since / rush)) ** 2 : 1 - ((since - rush) / RUSH) ** 2;
+  return PRESSED - (RUN + FURTHER * gap) * (0.4 + next.force * 0.6) * away;
 }

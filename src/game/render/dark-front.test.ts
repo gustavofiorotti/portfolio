@@ -1,12 +1,14 @@
 import { expect, it } from "vitest";
-import { DARK_BLOWS, STEP } from "../core/tuning";
+import { blowsBetween } from "../core/siege";
+import { DARK_ROUND, STEP } from "../core/tuning";
+import type { Siege } from "../core/types";
 import { JOURNEY } from "../levels/journey";
 import { DarkFront } from "./dark-front";
 
 it("comes in from out of the picture and is in its true place long before it could reach him", () => {
   for (const c of JOURNEY.chases) {
     const front = new DarkFront();
-    front.follow({ x: c.startX, dir: 1 }, c.startX, STEP, false);
+    front.follow({ x: c.startX, dir: 1 }, c.startX, null, STEP, false);
     // the view shows about six meters behind him when it starts
     expect(c.triggerX - front.x).toBeGreaterThan(12);
     let x = c.startX;
@@ -14,44 +16,61 @@ it("comes in from out of the picture and is in its true place long before it cou
     while (front.x < x - 1e-6 || t === 0) {
       x += c.speed * STEP;
       t += STEP;
-      front.follow({ x, dir: 1 }, x, STEP, false);
+      front.follow({ x, dir: 1 }, x, null, STEP, false);
     }
     expect(x).toBeLessThan(c.triggerX - 2);
   }
 });
 
-it("draws back out of the picture instead of fading where it stood", () => {
-  const front = new DarkFront();
-  for (let x = 0; x < 20; x += 0.065) front.follow({ x, dir: 1 }, x, STEP, false);
-  const stood = front.x;
-  while (front.power === 1) front.follow(null, 0, STEP, false);
-  expect(stood - front.x).toBeGreaterThan(7);
-  for (let i = 0; i < 60; i++) front.follow(null, 0, STEP, false);
-  expect(front.power).toBe(0);
-});
-
 it("leaves nothing behind when he is sent back", () => {
   const front = new DarkFront();
-  front.follow({ x: 5, dir: 1 }, 5, STEP, false);
-  front.follow(null, 0, STEP, true);
+  front.follow({ x: 5, dir: 1 }, 5, null, STEP, false);
+  front.follow(null, 0, null, STEP, true);
   expect(front.power).toBe(0);
 });
 
-it("hits the steel when the sound says, all of it up against it, and takes a run in between", () => {
+const at = (lasts: number, over = false): Siege => ({ x: 20, dir: 1, lasts, over });
+
+it("hits the steel when the sound says, all of it up against it, and takes a run in between, for as long as he is there", () => {
   const front = new DarkFront();
-  for (let x = 0; x < 20; x += 0.065) front.follow({ x, dir: 1 }, x, STEP, false);
-  const stood = front.x;
-  const blows: { at: number; force: number; x: number }[] = [];
-  let back = Infinity;
-  for (let i = 1; i * STEP < 2.2; i++) {
-    front.follow(null, 0, STEP, false);
-    if (front.blow) blows.push({ at: i * STEP, force: front.blow, x: front.x });
-    else if (blows.length === 1) back = Math.min(back, front.x);
+  for (let x = 0; x < 20; x += 0.065) front.follow({ x, dir: 1 }, x, null, STEP, false);
+  const heard = blowsBetween(0, DARK_ROUND * 3);
+  let seen = 0, back = Infinity;
+  for (let t = STEP; t < DARK_ROUND * 3 - 0.3; t += STEP) {
+    front.follow(null, 0, at(t), STEP, false);
+    expect(front.power).toBe(1);
+    back = Math.min(back, front.x);
+    if (!front.blow) continue;
+    expect(front.blow).toBe(heard[seen].force);
+    expect(Math.abs(t - heard[seen++].at)).toBeLessThan(STEP * 1.5);
+    expect(front.x).toBeGreaterThan(20 + 3);
   }
-  expect(blows.map((b) => b.force)).toEqual(DARK_BLOWS.map(([, force]) => force));
-  blows.forEach((b, i) => {
-    expect(b.at).toBeCloseTo(DARK_BLOWS[i][0], 1);
-    expect(b.x).toBeGreaterThan(stood + 3);
-  });
-  expect(back).toBeLessThan(stood);
+  expect(seen).toBe(heard.length);
+  expect(back).toBeLessThan(20);
+});
+
+it("is still there when he comes back, and does nothing", () => {
+  const front = new DarkFront();
+  front.follow(null, 0, at(3), STEP, false);
+  // he left in the middle of a run: it settles against the door, it does not jump
+  let before = front.x;
+  for (let i = 0; i < 600; i++) {
+    front.follow(null, 0, at(3, true), STEP, false);
+    expect(Math.abs(front.x - before)).toBeLessThan(0.5);
+    expect([front.blow, front.power, front.held]).toEqual([0, 1, false]);
+    before = front.x;
+  }
+  const again = new DarkFront();
+  again.follow(null, 0, at(0, true), STEP, true);
+  expect(again.x).toBeCloseTo(before, 3);
+});
+
+it("holds the picture for the first blows only, and with less motion it lies still", () => {
+  const front = new DarkFront();
+  front.follow(null, 0, at(1), STEP, false);
+  expect(front.held).toBe(true);
+  front.follow(null, 0, at(4), STEP, false);
+  expect(front.held).toBe(false);
+  const xs = [0.4, 1, 2.5].map((t) => (front.follow(null, 0, at(t), STEP, false, true), front.x));
+  expect(new Set(xs).size).toBe(1);
 });

@@ -62,6 +62,7 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
       plates: [],
       rollers: [],
       dark: null,
+      siege: null,
       fans: [],
       lifts: [],
       switches: [],
@@ -170,7 +171,8 @@ export function step(sim: Sim, input: Input) {
   finish(sim);
   sim.happyFor = Math.max(0, sim.happyFor - T.STEP);
   const { chase } = sim.machines;
-  const hunted = chase !== null && Math.abs(g.x - chase.x) < T.DARK_NEAR;
+  const { siege } = sim.machines;
+  const hunted = (chase !== null && Math.abs(g.x - chase.x) < T.DARK_NEAR) || (siege !== null && !siege.over && Math.abs(g.x - siege.x) < T.DARK_NEAR);
   g.mood =
     ending || sim.happyFor > 0 ? "happy" : g.pushing ? "strain" : hunted || view.light < 0.12 || g.vy < -T.MAX_FALL * 0.7 ? "scared" : "calm";
   publish(sim);

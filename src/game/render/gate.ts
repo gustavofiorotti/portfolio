@@ -118,7 +118,8 @@ export class Gate {
     }
     if (struck && open <= 0 && !still) {
       this.shove.velocity += struck * 3.4;
-      this.shake = Math.max(this.shake, struck * 0.7);
+      // the whole picture only while it is held on the door
+      this.shake = Math.max(this.shake, struck * (0.3 + 0.4 * this.stay));
       puffs.dust(time, d.x + d.w + 0.1, d.y, struck * 0.8);
       // what the blow shakes off the lintel
       puffs.dust(time, d.x + d.w, d.y + d.h, struck * 0.8);

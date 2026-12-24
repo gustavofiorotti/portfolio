@@ -6,13 +6,10 @@ import { ROUTES, SECRETS } from "./routes";
 import { join, originsOf } from "./stretch";
 import { follow, newRig } from "../../render/camera";
 
-/** Acts already drawn wide, with their tokens out of sight. */
-const WIDE = ["under-page", "well"];
-
-type Frame = { x: number; y: number; w: number; h: number };
+export type Frame = { x: number; y: number; w: number; h: number };
 /** With room for the size of a token, on the screen of a computer. */
-const ASPECT = 16 / 9;
-const shows = (f: Frame, x: number, y: number) => Math.abs(x - f.x) < f.w / 2 + 0.4 && Math.abs(y - f.y) < f.h / 2 + 0.4;
+export const ASPECT = 16 / 9;
+export const shows = (f: Frame, x: number, y: number) => Math.abs(x - f.x) < f.w / 2 + 0.4 && Math.abs(y - f.y) < f.h / 2 + 0.4;
 
 /**
  * The tests of one stretch, on a level made of it alone: each act has its own test file, so they
@@ -23,10 +20,12 @@ export function checkAct(id: string) {
   vi.setConfig({ testTimeout: 60_000 });
   const act = ACTS.find((a) => a.section.id === id)!;
   const from = act.checkpoints![0];
-  const level = join([act], { start: { x: from.x, y: from.y }, bobby: { x: 1e6, y: 0 } });
+  // at its own height: how far he can fall depends on it
+  const base = originsOf(ACTS)[ACTS.indexOf(act)].y;
+  const level = join([act], { start: { x: from.x, y: from.y }, bobby: { x: 1e6, y: 0 } }, base);
 
-  const origin = originsOf([act])[0];
-  const pilot = (checkpoint = 0) => Object.assign(new Pilot(level, checkpoint), { origin: origin.x });
+  const origin = originsOf([act], base)[0];
+  const pilot = (checkpoint = 0) => Object.assign(new Pilot(level, checkpoint), { origin: origin.x, base: origin.y });
 
   const played = () => {
     const p = pilot();
@@ -68,7 +67,7 @@ export function checkAct(id: string) {
     });
   }
 
-  if (!WIDE.includes(id) || !act.tokens?.length) return;
+  if (!act.tokens?.length) return;
 
   it("shows no token to who only follows the way, nor the end of the way to it", () => {
     const frames: Frame[] = [];

@@ -8,7 +8,7 @@ const card = (id: string, x: number, w: number, top = 0) => ({ id, x, y: top - 0
  */
 export const dark: Stretch = {
   width: 146,
-  section: { id: "dark", theme: "fuse-room", camera: { height: 9.5, offsetY: 2 } },
+  section: { id: "dark", theme: "fuse-room", camera: { height: 11, offsetY: 2.2 } },
   solids: [
     // first: holes, a step, cards, a low spark
     ground(0, 16),

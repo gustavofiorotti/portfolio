@@ -4,14 +4,14 @@ import { NO_INPUT, step, type Sim } from "../../core/sim";
 import type { LevelData } from "../../core/types";
 import { ACTS } from "./acts";
 import { Pilot } from "./pilot";
-import { join } from "./stretch";
+import { join, originsOf } from "./stretch";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const alone = (id: string, over: Partial<LevelData> = {}): LevelData => {
   const act = ACTS.find((a) => a.section.id === id)!;
   const [first] = act.checkpoints!;
-  return { ...join([act], { start: { x: first.x, y: first.y }, bobby: { x: 1e6, y: 0 } }), ...over };
+  return { ...join([act], { start: { x: first.x, y: first.y }, bobby: { x: 1e6, y: 0 } }, originsOf(ACTS)[ACTS.indexOf(act)].y), ...over };
 };
 const at = (level: LevelData, checkpoint: string) => new Pilot(level, level.checkpoints.findIndex((c) => c.id === checkpoint));
 
@@ -35,6 +35,7 @@ describe("what needs a box cannot be passed without it", () => {
     ["fuse-room", "stone", 52.5],
     ["fuse-room", "companion", 80],
     ["circuits", "box-circuit", 84],
+    ["descent", "descent-box", 44.4],
     ["ducts", "lift-sent", 76],
     ["quiet", "quiet", 53],
   ])("%s, from %s: stops before %s", (act, checkpoint, wall) => {
@@ -60,13 +61,15 @@ describe("a box pushed the wrong way can always be brought back", () => {
     // over the box, and left for as long as it goes (or until it is gone and back, or he is)
     p.jump(home - 0.45, home + 0.6).run(home + 1.7);
     let last = box().x;
+    let height = box().y;
     let still = 0;
     for (let i = 0; i < 60 * 60 && still < 60; i++) {
       step(p.sim, { ...NO_INPUT, left: true });
       if (p.sim.view.respawns > 0) break;
-      still = Math.abs(box().x - last) < 1e-6 ? still + 1 : 0;
+      still = Math.abs(box().x - last) + Math.abs(box().y - height) < 1e-6 ? still + 1 : 0;
       if (box().x > last + 0.5) break;
       last = box().x;
+      height = box().y;
     }
     if (p.sim.view.respawns > 0 || box().x > last + 0.5) {
       expect(box().x).toBe(home);
@@ -87,4 +90,22 @@ it("the box dropped from the shelf leaves room behind it, even pushed back under
   p.push("box-shelf", 36);
   expect(box().y).toBe(0);
   p.jump(p.x, 36.4).stand(35.4).push("box-shelf", 43.8);
+});
+
+/** The same, measured from the act's own floor. */
+const inside = (id: string, checkpoint: string) => {
+  const act = ACTS.find((a) => a.section.id === id)!;
+  return Object.assign(at(alone(id), checkpoint), { base: originsOf(ACTS)[ACTS.indexOf(act)].y });
+};
+
+it("the box of the well, pushed back against its lip, can still be taken to the left", () => {
+  const p = inside("well", "well-box");
+  p.jump(20.4, 18.8).jump(p.x, 16.8).run(15.4).stand(15.2).push("box-left", 18.18);
+  p.jump(p.x, 18.8).run(20).stand(20.5).jump(20.4, 19.9, 0.1).push("box-left", 12.02);
+});
+
+it("the box that comes down keeps room behind it, even pushed back to the end", () => {
+  const p = inside("descent", "descent-box");
+  p.push("box-descent", 4.8).run(5).stand(3.1).push("box-descent", 12).jump(p.x, 12.6).run(15).push("box-descent", 3.82);
+  p.jump(p.x, 4.4).wind("fan-descent").until(() => !p.blows("fan-descent")).stand(3.2).push("box-descent", 26);
 });

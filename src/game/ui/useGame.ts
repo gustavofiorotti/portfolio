@@ -152,13 +152,16 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
 
     // the graphics card let go of the canvas (iOS does, short of memory): wait for it, not for long
     let lostFor: ReturnType<typeof setTimeout> | undefined;
+    let wasPaused = false;
     const onLost = () => {
+      wasPaused = paused;
       controls.current?.pause(true);
       lostFor = setTimeout(() => live.current.onFail(), CONTEXT_MAX_MS);
     };
     const onRestored = () => {
       clearTimeout(lostFor);
-      controls.current?.pause(false);
+      // whoever had paused, or is in another tab, goes on when they want
+      if (!wasPaused && !document.hidden) controls.current?.pause(false);
     };
     el.addEventListener("webglcontextlost", onLost);
     el.addEventListener("webglcontextrestored", onRestored);

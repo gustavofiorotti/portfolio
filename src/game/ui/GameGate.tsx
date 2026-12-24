@@ -92,10 +92,10 @@ export function GameGate() {
   const wide = phase === "open" && landed && drawn;
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-    if (!wide || !meta || meta.content.includes("viewport-fit")) return;
-    const before = meta.content;
+    if (!wide || !meta) return;
+    const before = meta.content.replace(/,\s*viewport-fit=\w+/, "");
     meta.content = `${before}, viewport-fit=cover`;
-    return () => { meta.content = before; };
+    return () => { meta.content = `${before}, viewport-fit=auto`; }; // said aloud: Safari keeps the last one it was told
   }, [wide]);
 
   const away = start && broken ? { x: broken.x - start.x, y: broken.y - start.y } : { x: 1, y: 0.6 };

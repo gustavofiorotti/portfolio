@@ -7,7 +7,7 @@ import { join, originsOf } from "./stretch";
 import { follow, newRig } from "../../render/camera";
 
 /** Acts already drawn wide, with their tokens out of sight. */
-const WIDE = ["under-page", "well"];
+const WIDE = ["under-page", "card-depot", "well"];
 
 type Frame = { x: number; y: number; w: number; h: number };
 /** With room for the size of a token, on the screen of a computer. */

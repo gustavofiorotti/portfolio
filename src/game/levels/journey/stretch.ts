@@ -1,6 +1,6 @@
 import type { LevelData, Section, Solid } from "../../core/types";
 
-export const DEPTH = 6;
+const DEPTH = 6;
 
 /** One piece of the way, measured from its own left edge (x = 0). `join` puts them side by side. */
 export type Stretch = Partial<Omit<LevelData, "width" | "sections" | "start" | "bobby">> & {

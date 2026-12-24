@@ -52,8 +52,8 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
 export const SECRETS: Record<string, { from: string; play: (p: Pilot) => unknown }> = {
   "t-other-way": { from: "start", play: (p) => p.jump(4.7, 3.2).run(-8).jump(-9.2, -12.8).jump(-14, -15.4).jump(-16, -17.8).run(-18).run(-15).jump(-12.3, -9).jump(1.5, 3).run(8) },
   "t-over-pile": { from: "pile", play: (p) => p.jump(48.2, 50).jump(51.2, 53).jump(54.2, 56).jump(55.4, 53).stand(52.3).lift("lift-pile").jump(52, 49.4).stand(49).until(() => p.y > 10.39).jump(48.3, 45).jump(43.9, 40.2).jump(38.7, 35).run(33).run(30.5).until(() => p.y === 0).jump(31.6, 35).run(37) },
-  "t-box-back": { from: "depot", play: (p) => p.jump(9.2, 10.6).run(12).push("box-step", 5.6).jump(p.x, 6.2).jump(6, 4.4).run(3.6).stand(3.6).run(2).push("box-step", 8) },
-  "t-over-way": { from: "depot", play: (p) => p.push("box-step", 15.8).jump(p.x, 16.3).climb(18).jump(19.6, 22.4).jump(23, 26.4).run(27.6).run(30) },
+  "t-box-back": { from: "depot", play: (p) => p.jump(9.2, 10.6).run(12).push("box-step", 5.6).jump(p.x, 6.2).jump(6, 4.4).stand(4).lift("lift-box-back").stand(2.3).until(() => p.y > 11.39).jump(1.6, -2).run(-2.9).run(2.3).until(() => p.sim.view.gufi.grounded).stand(0.6).push("box-step", 8) },
+  "t-over-way": { from: "depot", play: (p) => p.push("box-step", 15.8).jump(p.x, 16.3).climb(18).jump(19.6, 22.4).run(22.9).until(() => p.y > 11.8, () => ({ jump: true, right: p.x < 26.6 })).drift(22.8).jump(21.2, 17.8).jump(17.3, 14).run(11.6).until(() => p.y === 0).run(15.3).jump(p.x, 16.3).climb(18) },
   "t-under-card": { from: "cards-last", play: (p) => p.jump(75.7, 78.2).jump(78.9, 81).until(() => p.y < -2.5).run(78.2).jump(81.6, 84.2).jump(84.8, 87).run(90) },
   "t-back-over": { from: "rollers-two", play: (p) => p.clear(18.8, 24).dodge(24.2).jump(24.3, 26).stand(26.2).jump(25.8, 22.6).jump(21.8, 18.6).stand(18.4).jump(19.2, 22.4).jump(23, 26.3).stand(26.3).clear(23, 33).run(27.7).dodge(31) },
   "t-hollow": { from: "companion", play: (p) => p.push("box-companion", 68.4).jump(p.x, 69).run(81.2).run(78).run(72) },

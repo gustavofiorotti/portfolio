@@ -22,8 +22,8 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
     p.jump(13.1, 15).jump(16, 18).run(28).jump(29.1, 31).run(45).until(() => p.y < -3.9, () => (p.x < 47.6 ? { right: true } : {}))
       .wind("fan-well").until(() => p.y > 6.8).drift(44)
       .jump(38.7, 34.6).jump(29.7, 27).jump(26.3, 23.8).jump(23.2, 20.6)
-      .stand(20.6).jump(20.4, 18.8).push("box-left", 12.02).jump(p.x, 12.8).climb(10.6).run(6.4)
-      .lift("lift-well").run(4.2).stand(3.8).until(() => p.y > 16.99).run(6).jump(13.6, 17.4).jump(24.6, 28.6).run(71),
+      .stand(20.6).jump(20.4, 18.8).push("box-left", 12.02).jump(p.x, 12.8).climb(10.6)
+      .jump(5.9, 3.9).stand(3.8).until(() => p.y > 16.99).run(6).jump(13.6, 17.4).jump(24.6, 28.6).run(71),
   "fuse-room": (p) =>
     p.jump(4.95, 7.8).jump(9.95, 12.8).jump(13.95, 16.8).stand(20).gate("curtain-1").run(23.5).jump(26.95, 29.6).stand(30).gate("curtain-2").run(33).stand(33.8).gate("curtain-3").run(37)
       .push("box-stone", 43.1).gate("curtain-box").push("box-stone", 49).run(47).jump(50.1, 53.2).run(56).jump(57.6, 61.2)
@@ -52,11 +52,13 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
     p.push("box-hoist", 12.4).lift("lift-hoist").push("box-hoist", 16.7).until(() => p.at("lift-hoist").y > 4.69).push("box-hoist", 23.9)
       .climb(24.6).stand(25).bump().stand(22.8).push("box-hoist", 44.03).run(44.5).until(() => p.y < 1.3).stand(43).wind("fan-hoist").until(() => !p.blows("fan-hoist"))
       .push("box-hoist", 55.78).climb(56.4).climb(58).run(77),
-  gusts: (p) =>
-    p.run(16.8).run(23).jump(23.8, 27).run(30).until(() => p.y > 4.6).drift(32).run(40.4).until(() => p.sim.view.gufi.grounded).stand(41.2).jump(41.4, 42.8, 0.05).push("box-gust", 50.38)
-      .run(44.9).jump(44.7, 43.4).jump(42.7, 41).stand(40.9).jump(41.2, 44).run(46.2).until(() => p.at("box-gust").y > 3.19, () => (p.x < 49.2 ? { right: true } : {}))
-      .push("box-gust", 58.78).climb(59.6).climb(61).run(66.4).until(() => p.y === 0)
-      .run(75).jump(75.2, 78.6).run(84).run(90.4).until(() => p.y > 3.9).drift(93).run(103),
+  timer: (p) => p.run(16.8).run(21),
+  updraft: (p) => p.run(9).jump(9.8, 13).run(16).until(() => p.y > 4.6).drift(18).run(26.4).until(() => p.sim.view.gufi.grounded).run(33),
+  heave: (p) =>
+    p.jump(3.7, 5.2).jump(5.5, 6.9).stand(7.2).jump(7.4, 8.8, 0.05).push("box-gust", 16.38)
+      .run(10.9).jump(10.7, 9.4).jump(8.7, 7).stand(6.9).jump(7.2, 10).run(12.2).until(() => p.at("box-gust").y > 3.19, () => (p.x < 15.2 ? { right: true } : {}))
+      .push("box-gust", 24.78).climb(25.6).climb(27).run(32.4).until(() => p.y === 0).run(39),
+  gusts: (p) => p.run(11).jump(11.2, 14.6).run(20).run(26.4).until(() => p.y > 3.9).drift(29).run(39),
   dark: (p) =>
     p.jump(15.6, 19.2).jump(21.4, 23).jump(27.6, 30.2).jump(30.7, 32.2).jump(32.5, 34.6).jump(35.95, 38.8).jump(40.6, 44.2).run(54)
       .run(60).jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.4).run(78).jump(78.95, 81.8).run(85).drift(95).run(103)

@@ -37,7 +37,7 @@ describe("what needs a box cannot be passed without it", () => {
     ["circuits", "box-circuit", 84],
     ["descent", "descent-box", 46], // the wall over the door: back over the cards he can reach it
     ["ducts", "lift-sent", 76],
-    ["gusts", "gust-box", 60],
+    ["heave", "gust-box", 26],
     ["quiet", "quiet", 53],
   ])("%s, from %s: stops before %s", (act, checkpoint, wall) => {
     const p = at(alone(act, { boxes: [] }), checkpoint);

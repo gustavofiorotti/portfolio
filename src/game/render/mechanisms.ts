@@ -151,7 +151,8 @@ export class Doors {
       const at = level.doors.findIndex((d) => d.id === p.door);
       const fan = level.fans.find((f) => f.plate === p.id);
       // a wind is worked from the post beside its grate
-      const d = level.doors[at] ?? (fan && { x: fan.x - 0.35, y: fan.y, w: 0, h: 0.9, sinks: false });
+      const lift = level.lifts.find((l) => l.plate === p.id);
+      const d = level.doors[at] ?? (lift && { x: lift.x + lift.w / 2, y: lift.y, w: 0, h: 2.6, sinks: false }) ?? (fan && { x: fan.x - 0.35, y: fan.y, w: 0, h: 0.9, sinks: false });
       const b = new Builder();
       b.slab(p.w, 1.9, 0.1, 0.12, { color: "#b98b45", shine: 0.7, wear: 0.6 }, { x: 0, y: 0.05, z: -0.1, rx: -Math.PI / 2 });
       for (let i = -1; i <= 1; i++) b.block(-p.w * 0.36, 0.1, i * 0.5 - 0.1, p.w * 0.72, 0.015, 0.09, DARK);

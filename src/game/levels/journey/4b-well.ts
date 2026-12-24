@@ -45,7 +45,9 @@ export const well: Stretch = {
   ],
   boxes: [{ id: "box-left", x: 16.4, y: 9.6, w: 1.2, h: 1.2 }],
   fans: [{ id: "fan-well", x: 46, y: -4, w: 4, h: 12.4, period: 5.5, onFor: 3 }],
-  lifts: [{ id: "lift-well", x: 2.6, y: 11.9, w: 2.4, h: 0.3, toX: 2.6, toY: TOP - 0.3, seconds: 3.4, rest: 1.6 }],
+  lifts: [{ id: "lift-well", x: 2.6, y: 11.9, w: 2.4, h: 0.3, toX: 2.6, toY: TOP - 0.3, seconds: 3.4, plate: "key-lift" }],
+  // a clock on this one too: it goes up as soon as he steps on the key, and does not wait up there
+  plates: [{ id: "key-lift", x: 7.3, y: 12.2, w: 1.3, door: "", holds: 4.8 }],
   tokens: [{ id: "t-well", x: 68.6, y: -3.5 }],
   checkpoints: [
     { id: "well-in", x: 3, y: 0 },

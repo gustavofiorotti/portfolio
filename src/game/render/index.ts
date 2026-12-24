@@ -10,6 +10,7 @@ import { homecoming, PageSwitch } from "./page-switch";
 import { aim, follow, newCamera, newRig, onScreen } from "./camera";
 import { Character } from "./character";
 import { Circuits } from "./circuits";
+import { Sign } from "./sign";
 import { buildCookie, buildNoise } from "./cookie";
 import { Cursors } from "./cursors";
 import { DarkFront } from "./dark-front";
@@ -85,6 +86,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const fans = new Fans(level, world, air);
   const lifts = new Lifts(level, world);
   const circuits = new Circuits(level, world, air);
+  const sign = new Sign(level, world, air, boxes.zero);
   const veils = new Veils(level, air, q.light);
   const cable = new Cable(level, air);
   const pageSwitch = new PageSwitch(level, world, air);
@@ -100,7 +102,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55, bends: q.light ? 4 : undefined });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, bends: q.light ? 3 : undefined });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -279,6 +281,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     if (returning) lamps.push({ x: returning.x, y: returning.y, z: returning.z + 1, reach: 9, color: EMBER, power: 3 });
     for (const f of fans.lamps) lamps.push({ x: f.position.x, y: f.position.y, z: f.position.z, reach: 4.5, color: EMBER, power: f.power * 1.5 });
     for (const s of circuits.lamps) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 3.2, color: s.color, power: s.power });
+    for (const s of sign.lamps) if (s.power > 0.02) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 6, color: WARM, power: s.power * 1.6 });
     for (const d of doors.lamps) if (d.power > 0.02) lamps.push({ x: d.position.x, y: d.position.y, z: d.position.z, reach: 6, color: WARM, power: d.power * 2 });
     // the dark puts them out as it goes by; the ones it is about to reach sputter
     if (dark.power > 0) for (const l of lamps) {
@@ -397,6 +400,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       fans.draw(next, dt);
       lifts.draw(from, next, alpha, cut);
       circuits.draw(next, cut, dt, still);
+      sign.draw(next, cut, dt, still);
       veils.draw(next, cut, dt);
       // the last scene: the light runs back along the cable and the view goes with it
       const back = ending > 0 ? lightReturns(ending, 0, cable.length) : null;
@@ -496,7 +500,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

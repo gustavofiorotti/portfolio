@@ -20,7 +20,8 @@ export type HazardKind = "pit" | "sparks";
  */
 export type Hazard = Rect & { id: string; kind: HazardKind; period?: number; onFor?: number; phase?: number };
 
-export type BoxSpawn = Rect & { id: string };
+/** `look`: only how it is drawn. */
+export type BoxSpawn = Rect & { id: string; look?: "zero" };
 /** Shakes under Gufi's feet, then falls; it is back a few seconds later. */
 export type Crumble = Rect & { id: string };
 /**
@@ -86,6 +87,7 @@ export type ExtraKind =
   | "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home"
   | "punch-mark" | "fur-scrap" | "bobby-far"
   | "niche" // empty, his shape
+  | "sign-four" // each of the two that stand where the 0 belongs (render/sign.ts)
   | "room" // the one of the page that does not exist, with nobody in it
   | "lamp" | "bowl"; // the small light he left on for the drafts, and what he fed them from
 export type Extra = { id: string; kind: ExtraKind; x: number; y: number; count?: number };

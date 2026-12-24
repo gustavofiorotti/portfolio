@@ -216,7 +216,7 @@ export function relics(stage: Stage, order: { next: number }, watchers: Watcher[
     // only where there is floor under all of it
     if (x < 2 || y === null || floorAt(x - 2.4) !== y || floorAt(x + 2.4) !== y) continue;
     // the story's own things come first
-    if (extrasOf(stage.level, "niche", "punch-mark", "room").some((e) => Math.abs(e.x - x) < (e.kind === "room" ? ROOM_HALF + 2.6 : 5))) continue;
+    if (extrasOf(stage.level, "niche", "punch-mark", "room", "sign-four").some((e) => Math.abs(e.x - x) < (e.kind === "room" ? ROOM_HALF + 2.6 : 5))) continue;
     RELICS[order.next++ % RELICS.length](near, { x, y, z: -5.35 }, rnd, watchers);
   }
   traces(stage);

@@ -225,4 +225,4 @@ function curtains(stage: Stage): Glow[] {
 }
 
 /** By section id; an act that is not here keeps its theme's own scenery. */
-export const ACT_BACKS: Record<string, (stage: Stage) => Glow[]> = { rollers, well: skyline, city: skyline, circuits, ducts, dark: curtains };
+export const ACT_BACKS: Record<string, (stage: Stage) => Glow[]> = { rollers, well: skyline, city: skyline, circuits, sign: circuits, ducts, dark: curtains };

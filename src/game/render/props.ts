@@ -4,6 +4,7 @@ import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
 import { Rebirth } from "./rebirth";
 import { CASTS } from "./shadow";
+import { zero } from "./sign";
 
 const CARD = { color: "#a07a52", wear: 0.9 };
 const EDGE = { color: "#80603f", wear: 0.8 };
@@ -68,13 +69,18 @@ export class Boxes {
   private readonly meshes: THREE.Mesh[] = [];
   private readonly back: Rebirth[] = [];
   constructor(private readonly level: LevelData, material: THREE.Material) {
-    for (const [i, s] of level.boxes.entries()) {
-      const m = new THREE.Mesh(KINDS[i % KINDS.length](s.w, s.h), material);
+    let plain = 0;
+    for (const s of level.boxes) {
+      const m = new THREE.Mesh((s.look === "zero" ? zero : KINDS[plain++ % KINDS.length])(s.w, s.h), material);
       m.layers.enable(CASTS);
       this.meshes.push(m);
       this.back.push(new Rebirth());
       this.group.add(m);
     }
+  }
+  /** The one drawn as the 0 of the sign. */
+  get zero(): THREE.Object3D | undefined {
+    return this.meshes[this.level.boxes.findIndex((b) => b.look === "zero")];
   }
   draw(prev: GameView, next: GameView, alpha: number, cut: boolean, dt: number, still: boolean) {
     this.meshes.forEach((m, i) => {

@@ -31,7 +31,7 @@ const fragment = /* glsl */ `
     gl_FragColor = finish(uTint * gain, 1.0);
   }`;
 
-const glowing = (air: AirUniforms, tint: THREE.Color) =>
+export const glowing = (air: AirUniforms, tint: THREE.Color) =>
   new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...air, uTint: { value: tint.clone() }, uThere: { value: 1 } } });
 
 /** Wall switches like the one Bobby broke, and the platforms their circuits bring in and out. */

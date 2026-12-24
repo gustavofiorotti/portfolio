@@ -15,6 +15,7 @@ const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "held", "y
 // "thrown" replaces the "held" complaint at once, however quick the throw (the hand let go)
 const URGENT: Say[] = ["hello", "angry", "egg", "eggStep", "wake", "soothed", "held", "thrown"]; // always replace what he was saying
 const BULB_LEFT = 2; // px from his middle to the light bulb he holds on phones: the words stay on its left
+const INVITE_KEY = "bobby-sound"; // the invitation to the sounds was already made on this visit
 const SPIN = "✻ "; // lines starting with it get Claude Code's spinner in front
 const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry face
 
@@ -22,6 +23,18 @@ const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry
  * Small, quiet speech bubble above Bobby. It follows his head (the scene writes the screen
  * point into layout every frame) and fades out by itself. Decorative: screen readers skip it.
  */
+/** Once per visit, across reloads and languages, and only to who never chose about the sounds. */
+function takeInvite(): boolean {
+  if (soundChosen()) return false;
+  try {
+    if (sessionStorage.getItem(INVITE_KEY)) return false;
+    sessionStorage.setItem(INVITE_KEY, "1");
+    return true;
+  } catch {
+    return false; // storage blocked: better never than at every page
+  }
+}
+
 type Line = { text: string; id: number; egg?: SayExtra; kind?: Say; long?: boolean };
 
 export function useSpeech() {
@@ -29,7 +42,6 @@ export function useSpeech() {
   const [line, setLine] = useState<Line | null>(null);
   const last = useRef(-Infinity);
   const turn = useRef<Record<string, number>>({});
-  const invited = useRef(false);
 
   const say = useCallback(
     (what: Say, extra?: SayExtra) => {
@@ -46,9 +58,8 @@ export function useSpeech() {
         setLine(extra.done ? { text: (t.raw("eggDone") as string[])[0], id: now } : { text: "🥚", id: now, egg: extra });
         return;
       }
-      // his first idle line, once per visit: an invitation, only for who never chose about the sounds
-      if (what === "idle" && !invited.current && !soundChosen()) {
-        invited.current = true;
+      // his first idle line may be an invitation to turn the sounds on
+      if (what === "idle" && takeInvite()) {
         setLine({ text: (t.raw("sound") as string[])[0], id: now, kind: what, long: true });
         return;
       }

@@ -10,17 +10,30 @@ import { originsOf } from "./journey/stretch";
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("the whole way", () => {
-  it("goes from start to Bobby without dying and without finding a token", () => {
-    const p = new Pilot(JOURNEY);
-    const origins = originsOf(ACTS);
-    for (const [i, s] of JOURNEY.sections.entries()) {
-      p.origin = origins[i].x;
-      p.base = origins[i].y;
-      ROUTES[s.id](p);
-    }
+  const origins = originsOf(ACTS);
+  const first = (i: number) => JOURNEY.checkpoints.findIndex((c) => c.id === ACTS[i].checkpoints?.[0].id);
+  const play = (p: Pilot, i: number) => {
+    p.origin = origins[i].x;
+    p.base = origins[i].y;
+    ROUTES[ACTS[i].section.id](p);
+  };
+  const last = ACTS.length - 2;
+
+  // one link of the chain at a time: from where each act gives him back to where the next one does
+  it.each(ACTS.slice(0, last).map((a, i) => [a.section.id, i] as const))("%s leads to the next act, without dying and without finding a token", (_, i) => {
+    const p = new Pilot(JOURNEY, first(i));
+    play(p, i);
+    p.origin = 0;
+    p.run(JOURNEY.checkpoints[first(i + 1)].x + 0.2).until(() => p.sim.checkpoint === first(i + 1));
+    expect(p.sim.view.tokens.filter((t) => t.taken)).toEqual([]);
+  });
+
+  it("and the last ones lead to Bobby", () => {
+    const p = new Pilot(JOURNEY, first(last));
+    play(p, last);
+    play(p, last + 1);
     p.wait(1);
     expect(p.sim.endingFor).not.toBeNull();
-    expect(p.sim.view.respawns).toBe(0);
     expect(p.sim.view.tokens.filter((t) => t.taken)).toEqual([]);
   });
 

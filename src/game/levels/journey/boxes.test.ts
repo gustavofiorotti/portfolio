@@ -35,6 +35,7 @@ describe("what needs a box cannot be passed without it", () => {
     ["fuse-room", "stone", 52.5],
     ["fuse-room", "companion", 80],
     ["circuits", "box-circuit", 84],
+    ["descent", "descent-box", 44.4],
     ["ducts", "lift-sent", 76],
     ["quiet", "quiet", 53],
   ])("%s, from %s: stops before %s", (act, checkpoint, wall) => {

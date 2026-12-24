@@ -138,7 +138,10 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         gameAudio.setPaused(on);
       },
       back: () => { if (sim.endingFor === null) respawn(sim); },
-      again: () => { again ??= { since: 0, swapped: false }; },
+      again: () => {
+        controls.current?.pause(false);
+        again ??= { since: 0, swapped: false };
+      },
       resume: () => {
         const p = readProgress();
         const fresh = createSim(JOURNEY);
@@ -159,7 +162,13 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     };
     window.addEventListener("keydown", onKey);
     // someone who left the tab comes back to a game that waited
-    const onHide = () => { if (document.hidden && live.current.ready) controls.current?.pause(true); };
+    // but not in the middle of starting again: there is no menu there to go on from. Its frames stop
+    // by themselves out of sight, so only its sound has to be held
+    let hushed = false;
+    const onHide = () => {
+      if (document.hidden && live.current.ready && !again) controls.current?.pause(true);
+      else if (document.hidden ? again : hushed) gameAudio.setPaused((hushed = document.hidden));
+    };
     document.addEventListener("visibilitychange", onHide);
 
     // the graphics card let go of the canvas (iOS does, short of memory): wait for it, not for long
@@ -167,7 +176,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     let wasPaused = false;
     const onLost = () => {
       wasPaused = paused;
-      controls.current?.pause(true);
+      if (!again) controls.current?.pause(true);
       lostFor = setTimeout(() => live.current.onFail(), CONTEXT_MAX_MS);
     };
     const onRestored = () => {

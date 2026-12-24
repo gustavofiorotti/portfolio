@@ -87,6 +87,17 @@ export function GameGate() {
     return () => clearTimeout(timer);
   }, [waiting, exit]);
 
+  // on a phone on its side the game runs under the notch. Only once he has landed: the page's corner,
+  // where the opening starts, must not move, and with the dark all around nobody sees it widen
+  const wide = phase === "open" && landed && drawn;
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!wide || !meta || meta.content.includes("viewport-fit")) return;
+    const before = meta.content;
+    meta.content = `${before}, viewport-fit=cover`;
+    return () => { meta.content = before; };
+  }, [wide]);
+
   const away = start && broken ? { x: broken.x - start.x, y: broken.y - start.y } : { x: 1, y: 0.6 };
   const far = Math.hypot(away.x, away.y) || 1;
   return (

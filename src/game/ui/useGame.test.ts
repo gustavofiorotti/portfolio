@@ -1,5 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { JOURNEY } from "../levels/journey";
+import { MOVED, readProgress, writeProgress } from "./progress";
 import { useGame, type GameStatus } from "./useGame";
 
 // jsdom has no WebGL. He lands half a second into the fall
@@ -29,6 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -64,4 +67,22 @@ it.each(["closing", "entering"] as const)("leaving the tab, or losing the pictur
   await reaches(null);
   expect(now().paused).toBe(false);
   expect(seen.some((s) => s.paused)).toBe(false);
+});
+
+// the places of the version before, and the number of the screen each one was
+it.each([["gust-up", 39], ["gust-box", 51], ["past-heave", 52], ["ducts", 57], ["columns", 58], ["lift", 59], ["lift-sent", 60], ["breath", 61], ["past-ducts", 62], ["gust-last", 65], ["past-gusts", 66]])(
+  "who had stopped at %s, which is gone, goes on from screen %i with what they had found", async (checkpoint, screen) => {
+    writeProgress({ checkpoint, circuits: [], tokens: ["t-breath", "t-past-stop"] });
+    const { controls, now } = await playing();
+    act(() => controls.current!.resume());
+    await waitFor(() => expect(now()).toMatchObject({ checkpoint: screen, tokens: 2 }));
+  });
+
+it("every place that moved is gone, and what stands for it exists", () => {
+  for (const [moved, all] of [[MOVED.checkpoints, JOURNEY.checkpoints], [MOVED.tokens, JOURNEY.tokens]] as const) {
+    const ids = all.map((c) => c.id);
+    for (const [was, is] of Object.entries(moved)) expect([was, ids.includes(was), ids.includes(is)]).toEqual([was, false, true]);
+  }
+  writeProgress({ checkpoint: "dark-1", circuits: [], tokens: [] });
+  expect(readProgress()!.checkpoint).toBe("dark-1");
 });

@@ -16,6 +16,7 @@ const STORY: Record<string, Sign[]> = {
   well: [["cable-spark", 10, 3], ["fur-scrap", 40, 0], ["lamp", 52, -4], ["cursor-wind", 48, -3, 4], ["cursor-asleep", 7.6, 12.2, 3], ["draft-cross", 34, 17], ["lamp", 58, 17]],
   "fuse-room": [["draft-peek", 18.2, 0], ["cable-spark", 24, 4], ["cursor-light", 25.4, 2.5, 3], ["lamp", 86, 0]],
   circuits: [["bobby-far", 61, 0], ["lamp", 116, 0], ["draft-help", 122, 0]],
+  city: [["cable-spark", 6, 3], ["cursor-asleep", 38.4, 6, 3], ["lamp", 60, 0]],
   descent: [["cable-spark", 24, 3.4], ["draft-peek", 32, -4.5], ["lamp", 52, -9]],
   ducts: [["cursor-wind", 9.4, 0, 3], ["cursor-wind", 25.5, -2, 4], ["cable-spark", 112, 3], ["lamp", 118, 0]],
   hoist: [["cursor-asleep", 4, 0, 3], ["draft-peek", 40, 0], ["cable-spark", 51, 4], ["fur-scrap", 65, 0], ["lamp", 69, 0], ["bowl", 70, 0]],

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Builder, Paint } from "../builder";
 import { solidsOf } from "./ground";
 import { random } from "../random";
-import { ACT_BACKS } from "./acts";
+import { ACT_BACKS, tower } from "./acts";
 import { panelled, TALL } from "./panels";
 import { hangs, type Stage } from "./shared";
 import { wires } from "./under-page";
@@ -43,6 +43,7 @@ export function fuseRoom(stage: Stage): Glow[] {
   const plates = random(Math.round(fromX) + 71);
 
   solidsOf(stage, (s) => {
+    if (section.id === "city") return tower(near, s, plates);
     if (s.h > TALL) {
       panelled(near, s, plates, hangs(level, s));
       return;

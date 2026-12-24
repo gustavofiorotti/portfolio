@@ -76,6 +76,25 @@ function skyline(stage: Stage): Glow[] {
   return [];
 }
 
+const ROOF: Paint = { color: "#4d5552", shine: 0.4, wear: 0.9 };
+/** The greens of the grade on the page, from no commit to many. */
+const DAYS: Paint[] = [
+  { color: "#1b211e", wear: 0.6 }, { color: "#23382b", wear: 0.7 }, { color: "#2c5138", wear: 0.7 }, { color: "#3f7a4e", glow: 0.12, wear: 0.4 },
+];
+const LIT: Paint = { color: "#6fe08a", glow: 1.1, wear: 0 };
+
+/** One tower he walks on: a week to a floor, a day to a window, and the ones still lit close under the roof. */
+export function tower(set: Builder, s: { x: number; y: number; w: number; h: number }, rnd: Stage["rnd"]) {
+  const face = 0.42, top = s.y + s.h, deep = 14;
+  set.block(s.x, top - deep, face - 1.3, s.w, deep, 2.6, DARK);
+  set.block(s.x - 0.05, top - 0.14, face - 1.3, s.w + 0.1, 0.14, 2.72, ROOF);
+  const n = Math.max(3, Math.round(s.w / 0.52)), cell = (s.w - 0.16) / n;
+  for (let row = 0; row * cell < deep - 1; row++) for (let i = 0; i < n; i++) {
+    const lit = row < 3 && rnd() < 0.24 - row * 0.06;
+    set.block(s.x + 0.08 + cell * (i + 0.09), top - 0.3 - cell * (row + 0.91), face + 0.01, cell * 0.82, cell * 0.82, 0.06, lit || (row === 0 && i === 1) ? LIT : rnd.pick(DAYS));
+  }
+}
+
 /** The switches that came before: the cord, the lever, the push button, and the one with sun and moon. */
 const SWITCHES: ((set: Builder, x: number, y: number, z: number, s: number, on: boolean) => void)[] = [
   (set, x, y, z, s) => {
@@ -206,4 +225,4 @@ function curtains(stage: Stage): Glow[] {
 }
 
 /** By section id; an act that is not here keeps its theme's own scenery. */
-export const ACT_BACKS: Record<string, (stage: Stage) => Glow[]> = { rollers, well: skyline, circuits, ducts, dark: curtains };
+export const ACT_BACKS: Record<string, (stage: Stage) => Glow[]> = { rollers, well: skyline, city: skyline, circuits, ducts, dark: curtains };

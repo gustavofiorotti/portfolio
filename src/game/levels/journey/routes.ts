@@ -33,6 +33,9 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
       .jump(47.7, 50.9).jump(51.5, 55.2).jump(56.1, 59.4).jump(63.7, 67.2)
       .stand(69.7).bump().until(() => p.at("box-circuit").y < 0.01).bump().push("box-circuit", 82.8).jump(p.x, 83.4).climb(85.5).run(90)
       .stand(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(99.3, 102).climb(105).run(113).stand(119).wait(2.4).run(127),
+  city: (p) =>
+    p.jump(7.4, 11).jump(12, 15.4).jump(16.5, 19.8).jump(20.5, 24).jump(24.3, 28).run(29).run(33).stand(34.4)
+      .lift("lift-city").run(35.7).stand(36).until(() => p.y > 5.99).run(39).jump(39.8, 43).jump(43.4, 46.3).jump(46.6, 50).run(52).run(53.5).run(62),
   descent: (p) =>
     p.jump(8.95, 11.8).stand(16.8).gate("curtain-descent").run(20).jump(27.95, 30.8).run(37).stand(40)
       .jump(28.4, 25.3).jump(24.8, 21.7).jump(21.2, 18).push("box-descent", 4.8).run(5).stand(3.1)

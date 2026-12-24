@@ -25,7 +25,10 @@ export function roundRect(w: number, h: number, r: number): THREE.Shape {
   return s;
 }
 
-type Part = { position: Float32Array; normal: Float32Array; index: ArrayLike<number> | null; paint: number[]; middle: number };
+/** Meters it takes the light to die out down the side of the ground. */
+const FADE = 3.2;
+
+type Part = { /** How far inside the ground each vertex is, 0..1; none for everything else. */ deep?: number[]; position: Float32Array; normal: Float32Array; index: ArrayLike<number> | null; paint: number[]; middle: number };
 
 /** `glow` is stored in a byte: this is the brightest one. The shader undoes it (world-material.ts). */
 export const MAX_GLOW = 2;
@@ -108,6 +111,20 @@ export class Builder {
       p[i + 2] = BOX.position[i + 2] * d;
     }
     return this.put(p, BOX.normal, BOX.index, paint, { x: x + w / 2, y: y + h / 2, z });
+  }
+
+  /** Ground, from its top down to `y`: worn and lit along the top, and black, with no line between, a little further down. */
+  earth(x: number, y: number, z: number, w: number, h: number, d: number, paint: Paint): this {
+    const lit = Math.min(FADE, h);
+    this.block(x, y + h - lit, z, w, lit, d, paint);
+    const part = this.parts[this.parts.length - 1];
+    const top = y + h + this.lift;
+    part.deep = [];
+    for (let i = 1; i < part.position.length; i += 3) part.deep.push(Math.min(1, (top - part.position[i]) / FADE));
+    if (h <= lit) return this;
+    this.block(x, y, z, w, h - lit, d, paint);
+    this.parts[this.parts.length - 1].deep = new Array(BOX.position.length / 3).fill(1);
+    return this;
   }
 
   /** A slab with rounded corners and a soft edge, facing the camera, centered. */
@@ -201,6 +218,7 @@ function join(parts: Part[]): THREE.BufferGeometry {
         color[to + k] = p.paint[k];
         surface[to + k] = p.paint[3 + k];
       }
+      surface[to + 3] = Math.round((p.deep?.[i] ?? 0) * 255);
     }
     if (p.index) for (let i = 0; i < p.index.length; i++) index[c++] = v + p.index[i];
     else for (let i = 0; i < n; i++) index[c++] = v + i;

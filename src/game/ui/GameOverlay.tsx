@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { SoundButton } from "../audio/SoundButton";
 import type { Spot } from "../core/types";
@@ -70,7 +70,8 @@ export default function GameOverlay({ dark, checkpoint, from, running, ready, on
     };
   }, [running]);
 
-  useEffect(() => {
+  // before the screen is painted: an Esc pressed as the pause shows up must pause, not leave
+  useLayoutEffect(() => {
     if (!running) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "KeyP" ? !pausable || e.metaKey || e.ctrlKey : e.key !== "Escape") return;

@@ -117,10 +117,27 @@ export function nextEggCount(n: number, lastAt: number, now: number): { n: numbe
   return { n: n + 1, dropped: false };
 }
 
-/** For the n-th click of the visit: the progress bubble to show (steps filled of total), if any. */
+/** For the n-th click in a row: the secret's bar (steps filled of total), if any. From the first step on every click shows it. */
 export function eggProgress(n: number): { filled: number; total: number; done: boolean } | null {
   const total = EGG_GOAL / EGG_STEP;
   if (n >= EGG_GOAL) return n === EGG_GOAL ? { filled: total, total, done: true } : null; // the hatch shows once
-  if (n % EGG_STEP !== 0) return null;
-  return { filled: n / EGG_STEP, total, done: false };
+  if (n < EGG_STEP) return null;
+  return { filled: Math.floor(n / EGG_STEP), total, done: false };
+}
+
+/**
+ * What he says to a click. Only the first one in a row gets words: soon the bubble belongs to the
+ * secret alone, and his temper shows in the face and the body (rageAt), never over the bar.
+ */
+export function pokeSay({ n, dropped }: { n: number; dropped: boolean }, petting: boolean) {
+  const egg = dropped ? EGG_EMPTY : eggProgress(n);
+  if (egg) return { what: "eggStep", egg } as const;
+  if (n > 1) return null;
+  return { what: petting ? "angry" : "poke", egg: undefined } as const;
+}
+
+/** 0..1: how close he is to blowing up, `since` seconds after the last of n clicks in a row. */
+export function rageAt(n: number, since: number): number {
+  if (since > EGG_PAUSE_S) return 0;
+  return Math.min(1, Math.max(0, (n - EGG_STEP + 1) / (EGG_GOAL - EGG_STEP + 1)));
 }

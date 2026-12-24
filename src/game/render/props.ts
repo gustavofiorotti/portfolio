@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { GameView, LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
-import { Builder } from "./builder";
+import { Builder, type Paint } from "./builder";
 import { CASTS } from "./shadow";
 
 const CARD = { color: "#a07a52", wear: 0.9 };
@@ -124,23 +124,28 @@ export function halo(air: AirUniforms, color: string, size: number): THREE.Mesh<
   return mesh;
 }
 
-const BISCUIT = { color: "#b5712f", glow: 0.12, wear: 0.7 };
-const CRUST = { color: "#8a4a17", glow: 0.12, wear: 0.4 };
+const CLAY: Paint = { color: "#d97757", glow: 0.75, shine: 0.3, wear: 0.15 };
 
-/** A dog biscuit: a bone with two knobs at each end and three holes, barely warmer than what is around it: found, not collected. */
-function kibble(): THREE.BufferGeometry {
-  const b = new Builder().slab(0.4, 0.15, 0.12, 0.03, BISCUIT, {});
-  for (const x of [-1, 1]) for (const y of [-1, 1]) b.add(new THREE.CylinderGeometry(0.098, 0.098, 0.13, 20), BISCUIT, { x: x * 0.2, y: y * 0.075, rx: Math.PI / 2 });
-  for (const i of [-1, 0, 1]) b.add(new THREE.CylinderGeometry(0.017, 0.017, 0.15, 10), CRUST, { x: i * 0.085, rx: Math.PI / 2 });
+/** One arm of the token's star, pointing up: thin at the heart, round and full at the tip. In units of its reach. */
+export const ARM: [number, number][] = [[0.03, 0.08], [0.045, 0.45], [0.064, 0.82], [0.06, 0.93], [0.035, 0.985], [0, 1]];
+export const ARMS = 8;
+
+/** The token: the little star that turns in the terminal while Claude Code thinks, drawn by us and given a body. */
+function star(): THREE.BufferGeometry {
+  const reach = 0.36;
+  const arm = new THREE.Shape([...ARM, ...ARM.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => new THREE.Vector2(x * reach, y * reach)));
+  const b = new Builder();
+  for (let i = 0; i < ARMS; i++) b.extrude(arm, 0.07, CLAY, { rz: (i / ARMS) * Math.PI * 2 });
+  b.cylinder(0.06, 0.13, CLAY, { rx: Math.PI / 2 }, 0.06, 16);
   return b.build();
 }
 
 const TAKE = 0.55; // seconds a taken token flies to Gufi
 
-/** What Gufi brought, poured into Bobby's bowl: a grain for each token taken. */
+/** What Gufi brought, poured into Bobby's bowl: a star for each token taken. */
 export class Meal {
   readonly group = new THREE.Group();
-  private readonly geometry = kibble();
+  private readonly geometry = star();
   constructor(at: THREE.Vector3, count: number, material: THREE.Material) {
     this.group.position.copy(at);
     for (let i = 0; i < count; i++) {
@@ -166,11 +171,11 @@ export class Tokens {
   /** Set when a token was just taken: sparkle there. */
   taken: THREE.Vector3 | null = null;
   private readonly items;
-  private readonly geometry = kibble();
+  private readonly geometry = star();
   constructor(level: LevelData, material: THREE.Material, air: AirUniforms) {
     this.items = level.tokens.map((t) => {
       const mesh = new THREE.Mesh(this.geometry, material);
-      const glow = halo(air, "#ff9d45", 0.8);
+      const glow = halo(air, "#ff8a5c", 0.9);
       this.group.add(mesh, glow);
       return { x: t.x, y: t.y, mesh, glow, taken: false, since: 0 };
     });
@@ -186,7 +191,8 @@ export class Tokens {
       it.taken = taken;
       it.since += dt;
       const k = taken ? Math.min(1, it.since / TAKE) : 0;
-      it.mesh.visible = it.glow.visible = k < 1;
+      // a tall screen shows floors he is not on yet: what waits there does not give itself away
+      it.mesh.visible = it.glow.visible = k < 1 && Math.abs(it.y - to.y) < 7.5;
       if (k >= 1) return;
       const bob = still ? 0 : Math.sin(time * 1.7 + i * 2.1) * 0.06;
       // a little hop up, then into his fur

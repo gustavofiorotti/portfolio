@@ -68,6 +68,7 @@ describe("calm and the secret", () => {
     const { eggProgress, EGG_GOAL } = await import("./feelings");
     expect(eggProgress(1)).toBeNull();
     expect(eggProgress(4)).toEqual({ filled: 1, total: 5, done: false });
+    expect(eggProgress(7)).toEqual({ filled: 1, total: 5, done: false }); // still there between steps
     expect(eggProgress(16)).toEqual({ filled: 4, total: 5, done: false });
     expect(eggProgress(EGG_GOAL)).toEqual({ filled: 5, total: 5, done: true });
     expect(eggProgress(21)).toBeNull();
@@ -108,5 +109,26 @@ describe("secret only with clicks in a row", () => {
   it("once hatched, a pause does not take it back", async () => {
     const { nextEggCount, EGG_GOAL } = await import("./feelings");
     expect(nextEggCount(EGG_GOAL, 0, 100).n).toBe(EGG_GOAL + 1);
+  });
+});
+
+describe("what he says to clicks in a row", () => {
+  it("speaks once, and from the first step on there is only the secret's bar", async () => {
+    const { pokeSay } = await import("./feelings");
+    const says = Array.from({ length: 22 }, (_, i) => pokeSay({ n: i + 1, dropped: false }, false)?.what ?? null);
+    expect(says.slice(0, 3)).toEqual(["poke", null, null]);
+    expect(says.slice(3, 20).every((w) => w === "eggStep")).toBe(true);
+    expect(says.slice(20)).toEqual([null, null]);
+    expect(pokeSay({ n: 19, dropped: false }, false)?.egg?.done).toBe(false);
+    expect(pokeSay({ n: 20, dropped: false }, false)?.egg?.done).toBe(true); // "AGORA CHEGA!" and the game, together
+    expect(pokeSay({ n: 1, dropped: false }, true)?.what).toBe("angry");
+  });
+
+  it("swells with each click and lets it go after a pause", async () => {
+    const { rageAt } = await import("./feelings");
+    expect(rageAt(3, 0)).toBe(0);
+    expect(rageAt(12, 0)).toBeGreaterThan(rageAt(8, 0));
+    expect(rageAt(20, 0)).toBe(1);
+    expect(rageAt(20, 2)).toBe(0);
   });
 });

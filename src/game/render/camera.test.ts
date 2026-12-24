@@ -26,6 +26,23 @@ describe("game camera", () => {
     }
   });
 
+  it("keeps him in the picture from a very low place to a very high one, and back, at any speed", () => {
+    for (const aspect of [16 / 9, 844 / 390, 390 / 844]) {
+      for (const speed of [6, 14, 26, -14, -26]) {
+        const rig = newRig();
+        const from = speed > 0 ? -10 : 18;
+        follow(rig, gufi(20, from), FIRST_LEVEL, aspect, 1, DT, true);
+        for (let i = 0; i * DT * Math.abs(speed) < 28; i++) {
+          const y = from + i * DT * speed;
+          // riding something (on his feet) or in the air
+          follow(rig, { ...gufi(20, y, i % 2 === 0), vy: speed }, FIRST_LEVEL, aspect, 1, DT, false);
+          expect(y + 1).toBeLessThan(rig.y + rig.offset + rig.height * 0.4);
+          expect(y).toBeGreaterThan(rig.y + rig.offset - rig.height * 0.45);
+        }
+      }
+    }
+  });
+
   it("cuts on a respawn instead of travelling", () => {
     const rig = newRig();
     follow(rig, gufi(70), FIRST_LEVEL, 16 / 9, 1, DT, true);

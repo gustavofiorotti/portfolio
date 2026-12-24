@@ -7,15 +7,17 @@ import { MAX_GLOW } from "./builder";
  * (builder.ts), so a whole section is one draw call.
  */
 const vertex = /* glsl */ `
-  attribute vec3 aSurface; // glow, shine, wear
+  attribute vec4 aSurface; // glow, shine, wear, and how far inside the ground
   varying vec3 vP, vN, vC, vS;
+  varying float vDeep;
   void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
     vP = w.xyz;
     vN = mat3(modelMatrix) * normal;
     // packed by builder.ts
     vC = color.rgb * color.rgb;
-    vS = aSurface * vec3(${MAX_GLOW.toFixed(1)}, 1.0, 1.0);
+    vDeep = aSurface.w;
+    vS = aSurface.xyz * vec3(${MAX_GLOW.toFixed(1)}, 1.0, 1.0);
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 
@@ -23,6 +25,7 @@ const fragment = /* glsl */ `
   ${AIR}
   uniform vec4 uBall;
   varying vec3 vP, vN, vC, vS;
+  varying float vDeep;
   #ifdef FADES
   uniform float uGone;
   #endif
@@ -30,9 +33,10 @@ const fragment = /* glsl */ `
     #ifdef FADES
     if (grain(gl_FragCoord.xy) < uGone) discard;
     #endif
-    // the front of the ground is nearly black: a quarter of the screen that needs no light worked out
-    if (vP.z > 1.5 && vP.y < uFloor - 1.2) {
-      gl_FragColor = finish(vC * mix(uLow, uHigh, 0.2) * 0.16, 1.0);
+    // inside the ground no light gets: a quarter of the screen that needs none worked out
+    vec3 inside = vec3(0.0116, 0.0144, 0.0168) * mix(uLow, uHigh, 0.2) * 0.16 * sunk(vP);
+    if (vDeep > 0.99) {
+      gl_FragColor = finish(inside, 1.0);
       return;
     }
     vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
@@ -63,7 +67,8 @@ const fragment = /* glsl */ `
     float wet = vS.y * smoothstep(0.3, 0.8, stain.g);
     col += (uHigh * 0.5 * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 2.5) * ao + uKey * pow(max(dot(n, h), 0.0), 40.0) * open * 0.5) * wet;
     col += vC * vS.x;
-    gl_FragColor = finish(through(col, vP), 1.0);
+    float lit = 1.0 - vDeep;
+    gl_FragColor = finish(mix(inside, through(col, vP), vDeep > 0.0 ? lit * lit * (3.0 - 2.0 * lit) : 1.0), 1.0);
   }`;
 
 /** `fades`: dissolves with `uGone` 0..1, which the caller adds to the uniforms. */
@@ -95,7 +100,7 @@ const backdropFragment = /* glsl */ `
     vec3 col = haze(gl_FragCoord.xy / uView);
     float cloud = texture2D(uNoise, vec2(p.x * 0.011 - uTime * 0.004, p.y * 0.02)).g;
     col *= 0.86 + cloud * 0.3;
-    gl_FragColor = finish(col + shafts(p), 1.0);
+    gl_FragColor = finish((col + shafts(p)) * sunk(p), 1.0);
   }`;
 
 /** The empty air behind everything, drawn last and only where nothing else is. */

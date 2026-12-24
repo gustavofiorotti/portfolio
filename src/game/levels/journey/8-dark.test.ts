@@ -60,6 +60,23 @@ describe("the dark behind him", () => {
     expect(p.sim.view.dark!.x).toBeGreaterThan(x);
   });
 
+  it("slams a steel door too tall to be jumped, and shut before the dark gets there", () => {
+    const door = dark.doors![0];
+    expect(door.h).toBeGreaterThan(4);
+    const p = new Pilot(level);
+    let began = 0, shut = 0, came = 0;
+    p.watch = () => {
+      const [{ open }] = p.sim.view.doors;
+      if (open < 1 && !began) began = p.time;
+      if (open === 0 && !shut) shut = p.time;
+      if (shut && !came && !p.sim.view.dark) came = p.time;
+    };
+    ROUTES.dark(p);
+    p.wait(2);
+    expect(shut - began).toBeLessThan(0.3);
+    expect(came).toBeGreaterThan(shut);
+  });
+
   it("ends at a shutter that falls behind him, and there is no way back past it", () => {
     const p = new Pilot(level);
     ROUTES.dark(p);

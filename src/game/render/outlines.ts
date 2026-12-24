@@ -16,6 +16,8 @@ const fragment = /* glsl */ `
     vec2 screen = gl_FragCoord.xy / uView;
     float d = (screen.x - uDark.x) * uDark.y * uDarkWay;
     float gone = smoothstep(1.2, -1.5, d) * uDark.z;
+    // nor on the other side of the steel that keeps it out (air.ts)
+    if (uDarkWall.w > 0.0 && screen.y > uDarkWall.y) gone *= step((screen.x - uDarkWall.x) * uDarkWay, 0.0);
     if (gone < 0.01) discard;
     // uneven, like chalk half rubbed off, and fainter the further back it stood
     float chalk = 0.45 + 0.55 * smoothstep(0.3, 0.7, texture2D(uNoise, vP.xy * 0.35 + vP.z).r);

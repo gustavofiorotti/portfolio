@@ -129,6 +129,15 @@ export function crumbled(s: Stage, out: AudioNode, at: number) {
   for (let i = 0; i < 4; i++) bell(s, out, at + 0.1 + i * vary(0.06, 0.11), vary(320, 720), 0.035, 0.07, WOOD);
 }
 
+/** A board his head goes through: one hard crack, the fibers tearing after it, and the pieces rattling down a moment later. */
+export function burst(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at, freq: 2100, to: 700, q: 0.8, gain: 0.6, attack: 0.001, decay: 0.09 });
+  tone(s, out, { at, freq: 240, to: 88, glide: 0.07, gain: 0.5, attack: 0.001, decay: 0.16 });
+  bell(s, out, at, 310, 0.13, 0.12, WOOD);
+  for (let i = 0; i < 6; i++) hiss(s, out, { at: at + 0.02 + i * vary(0.014, 0.028), freq: vary(1100, 3400), q: 3, gain: vary(0.2, 0.42), attack: 0.001, decay: vary(0.02, 0.05) });
+  for (let i = 0; i < 9; i++) bell(s, out, at + 0.75 + i * vary(0.04, 0.09), vary(360, 980), vary(0.025, 0.06), 0.07, WOOD);
+}
+
 /** Thick glass that lets go: one crack, and then the pieces, high and uneven, on their way down. */
 export function shattered(s: Stage, out: AudioNode, at: number) {
   hiss(s, out, { at, freq: 5200, to: 2400, q: 0.8, gain: 0.34, attack: 0.001, decay: 0.16 });
@@ -159,6 +168,30 @@ export function doorStop(s: Stage, out: AudioNode, at: number, open: boolean) {
   tone(s, out, { at, freq: open ? 150 : 104, to: open ? 80 : 42, glide: 0.1, gain: open ? 0.26 : 0.55, decay: open ? 0.16 : 0.34 });
   hiss(s, out, { at, color: "brown", filter: "lowpass", freq: open ? 700 : 480, gain: open ? 0.4 : 0.8, decay: 0.17 });
   bell(s, out, at, open ? 330 : 172, 0.055, 0.5, METAL);
+}
+
+/** Tons of steel dropped on a stone floor: the blow, the whole plate ringing, and the place answering. */
+export function slam(s: Stage, out: AudioNode, at: number) {
+  tone(s, out, { at, freq: 128, to: 29, glide: 0.2, gain: 1, attack: 0.001, decay: 0.75 });
+  hiss(s, out, { at, color: "brown", filter: "lowpass", freq: 1500, to: 130, gain: 1.4, attack: 0.001, decay: 0.42 });
+  hiss(s, out, { at, freq: 3100, to: 900, q: 0.6, gain: 0.55, attack: 0.001, decay: 0.12 });
+  for (const [freq, gain, life] of [[67, 0.3, 1.9], [113, 0.24, 1.5], [186, 0.15, 1.1]]) bell(s, out, at, freq, gain, life, METAL);
+  // it jumps once in its rail
+  tone(s, out, { at: at + 0.13, freq: 92, to: 38, glide: 0.1, gain: 0.42, attack: 0.001, decay: 0.24 });
+  bell(s, out, at + 0.13, 149, 0.1, 0.6, METAL);
+  hiss(s, out, { at: at + 0.13, freq: 1900, q: 1.2, gain: 0.2, attack: 0.001, decay: 0.07 });
+}
+
+/** Something without a body throws itself at that steel from the other side; `force` 0..1. */
+export function battered(s: Stage, out: AudioNode, at: number, force: number) {
+  // it comes at it: the air before the blow
+  hiss(s, out, { at: Math.max(at - 0.16, s.ctx.currentTime), color: "brown", filter: "lowpass", freq: 160, to: 700, gain: 0.5, attack: 0.14, decay: 0.04 });
+  tone(s, out, { at, freq: 92, to: 34, glide: 0.14, gain: 0.95, attack: 0.002, decay: 0.5 });
+  hiss(s, out, { at, freq: 900, to: 280, q: 0.7, gain: 0.45, attack: 0.002, decay: 0.2 });
+  bell(s, out, at, 71 + force * 9, 0.26, 1.3, METAL);
+  bell(s, out, at + 0.01, 158, 0.11, 0.8, METAL);
+  // the plates rattle in their rivets
+  for (let i = 0; i < 4; i++) hiss(s, out, { at: at + 0.06 + i * vary(0.035, 0.06), freq: vary(1500, 2600), q: 5, gain: 0.16 * force, attack: 0.001, decay: 0.03 });
 }
 
 /** A token lands in a clay bowl: each one a step up, the fuller the bowl the duller. */

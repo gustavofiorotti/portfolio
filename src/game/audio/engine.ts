@@ -1,6 +1,6 @@
 import type { GameView, LevelData } from "../core/types";
 import { SPARK_IN, SPARK_LANDS } from "../render/prowl";
-import { DEAD_TIME } from "../core/tuning";
+import { DARK_BLOWS, DEAD_TIME } from "../core/tuning";
 import { createAmbience } from "./ambience";
 import type { GameCue } from "./index";
 import * as electric from "./electric";
@@ -12,7 +12,7 @@ import { createCrowd } from "./crowd";
 import { deaths } from "./deaths";
 import { createLoops, near, reachOf, sideOf } from "./loops";
 import * as music from "./music";
-import { clamp, Dial, hiss, makeGrit, makeNoise, makeRoom, spot, tone, vary, type Stage } from "./synth";
+import { clamp, Dial, hiss, makeGrit, makeNoise, makeRoom, spot, vary, type Stage } from "./synth";
 import * as voices from "./voices";
 
 /** Loops and ambience follow the game this often; one-shot sounds are never late by a frame. */
@@ -198,10 +198,10 @@ function createRun(desk: Stage, level: LevelData) {
       case "charge": far(e, (o) => electric.charge(s, o, at, e.tall, CHARGE)); break;
       case "zap": far(e, (o) => electric.zap(s, o, at, e.tall), 0.8); break;
       case "crack": far(e, (o) => foley.crack(s, o, at), 2); break;
-      case "crumbled": far(e, (o) => (e.glass ? foley.shattered : foley.crumbled)(s, o, at)); break;
+      case "crumbled": far(e, (o) => (e.glass ? foley.shattered : e.up ? foley.burst : foley.crumbled)(s, o, at)); break;
       case "tick": far(e, (o) => foley.tick(s, o, at, e.hurry), 1, 26); break;
       case "plate": far(e, (o) => foley.plate(s, o, at, e.down), 1, 20); break;
-      case "doorStop": far(e, (o) => foley.doorStop(s, o, at, e.open), 1, 20); break;
+      case "doorStop": far(e, (o) => (e.slams ? foley.slam(s, o, at) : foley.doorStop(s, o, at, e.open)), 1, 20); break;
       case "switch": electric.toggle(s, spot(s, { pan: sideOf(e.x - g.x), gain: 0.85, room: 0.3 }), at, e.on); break;
       case "veil": foley.veil(s, his(1, 0.2), at, e.open); break;
       case "dock": far(e, (o) => foley.dock(s, o, at)); break;
@@ -221,12 +221,8 @@ function createRun(desk: Stage, level: LevelData) {
       case "darkGone":
         // light it cannot put out: it stops as if a door had closed, and nothing is left but his steps
         if (g.dead) break;
-        // and throws itself at the shutter, weaker each time (render/dark-front.ts)
-        for (const [d, k] of [[0, 1], [0.62, 0.7], [1.24, 0.4]]) {
-          const o = spot(s, { pan: -0.35, gain: k, room: 0.8 });
-          tone(s, o, { at: at + d, freq: 92, to: 36, glide: 0.14, gain: 0.9, attack: 0.003, decay: 0.5 });
-          hiss(s, o, { at: at + d, freq: 900, to: 300, q: 0.7, gain: 0.4, attack: 0.002, decay: 0.22 });
-        }
+        // and throws itself at the steel, weaker each time, when the picture does
+        for (const [d, k] of DARK_BLOWS) foley.battered(s, spot(s, { pan: -0.35, gain: k, room: 0.8 }), at + d, k);
         emptyUntil = quietUntil = at + EMPTY;
         aloneAt = at + EMPTY - 1;
         break;

@@ -2,13 +2,13 @@ import { ground, shelf, step, type Stretch } from "./stretch";
 
 const card = (id: string, x: number, w: number, top = 0) => ({ id, x, y: top - 0.3, w, h: 0.3 });
 
-/** The shutter that comes down behind him: the only thing the dark does not go through. */
-const GATE = { x: 137, w: 0.8 };
+/** The steel door that drops behind him, under a wall that goes up to the ceiling: the only thing the dark does not go through. */
+const GATE = { x: 137, w: 1, h: 5 };
 const PAST = GATE.x + GATE.w + 0.1;
 
 /**
  * The lights die behind him, all the way, in one flight. Nothing new to learn here: only what he
- * already knows, without stopping, until the shutter falls between him and it. There is no way back.
+ * already knows, without stopping, until a steel door falls between him and it. There is no way back.
  */
 export const dark: Stretch = {
   width: 146,
@@ -47,7 +47,7 @@ export const dark: Stretch = {
   fans: [{ id: "dark-fan", x: 85, y: -4, w: 7.4, h: 6.4 }],
   // one and only one: a dark that stops and comes back from nowhere is no threat
   chases: [{ id: "dark", triggerX: 9, startX: 2, endX: PAST + 0.4, speed: 4.2 }],
-  doors: [{ id: "door-dark", x: GATE.x, y: 0, w: GATE.w, h: 3.2, shutsPast: PAST }],
+  doors: [{ id: "door-dark", x: GATE.x, y: 0, w: GATE.w, h: GATE.h, shutsPast: PAST }],
   checkpoints: [
     { id: "dark-1", x: 5, y: 0 },
     { id: "dark-2", x: 55, y: 0 },

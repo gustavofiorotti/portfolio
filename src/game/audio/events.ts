@@ -25,10 +25,10 @@ export type GameSound =
   | { kind: "charge"; x: number; y: number; tall: boolean }
   | { kind: "zap"; x: number; y: number; tall: boolean }
   | { kind: "crack"; x: number; y: number }
-  | { kind: "crumbled"; x: number; y: number; glass: boolean }
+  | { kind: "crumbled"; x: number; y: number; glass: boolean; up: boolean }
   | { kind: "tick"; x: number; y: number; hurry: boolean }
   | { kind: "plate"; x: number; y: number; down: boolean }
-  | { kind: "doorStop"; x: number; y: number; open: boolean }
+  | { kind: "doorStop"; x: number; y: number; open: boolean; slams: boolean }
   | { kind: "switch"; x: number; y: number; on: boolean }
   | { kind: "veil"; open: boolean }
   | { kind: "dock"; x: number; y: number }
@@ -141,7 +141,7 @@ export function createListener(level: LevelData) {
       const now = view.crumbles[i], before = was.crumbles[i];
       if (!now || !before) return;
       if (now.shaking && !before.shaking) out.push({ kind: "crack", x: middle(c), y: c.y });
-      if (now.broken && !before.broken) out.push({ kind: "crumbled", x: middle(c), y: c.y, glass: c.look === "glass" });
+      if (now.broken && !before.broken) out.push({ kind: "crumbled", x: middle(c), y: c.y, glass: c.look === "glass", up: now.butted });
     });
 
     level.plates?.forEach((p, i) => {
@@ -153,7 +153,7 @@ export function createListener(level: LevelData) {
     });
     level.doors?.forEach((d, i) => {
       const now = view.doors[i]?.open, before = was.doors[i]?.open;
-      if (now !== before && (now === 0 || now === 1)) out.push({ kind: "doorStop", x: middle(d), y: d.y, open: now === 1 });
+      if (now !== before && (now === 0 || now === 1)) out.push({ kind: "doorStop", x: middle(d), y: d.y, open: now === 1, slams: now === 0 && d.shutsPast !== undefined });
     });
 
     level.switches?.forEach((w, i) => {

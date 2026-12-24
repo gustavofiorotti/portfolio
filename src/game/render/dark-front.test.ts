@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { STEP } from "../core/tuning";
+import { DARK_BLOWS, STEP } from "../core/tuning";
 import { JOURNEY } from "../levels/journey";
 import { DarkFront } from "./dark-front";
 
@@ -35,4 +35,23 @@ it("leaves nothing behind when he is sent back", () => {
   front.follow({ x: 5, dir: 1 }, 5, STEP, false);
   front.follow(null, 0, STEP, true);
   expect(front.power).toBe(0);
+});
+
+it("hits the steel when the sound says, all of it up against it, and takes a run in between", () => {
+  const front = new DarkFront();
+  for (let x = 0; x < 20; x += 0.065) front.follow({ x, dir: 1 }, x, STEP, false);
+  const stood = front.x;
+  const blows: { at: number; force: number; x: number }[] = [];
+  let back = Infinity;
+  for (let i = 1; i * STEP < 2.2; i++) {
+    front.follow(null, 0, STEP, false);
+    if (front.blow) blows.push({ at: i * STEP, force: front.blow, x: front.x });
+    else if (blows.length === 1) back = Math.min(back, front.x);
+  }
+  expect(blows.map((b) => b.force)).toEqual(DARK_BLOWS.map(([, force]) => force));
+  blows.forEach((b, i) => {
+    expect(b.at).toBeCloseTo(DARK_BLOWS[i][0], 1);
+    expect(b.x).toBeGreaterThan(stood + 3);
+  });
+  expect(back).toBeLessThan(stood);
 });

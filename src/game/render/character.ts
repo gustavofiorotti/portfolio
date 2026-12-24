@@ -308,6 +308,13 @@ export class Character {
     this.heart.y = this.group.position.y + (DRAWN / 2) * this.scale * size.h;
   }
 
+  /** Hung in the air by his middle, after `flatten`, and turned every way: leaned to a side, over himself, and round. */
+  hover(x: number, y: number, z: number, lean: number, pitch: number, turn: number) {
+    this.heart.set(x, y, z);
+    this.group.rotation.set(pitch, turn, -lean);
+    this.group.position.set(0, -(DRAWN / 2) * this.group.scale.y, 0).applyEuler(this.group.rotation).add(this.heart);
+  }
+
   /** Fur on end, the current running through it, and how much of it has burnt, 0..1. */
   bristle(k: number, charge: number, burn = 0) {
     this.own.uLength.value = LENGTH * (1 + k * 0.9);

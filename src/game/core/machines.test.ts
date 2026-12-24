@@ -26,7 +26,7 @@ describe("crumbling floor", () => {
     expect(sim.view.crumbles[0].shaking).toBe(true);
     expect(sim.view.gufi.y).toBe(0);
     run(sim, NO_INPUT, 0.6);
-    expect(sim.view.crumbles[0]).toMatchObject({ shaking: false });
+    expect(sim.view.crumbles[0]).toMatchObject({ shaking: false, broken: true, butted: false });
     expect(sim.view.crumbles[0].y).toBeLessThan(-0.5);
     expect(sim.view.gufi.y).toBeLessThan(-0.5);
     run(sim, NO_INPUT, 4);
@@ -355,9 +355,9 @@ describe("what gives way", () => {
       high = Math.max(high, sim.view.gufi.y);
     }
     expect(high).toBeGreaterThan(1.05);
-    expect(sim.view.crumbles[0].broken).toBe(true);
+    expect(sim.view.crumbles[0]).toMatchObject({ broken: true, butted: true });
     run(sim, NO_INPUT, 4);
-    expect(sim.view.crumbles[0]).toMatchObject({ broken: false, y: 1 });
+    expect(sim.view.crumbles[0]).toMatchObject({ broken: false, butted: false, y: 1 });
   });
   it("brittle glass does not hold him, not even for a jump pressed as he lands, and never comes back", () => {
     const sim = createSim(flat({ crumbles: [{ ...card, look: "glass", brittle: true }], start: { x: 0, y: 3 } }));

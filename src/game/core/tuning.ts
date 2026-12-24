@@ -50,13 +50,16 @@ export const TOKEN_REACH = 0.75;
 export const HAPPY_TIME = 0.8;
 export const CRUMBLE_SHAKE = 0.45;
 export const CRUMBLE_BACK = 3;
-/** Through a card with his head: what is left of his speed, and how fast the card flies up. */
+/** Through a card with his head: what is left of his speed. */
 export const CRUMBLE_BUTT = 0.97;
-export const CRUMBLE_FLIES = 4;
 /** What a pane of glass that breaks under him leaves of his fall. */
 export const GLASS_KEEPS = 0.35;
 export const ROLLER_FLOOR = 5; // how far over its floor he still counts as in its way
 export const DOOR_TIME = 0.6;
+/** The one that shuts behind him is not lowered: it drops. */
+export const SLAM_TIME = 0.24;
+/** When the dark hits it, in seconds since it was shut out, and how hard: the picture and the sound share them. */
+export const DARK_BLOWS = [[0.08, 1], [0.72, 0.8], [1.36, 0.6], [1.94, 0.35]] as const;
 /** How long he waits by an `opensNear` door before someone opens it. */
 export const HELP_TIME = 1.5;
 /** How far onto a plate something has to be to hold it down. */

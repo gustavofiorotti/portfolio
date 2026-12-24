@@ -1,7 +1,7 @@
 import { DEAD_TIME } from "../core/tuning";
 import type { Fate, GameView, LevelData } from "../core/types";
 import type { Chalked } from "./chalk";
-import { sheetAt, type Sheet } from "./paper";
+import { leafAt, type Leaf } from "./leaf";
 
 export type Dying = {
   /** Added to where the game left him, meters. */
@@ -20,8 +20,8 @@ export type Dying = {
   smoke: number;
   /** Pressed into a sheet: how big it is each way. Null: a ball, as always. */
   sheet: { w: number; h: number; d: number } | null;
-  /** What is left of him once it lets go: a sheet of paper, from the floor he was on. He is no longer there. */
-  paper: Sheet | null;
+  /** Once it lets go: how he goes off, thin as he is, from the floor he was on. */
+  leaf: Leaf | null;
   /** The dark has drawn him over in chalk, and how much of his colour it has taken, 0..1. */
   chalk: Chalked | null;
   drained: number;
@@ -86,7 +86,7 @@ const RUBS = [1.75, 2.75] as const;
  */
 export function dying(fate: Fate, t: number, speed: number, facing: number, calm: boolean, pressed = newPress(0), y = pressed.floor): Dying {
   const shut = DEAD_TIME[fate] - SHUT_FOR;
-  const d: Dying = { x: 0, y: 0, tall: 1, lean: 0, eyes: 1, up: 0, bristle: 0, charge: 0, burn: 0, smoke: 0, sheet: null, paper: null, chalk: null, drained: 0, gone: false, shut: smooth(shut - CLOSING[fate], shut, t) };
+  const d: Dying = { x: 0, y: 0, tall: 1, lean: 0, eyes: 1, up: 0, bristle: 0, charge: 0, burn: 0, smoke: 0, sheet: null, leaf: null, chalk: null, drained: 0, gone: false, shut: smooth(shut - CLOSING[fate], shut, t) };
   if (calm) return d;
   if (fate === "fall") {
     // nothing stops him: on he goes, turning over, looking up at where he was
@@ -114,9 +114,11 @@ export function dying(fate: Fate, t: number, speed: number, facing: number, calm
     d.eyes = mix(1.25, 1 - smooth(landed + 0.12, landed + 0.4, t), 1 - held);
   } else if (fate === "crush" || fate === "box") {
     if (pressed.free > 0) {
-      const s = sheetAt(pressed.free, facing, fate === "box" ? OUT : 0);
-      d.paper = { ...s, y: s.y + pressed.floor - y };
-      d.gone = true;
+      const l = leafAt(pressed.free, facing, fate === "box" ? OUT : 0);
+      d.leaf = { ...l, y: l.y + pressed.floor - y };
+      // from flat on the floor to as thin the other way, with his face to us
+      d.sheet = { w: mix(1.55, 1.12, l.up), h: mix(pressed.low, 1.12, l.up), d: mix(1.25, 0.06, l.up) };
+      d.eyes = l.up * l.lids;
     } else {
       d.sheet = { w: mix(1.55, 1, pressed.low), h: pressed.low, d: mix(1.25, 1, pressed.low) };
       d.y = (pressed.floor - y) * (1 - pressed.low);

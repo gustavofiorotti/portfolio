@@ -6,7 +6,7 @@ import type { Chase, Door, Fan, GameView, LevelData, Rect, Roller } from "./type
 /** What the level does by itself: floors that give way, doors on plates, rolling things, the dark. */
 export type Machines = {
   /** Seconds since something stepped on it; null while it is at rest. */
-  crumbles: { since: number | null; y: number; vy: number }[];
+  crumbles: { since: number | null; y: number; vy: number; butted: boolean }[];
   doors: number[];
   /** Seconds Gufi has been waiting by each `opensNear` door; past HELP_TIME it stays open. */
   waited: number[];
@@ -37,7 +37,7 @@ export type Machines = {
 export const createMachines = (level: LevelData, circuits: Iterable<string> = [], shattered = new Set<number>()): Machines => {
   const on = new Set(circuits);
   return {
-  crumbles: level.crumbles.map((c) => ({ since: null, y: c.y, vy: 0 })),
+  crumbles: level.crumbles.map((c) => ({ since: null, y: c.y, vy: 0, butted: false })),
   doors: level.doors.map((d) => (d.shutsPast === undefined ? 0 : 1)),
   waited: level.doors.map(() => 0),
   plates: level.plates.map(() => 0),
@@ -70,9 +70,9 @@ export function startFrom(level: LevelData, m: Machines, at: { x: number; y: num
 const doorRect = (d: Door, open: number): Rect => ({ x: d.x, y: d.y + open * (d.sinks ? -d.h : d.h), w: d.w, h: d.h });
 const firm = (c: Machines["crumbles"][number]) => c.since === null || c.since < T.CRUMBLE_SHAKE;
 
-/** Breaks one there and then: under him, or against his head (`up`), which sends the card flying. */
+/** Breaks one there and then: under him, or against his head (`up`), which sends its pieces up. */
 export function shatter(m: Machines, i: number, up = false) {
-  Object.assign(m.crumbles[i], { since: T.CRUMBLE_SHAKE, vy: up ? T.CRUMBLE_FLIES : 0 });
+  Object.assign(m.crumbles[i], { since: T.CRUMBLE_SHAKE, butted: up });
 }
 /** Those still whole, by their place in the level. */
 export const wholeCrumbles = (level: LevelData, m: Machines) => level.crumbles.flatMap((c, i) => (!m.shattered.has(i) && firm(m.crumbles[i]) ? [{ c, i }] : []));
@@ -108,7 +108,7 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
     s.vy -= T.GRAVITY * T.STEP;
     s.y += s.vy * T.STEP;
     if (s.since > T.CRUMBLE_SHAKE + T.CRUMBLE_BACK && !movers.some((r) => overlaps(r, c))) {
-      Object.assign(s, { since: null, y: c.y, vy: 0 });
+      Object.assign(s, { since: null, y: c.y, vy: 0, butted: false });
     }
   });
 
@@ -123,7 +123,7 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
     }
     if (d.shutsPast !== undefined && movers[0].x > d.shutsPast) m.shut.add(i);
     const held = (d.shutsPast !== undefined && !m.shut.has(i)) || m.waited[i] >= T.HELP_TIME || level.plates.some((p, k) => p.door === d.id && m.plates[k] > 0);
-    const next = Math.max(0, Math.min(1, m.doors[i] + ((held ? 1 : -1) * T.STEP) / T.DOOR_TIME));
+    const next = Math.max(0, Math.min(1, m.doors[i] + ((held ? 1 : -1) * T.STEP) / (d.shutsPast !== undefined && !held ? T.SLAM_TIME : T.DOOR_TIME)));
     // coming down, it waits for whoever is under it
     if (next < m.doors[i] && movers.some((r) => overlaps(r, doorRect(d, next)))) return;
     m.doors[i] = next;
@@ -236,7 +236,7 @@ export const beyondChase = (c: Chase, at: { x: number; y: number }) => onFloor(c
 export function publishMachines(level: LevelData, m: Machines, view: GameView, body: Rect) {
   view.crumbles = level.crumbles.map((c, i) => {
     const s = m.crumbles[i];
-    return { id: c.id, y: s.y, shaking: s.since !== null && firm(s), broken: m.shattered.has(i) || !firm(s) };
+    return { id: c.id, y: s.y, shaking: s.since !== null && firm(s), broken: m.shattered.has(i) || !firm(s), butted: s.butted };
   });
   view.doors = level.doors.map((d, i) => ({ id: d.id, open: m.doors[i] }));
   view.plates = level.plates.map((p, i) => ({ id: p.id, down: m.plates[i] > 0, ...(p.holds && { left: m.plates[i] / p.holds }) }));

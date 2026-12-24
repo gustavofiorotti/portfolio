@@ -2,13 +2,14 @@ import type { Fate } from "../core/types";
 import { bell, hiss, tone, vary, WOOD, type Stage } from "./synth";
 import { say } from "./voices";
 
-/** A sheet of paper peels off the floor and goes off swinging, further and further down. */
-function paper(s: Stage, out: AudioNode, at: number) {
-  hiss(s, out, { at, freq: 900, to: 3900, q: 1.3, gain: 0.34, attack: 0.14, decay: 0.1 });
-  for (const [d, g] of [[0.42, 0.2], [0.85, 0.18], [1.28, 0.14], [1.7, 0.09], [2.1, 0.05]]) {
-    hiss(s, out, { at: at + d, color: "pink", freq: 850, to: 2100, q: 0.8, gain: g, attack: 0.13, decay: 0.22 });
-    hiss(s, out, { at: at + d + 0.1, color: "crackle", filter: "highpass", freq: 2600, gain: g * 1.5, attack: 0.03, decay: 0.1 });
-  }
+/** Thin as he is, he comes off the floor and goes away on the air, one soft swing after another, further and further down. */
+function leaf(s: Stage, out: AudioNode, at: number) {
+  hiss(s, out, { at, color: "pink", freq: 420, to: 1300, q: 0.8, gain: 0.26, attack: 0.16, decay: 0.16 });
+  [[0.5, 0.24], [1.12, 0.2], [1.74, 0.12], [2.3, 0.06]].forEach(([d, g], i) => {
+    hiss(s, out, { at: at + d, color: "pink", freq: 560 - i * 60, to: 1150 - i * 130, q: 0.7, gain: g, attack: 0.2, decay: 0.34 });
+    // his voice, surprised, a little lower each time
+    if (i < 3) say(s, out, { at: at + d + 0.06, from: 620 - i * 90, top: 700 - i * 90, to: 480 - i * 80, len: 0.26, gain: 0.07 - i * 0.02, mouth: 900 });
+  });
 }
 
 /** Each way to go sounds like itself; the times are the picture's (render/dying.ts). */
@@ -45,7 +46,7 @@ export const deaths: Record<Fate, (s: Stage, out: AudioNode, at: number) => void
     hiss(s, out, { at: at + held + 0.36, color: "crackle", freq: 2300, gain: 0.9, attack: 0.02, decay: 0.12 });
     say(s, out, { at: at + held + 0.48, from: 330, top: 320, to: 170, len: 0.36, gain: 0.09, mouth: 520 });
   },
-  /** Under the roller: a squeak pressed out of him, everything in him giving way, and then he is paper. */
+  /** Under the roller: a squeak pressed out of him, everything in him giving way, and then he is as light as a leaf. */
   crush(s, out, at) {
     say(s, out, { at, from: 760, top: 1500, to: 1250, len: 0.24, gain: 0.36, mouth: 1500, open: 0.5 });
     tone(s, out, { at: at + 0.05, freq: 74, to: 38, glide: 0.4, gain: 0.7, attack: 0.06, decay: 0.5 });
@@ -57,14 +58,14 @@ export const deaths: Record<Fate, (s: Stage, out: AudioNode, at: number) => void
     }
     // what air he had left
     hiss(s, out, { at: at + 0.24, freq: 2600, to: 700, q: 2, gain: 0.13, attack: 0.03, decay: 0.32 });
-    paper(s, out, at + 0.5);
+    leaf(s, out, at + 0.5);
   },
-  /** Under a box: the thud of all its weight, a squeak cut short, and the sheet that gets out from under it. */
+  /** Under a box: the thud of all its weight, a squeak cut short, and what gets out from under it, thin. */
   box(s, out, at) {
     tone(s, out, { at, freq: 96, to: 34, glide: 0.16, gain: 0.9, attack: 0.003, decay: 0.42 });
     hiss(s, out, { at, color: "brown", filter: "lowpass", freq: 700, to: 140, gain: 1.1, attack: 0.002, decay: 0.28 });
     say(s, out, { at: at + 0.01, from: 900, top: 1400, to: 700, len: 0.13, gain: 0.34, mouth: 1500, open: 0.4 });
-    paper(s, out, at + 0.75);
+    leaf(s, out, at + 0.75);
   },
   /** Taken by the dark: a breath held, a heart that slows down, and nothing. */
   dark(s, out, at) {

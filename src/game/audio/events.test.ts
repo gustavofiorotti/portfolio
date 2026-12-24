@@ -53,6 +53,16 @@ describe("what the game sounds like", () => {
     expect(of(heard, "land")[0].speed).toBeGreaterThan(5);
   });
 
+  it("tells a card his head went through from one that gave way under him, and a door that slams from one that closes", () => {
+    const card = { id: "c", x: -1, y: 1, w: 2, h: 0.3 };
+    const butted = of(listenTo(level({ crumbles: [card], start: { x: 0, y: 0 } }), 1, (t) => ({ jump: t < 0.4 })), "crumbled");
+    expect(butted).toMatchObject([{ up: true }]);
+    const trodden = of(listenTo(level({ crumbles: [card], start: { x: 0, y: 1.3 } }), 1, () => ({})), "crumbled");
+    expect(trodden).toMatchObject([{ up: false }]);
+    const doors = [{ id: "d", x: 3, y: 0, w: 0.5, h: 5, shutsPast: 3.6 }];
+    expect(of(listenTo(level({ doors }), 3, () => ({ right: true })), "doorStop")).toMatchObject([{ open: false, slams: true }]);
+  });
+
   it("hears the shortest tap", () => {
     expect(of(listenTo(level(), 2, (t) => ({ jump: t > 0.5 && t < 0.52 })), "jump")).toHaveLength(1);
   });

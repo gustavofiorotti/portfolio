@@ -163,8 +163,8 @@ export type GameView = {
   tokens: { id: string; taken: boolean }[];
   /** Same order and ids as `LevelData.hazards`; a pit is always active. */
   hazards: { id: string; active: boolean }[];
-  /** `y` is where it is now; `shaking` just before it falls; `broken`: from then until it is back. Same order as `LevelData.crumbles`. */
-  crumbles: { id: string; y: number; shaking: boolean; broken: boolean }[];
+  /** `y` is where it is now; `shaking` just before it falls; `broken`: from then until it is back; `butted`: by his head, from below. Same order as `LevelData.crumbles`. */
+  crumbles: { id: string; y: number; shaking: boolean; broken: boolean; butted: boolean }[];
   /** 0 = closed, 1 = all the way up. Same order as `LevelData.doors`. */
   doors: { id: string; open: number }[];
   /** Same order as `LevelData.plates`. */

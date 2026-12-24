@@ -4,6 +4,7 @@ import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
 import { Pane } from "./glass";
 import { Rebirth } from "./rebirth";
+import { Splinters } from "./splinters";
 import { plated } from "./scenery/panels";
 import type { Puffs } from "./particles";
 import { halo } from "./props";
@@ -36,7 +37,10 @@ function glassTop(b: Builder, w: number, h: number) {
 export class Crumbles {
   readonly group = new THREE.Group();
   private readonly items;
-  constructor(level: LevelData, world: THREE.Material) {
+  private readonly splinters: Splinters;
+  constructor(private readonly level: LevelData, world: THREE.Material) {
+    this.splinters = new Splinters(level, world);
+    this.group.add(this.splinters.group);
     this.items = level.crumbles.map((c, n) => {
       const rnd = random(300 + n * 17);
       const b = new Builder();
@@ -69,8 +73,12 @@ export class Crumbles {
       it.broken = b.broken;
       if (now && !it.pane && !still) puffs.dust(time, it.x + it.w / 2, it.y + it.h / 2, 0.9);
       if (it.pane) {
-        it.pane.draw(b.broken, now && !still, time, dt, puffs);
+        it.pane.draw(b.broken, now && !still, b.butted, time, dt, puffs);
         it.mesh.visible = !b.broken;
+      } else {
+        // trodden on, it drops as it is; from below, nothing whole is left to fall
+        it.mesh.visible = !(b.broken && b.butted);
+        if (now && b.butted && !still) this.splinters.burst(i, this.level.crumbles[i], next.gufi.x);
       }
       // back in its place it does not travel up: it grows in there again
       if (b.y > a.y + 0.5) it.back.begin();
@@ -85,8 +93,10 @@ export class Crumbles {
         puffs.dust(time, it.x + ((time * 7.3) % 1) * it.w, it.y - 0.15, 0.12);
       }
     });
+    this.splinters.draw((i) => !next.crumbles[i]?.broken, cut, dt);
   }
   dispose() {
+    this.splinters.dispose();
     for (const it of this.items) {
       it.mesh.geometry.dispose();
       it.pane?.dispose();
@@ -117,8 +127,6 @@ const wireFragment = /* glsl */ `
     gl_FragColor = finish(mix(cold, vec3(2.6, 1.35, 0.42), on) + vec3(1.6, 1.2, 0.8) * head, 1.0);
   }`;
 
-/** How much of a door he leans on is left undrawn on his side: his fur is wider than his body. */
-const LEANS = 0.2;
 const BULB = 0.7; // meters between bulbs
 
 /**
@@ -129,23 +137,17 @@ const BULB = 0.7; // meters between bulbs
 export class Doors {
   readonly group = new THREE.Group();
   readonly lamps: { position: THREE.Vector3; power: number }[] = [];
-  /** Something just hit the door that is shut for good, this hard. */
-  struck = 0;
   private readonly doors;
   private readonly plates;
   private readonly junk: { dispose(): void }[] = [];
 
   constructor(level: LevelData, world: THREE.Material, air: AirUniforms) {
-    this.doors = level.doors.map((door) => {
-      // the one that shuts behind him he can lean on afterwards: drawn slimmer than it is, and no
-      // further to the front than he is, or it would stand before half of him
-      const slim = door.shutsPast !== undefined;
-      const d = slim ? { ...door, w: door.w - LEANS } : door;
-      const [deep, z] = slim ? [1.9, -0.75] : [2.5, -0.35];
+    this.doors = level.doors.flatMap((d, at) => {
+      if (d.shutsPast !== undefined) return []; // steel, and to the ceiling: gate.ts
       const b = new Builder();
       const slats = Math.max(4, Math.round(d.h / 0.32));
-      for (let i = 0; i < slats; i++) b.slab(d.w, d.h / slats - 0.025, deep, 0.04, { color: i % 2 ? "#6b7276" : "#5c6367", shine: 0.6, wear: 0.9 }, { x: d.w / 2, y: (i + 0.5) * (d.h / slats), z });
-      b.block(-0.03, 0, z, d.w + 0.06, 0.12, deep + 0.1, BRASS);
+      for (let i = 0; i < slats; i++) b.slab(d.w, d.h / slats - 0.025, 2.5, 0.04, { color: i % 2 ? "#6b7276" : "#5c6367", shine: 0.6, wear: 0.9 }, { x: d.w / 2, y: (i + 0.5) * (d.h / slats), z: -0.35 });
+      b.block(-0.03, 0, -0.35, d.w + 0.06, 0.12, 2.6, BRASS);
       const leaf = new THREE.Mesh(b.build(), world);
       leaf.layers.enable(CASTS);
       leaf.position.set(d.x, d.y, 0);
@@ -166,7 +168,7 @@ export class Doors {
       frame.layers.enable(CASTS);
       this.group.add(leaf, frame);
       this.junk.push(leaf.geometry, frame.geometry);
-      return { leaf, y: d.y, h: d.sinks ? -d.h : d.h, knock: spring(0), shove: spring(0), x: d.x, shuts: d.shutsPast !== undefined, was: 0 };
+      return [{ at, leaf, y: d.y, h: d.sinks ? -d.h : d.h, knock: spring(0), was: 0 }];
     });
 
     this.plates = level.plates.map((p) => {
@@ -261,22 +263,15 @@ export class Doors {
   }
 
   draw(prev: GameView, next: GameView, alpha: number, cut: boolean, time: number, dt: number, puffs: Puffs, still: boolean) {
-    this.doors.forEach((d, i) => {
-      const b = next.doors[i];
+    this.doors.forEach((d) => {
+      const b = next.doors[d.at];
       if (!b) return;
-      const open = lerp(cut ? b.open : (prev.doors[i]?.open ?? b.open), b.open, alpha);
+      const open = lerp(cut ? b.open : (prev.doors[d.at]?.open ?? b.open), b.open, alpha);
       // a heavy thing: it rattles as it starts and thuds when it is home
       if ((open <= 0 && d.was > 0) || (open >= 1 && d.was < 1)) {
         d.knock.velocity += open <= 0 ? -1.1 : 0.7;
         if (open <= 0 && !cut && !still) puffs.dust(time, d.leaf.position.x + 0.2, d.y, 0.7);
       }
-      if (d.shuts && this.struck && b.open === 0) {
-        d.shove.velocity += this.struck * 2.6;
-        puffs.dust(time, d.x + 0.7, d.y, this.struck * 0.8);
-        puffs.dust(time, d.x + 0.6, d.y + d.h, this.struck * 0.5);
-      }
-      pull(d.shove, 0, 420, 11, dt);
-      d.leaf.position.x = d.x + d.shove.value;
       const moving = open !== d.was && !still;
       d.was = open;
       pull(d.knock, 0, 300, 14, dt);

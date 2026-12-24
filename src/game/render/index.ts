@@ -24,11 +24,11 @@ import { frightened, movePose, newPose } from "./gufi-motion";
 import { Ember } from "./ember";
 import { entrance } from "./camera";
 import { FarBobby } from "./far-bobby";
+import { Gate } from "./gate";
 import { Keepsakes } from "./keepsakes";
 import { Fans, Lifts } from "./machines";
 import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
-import { Paper } from "./paper";
 import { outlineMaterial } from "./outlines";
 import { Puffs, motes } from "./particles";
 import { halo, Boxes, Meal, Tokens } from "./props";
@@ -92,6 +92,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const sparks = new Sparks(level, world, air);
   const crumbles = new Crumbles(level, world);
   const doors = new Doors(level, world, air);
+  const gate = Gate.in(level) ? new Gate(level, world) : null;
   const rollers = new Rollers(level, world);
   const fans = new Fans(level, world, air);
   const lifts = new Lifts(level, world);
@@ -113,11 +114,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3, bends: q.light ? 3 : undefined });
   const keepsakes = new Keepsakes(level, air);
   const ember = new Ember(air);
-  const paper = new Paper(air);
   const drawing = new Chalk(air);
   const farBobby = new FarBobby(level, bobby, air);
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, ember.group, paper.mesh, drawing.mesh, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, ember.group, ...(gate ? [gate.group] : []), drawing.mesh, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -401,10 +401,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (last) gufi.pose(g.x + last.x, g.y + last.y, 0, last.tall, pose.yaw * 0.7, last.lean, 0, g.fate === "fall" && !still ? 1.5 : 0);
       else gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift + glad, (pose.tall.value + breath) * scare.tall, pose.yaw, pose.lean.value + scare.lean + leans, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
       if (last?.sheet) gufi.flatten(last.sheet);
+      if (last?.leaf) gufi.hover(g.x + last.leaf.x, g.y + last.leaf.y, last.leaf.z, last.leaf.lean, last.leaf.pitch, last.leaf.turn);
       gufi.bristle(last?.bristle ?? 0, charge, last?.burn ?? 0);
       gufi.drain(last?.drained ?? 0);
       gufi.group.visible = !last?.gone;
-      paper.draw(last?.paper ?? null, g.x, g.y);
       drawing.draw(last?.chalk ?? null, gufi.center, next.dark?.dir ?? 1);
       if (last && last.smoke > 0) puffs.smoke(time, gufi.center.x, gufi.center.y + 0.3, last.smoke * dt * 34);
       jolt.visible = charge > 0;
@@ -478,6 +478,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (arriving?.light) entered = g.x;
       else if (cut) entered = null;
       if (entered !== null) view.x += entrance(view, camera.aspect, g.x - entered);
+      if (gate && !still) {
+        view.x -= gate.linger(dark.held, view.x, (view.height * camera.aspect) / 2, g.x, dt);
+        view.y += Math.sin(time * 83) * 0.075 * gate.shake ** 2;
+      }
       aim(camera, view, time, still);
       if (q.light) {
         const reach = (view.height * camera.aspect) / 2;
@@ -515,12 +519,15 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         // it does not stop at him: on it goes, over him, for as long as he is in there
         const over = g.dead && g.fate === "dark" && next.dark ? next.dark.dir * 9 * (1 - Math.exp(-g.deadFor * 0.9)) : 0;
         dark.follow(next.dark, front + over, dt, cut);
-        doors.struck = still ? 0 : dark.blow;
       }
       const across = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
       front3.set(dark.x, view.y + view.offset, 0).project(camera);
       air.uDark.value.set((front3.x + 1) / 2, across, dark.power, view.x - across / 2);
       air.uDarkWay.value = dark.way;
+      if (gate) {
+        gate.draw(from, next, alpha, cut, dark.blow, time, dt, puffs, still);
+        gate.hold(air, camera, still ? 0 : dark.leak, back === null);
+      }
       scenery.outlines.visible = dark.power > 0.01;
       air.uCookie.value = cookie.follow(view.x);
       moodAt(level.sections, view.x, mood, view.y);
@@ -555,7 +562,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, ember, paper, drawing, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, ember, ...(gate ? [gate] : []), drawing, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

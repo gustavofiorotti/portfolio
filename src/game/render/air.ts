@@ -35,6 +35,8 @@ export function airUniforms(cookie: Cookie, noise: THREE.Texture, shadow: THREE.
     uDark: { value: new THREE.Vector4(0, 1, 0, 0) },
     /** Which way it runs: 1 = comes from the left. */
     uDarkWay: { value: 1 },
+    /** What it cannot pass: across the screen (0..1), how high up its lower edge is, how much gets through; w: 0 = there is none, 1 = open, 2 = shut, and nothing is afraid on this side any more. */
+    uDarkWall: { value: new THREE.Vector4(0, 0, 0, 0) },
     /** 0..1: the picture going to white, for the one cut there is. */
     uWhite: { value: 0 },
   };
@@ -158,7 +160,7 @@ export const AIR = /* glsl */ `
     return (mix(col, haze(screen), fog) + shafts(p)) * sunk(p);
   }
 
-  uniform vec4 uDark;
+  uniform vec4 uDark, uDarkWall;
   uniform float uDarkWay, uWhite;
   // what is left of the light at this pixel: nothing behind the front, a torn, crawling edge, and a
   // stretch ahead of it where the light already falters
@@ -174,7 +176,13 @@ export const AIR = /* glsl */ `
     float falter = 1.0 - 0.38 * exp(-max(d, 0.0) * 0.4) * step(0.5, fract(sin(floor(uTime * 13.0) * 12.9898) * 43758.5453));
     // and the lights ahead of it already fail
     float fear = 1.0 - 0.45 * exp(-max(d, 0.0) * 0.09);
-    return mix(1.0, mix(0.012, 1.0, k * k) * falter * fear, uDark.z);
+    float left = mix(1.0, mix(0.012, 1.0, k * k) * falter * fear, uDark.z);
+    if (uDarkWall.w <= 0.0) return left;
+    float safe = mix(1.0, mix(falter * fear, 1.0, uDarkWall.w - 1.0), uDark.z);
+    // on the other side of the steel there is none of it, but for what a blow squeezes through along its edge
+    float past = (screen.x - uDarkWall.x) * uDark.y * uDarkWay;
+    float seep = uDarkWall.z * max(0.0, fine * 3.4 - 1.5);
+    return mix(left, safe, smoothstep(seep, seep + 0.12, past) * step(uDarkWall.y, screen.y));
   }
 
   vec4 finishAt(vec3 col, float alpha, float power) {

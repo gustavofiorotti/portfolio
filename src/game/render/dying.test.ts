@@ -26,7 +26,7 @@ describe("how he goes", () => {
     expect(at(1.7).y).toBeCloseTo(0);
   });
 
-  it("goes flat as the roller comes over him, and is a sheet of paper that goes down past the floor, in front of it", () => {
+  it("goes flat as the roller comes over him, and goes off thin, like a leaf: himself, swinging down past the floor, in front of it", () => {
     const p = newPress(0);
     const heights: number[] = [];
     for (let x = 0.75; x > -1; x -= 3.4 / 60) {
@@ -37,15 +37,23 @@ describe("how he goes", () => {
     expect(heights[0]).toBeGreaterThan(0.8);
     expect(Math.min(...heights)).toBeLessThan(0.12);
     const at = (free: number) => dying("crush", 1, 0, 1, false, { ...p, free });
-    expect(at(0.01)).toMatchObject({ gone: true, sheet: null });
-    expect(at(0.01).paper!.y).toBeLessThan(0.1);
-    expect(at(0.8).paper!.y).toBeGreaterThan(0.7);
-    for (let u = 0.02; u < 2.9; u += 0.02) if (at(u).paper!.y < 0) expect(at(u).paper!.z).toBeGreaterThan(2.4);
+    // it is still him that is drawn: flat on the floor, and then with his face to us
+    expect(at(0.01).gone).toBe(false);
+    expect(at(0.01).leaf!.y).toBeLessThan(0.1);
+    expect(at(0.01).sheet!.h).toBeLessThan(0.15);
+    expect(at(0.8).leaf!.y).toBeGreaterThan(0.7);
+    expect(at(0.8).sheet).toMatchObject({ w: 1.12, h: 1.12 });
+    expect(at(0.8).sheet!.d).toBeLessThan(0.1);
+    expect(at(0.8).eyes).toBe(1);
+    for (let u = 0.02; u < 2.9; u += 0.02) if (at(u).leaf!.y < 0) expect(at(u).leaf!.z).toBeGreaterThan(2.4);
+    // to one side and to the other
+    const sides = Array.from({ length: 24 }, (_, i) => Math.sign(Math.round(at(0.7 + i * 0.07).leaf!.x * 4))).filter(Boolean);
+    expect(sides.filter((s, i) => i && s !== sides[i - 1]).length).toBeGreaterThanOrEqual(2);
     // under the floor before the black shuts
-    expect(at(2.3).paper!.y).toBeLessThan(-2);
+    expect(at(2.3).leaf!.y).toBeLessThan(-2);
   });
 
-  it("lies flat under a box for a moment before the sheet gets out from under it", () => {
+  it("lies flat under a box for a moment before he gets out from under it", () => {
     const level = { ...JOURNEY, boxes: [{ id: "b", x: -0.6, y: 2, w: 1.2, h: 1.2 }] };
     const p = newPress(0);
     const under = (y: number) => pressBox(p, { ...view, gufi: { ...view.gufi, x: 0, y: 0, dead: true, fate: "box" }, boxes: [{ id: "b", x: -0.6, y }] }, level, 1 / 60);
@@ -55,7 +63,7 @@ describe("how he goes", () => {
     expect(p.low).toBeLessThan(0.1);
     expect(p.free).toBe(0);
     for (let i = 0; i < 40; i++) under(0);
-    expect(dying("box", 0.8, 0, 1, false, p).paper!.z).toBeGreaterThan(0.5);
+    expect(dying("box", 0.8, 0, 1, false, p).leaf!.z).toBeGreaterThan(0.5);
   });
 
   it("is drawn over in chalk by the dark, colour first, and rubbed out", () => {
@@ -66,6 +74,6 @@ describe("how he goes", () => {
   });
 
   it("only goes black with reduced motion", () => {
-    for (const fate of FATES) expect(dying(fate, 0.5, 8, 1, true)).toMatchObject({ x: 0, y: 0, tall: 1, bristle: 0, charge: 0, burn: 0, sheet: null, paper: null, chalk: null, gone: false });
+    for (const fate of FATES) expect(dying(fate, 0.5, 8, 1, true)).toMatchObject({ x: 0, y: 0, tall: 1, bristle: 0, charge: 0, burn: 0, sheet: null, leaf: null, chalk: null, gone: false });
   });
 });

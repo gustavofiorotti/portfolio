@@ -139,6 +139,18 @@ const BEDS: Record<Theme | "unknown", Bed> & Partial<Record<string, Bed>> = {
       }
     },
   },
+  // the way down: the same tall dark as the well, seen from the other side, with sand running somewhere
+  descent: {
+    drone: [[33, 0.018], [45, 0.014, "triangle"], [52, 0.022, "triangle"], [60, 0.01, "triangle"]],
+    other: [38, 50, 57, 65],
+    lid: 440,
+    air: { freq: 340, q: 1.3, gain: 0.06 },
+    every: [6, 18],
+    detail: (s, out, at) => {
+      hiss(s, out, { at, color: "crackle", freq: 2300, to: 1200, q: 0.8, gain: 0.16, attack: 0.3, hold: vary(0.3, 1), decay: 0.9 });
+      if (Math.random() < 0.4) bell(s, out, at + 1.4, vary(210, 260), 0.03, 0.8, METAL);
+    },
+  },
   // ducts: warm machines that still breathe
   ducts: {
     drone: [[43, 0.018], [50, 0.026, "triangle"], [59, 0.022, "triangle"], [62, 0.012, "triangle"]],

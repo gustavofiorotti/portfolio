@@ -2,7 +2,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { createClock } from "../core/loop";
 import { createSim, respawn, snapshot, step, tokensTaken, type Sim } from "../core/sim";
-import { RELIGHT_TIME, STEP } from "../core/tuning";
+import { END_AT, RELIGHT_TIME, STEP } from "../core/tuning";
 import type { Spot } from "../core/types";
 import { gameAudio } from "../audio";
 import { bindKeyboard } from "../input/keyboard";
@@ -223,7 +223,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       }
       const moved = sim.checkpoint > 0 || Math.abs(next.gufi.x - JOURNEY.start.x) > 1;
       const status: GameStatus = {
-        moved, tokens: tokensTaken(sim), ended: next.ending === 1,
+        moved, tokens: tokensTaken(sim), ended: (sim.endingFor ?? 0) >= END_AT,
         hint: sim.endingFor !== null ? null : !moved && lost > LOST_S ? "walk" : !jumped && stuck > STUCK_S ? "jump" : null,
         paused,
       };
@@ -234,7 +234,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       }
       if (mark() !== saved) {
         saved = mark();
-        if (status.ended) writeProgress(null);
+        if (next.ending === 1) writeProgress(null);
         else if (sim.checkpoint >= farthest) writeProgress(progressOf(sim));
       }
       frame = requestAnimationFrame(loop);

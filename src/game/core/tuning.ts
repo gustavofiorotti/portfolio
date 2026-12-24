@@ -32,6 +32,9 @@ export const EAT_TIME = 3;
 /** The reunion: seconds until the wire is whole again, and until its light reaches the page. */
 export const RELIGHT_AT = 4.5;
 export const RELIGHT_TIME = 7;
+/** Then the switch glows and the view comes back to all of them (render): only after that, the buttons. */
+export const REUNION_TIME = 3.7;
+export const END_AT = RELIGHT_AT + RELIGHT_TIME + REUNION_TIME;
 export const BOBBY_REACH = 1.6;
 /** Beside Bobby, touching his fur; and how high one has to jump to pass over him. */
 export const BOBBY_BESIDE = 1.25;

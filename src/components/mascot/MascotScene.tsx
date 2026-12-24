@@ -3,11 +3,13 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
+import { play } from "@/lib/sound";
 import type { PressRequest } from "./press";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { PRESS_UP, SW } from "./switch-spot";
 import { Strands } from "./Strands";
 import { step, type Throw } from "./throw";
+import { createHeard, pokeSounds, throwSounds } from "./bobby-sounds";
 import { createThrowTalk, throwTalk, type ThrowSay, type ThrowTalk } from "./throw-talk";
 import { reachable, useGrab } from "./useGrab";
 import { FooterGufi } from "./FooterGufi";
@@ -87,6 +89,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
   const clock = useThree((s) => s.clock);
   const { grab, hover, dragged } = useGrab({ th, layout, clock, still });
   const lost = useRef({ out: 0 });
+  const heard = useRef(createHeard());
   const float = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const eyesPivot = useRef<THREE.Group>(null);
@@ -109,6 +112,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     // drag and throw: physics in throw.ts; hits squash him, and he runs home behind the cards
     const f = th.current;
     step(f, delta, t, layout.current.bounds);
+    throwSounds(heard.current, f, t);
     if (bringHome(lost.current, f, layout.current, delta)) Object.assign(s, { squash: 1, vel: 0, shake: 0 });
     if (f.impact > 0) {
       s.vel -= Math.min(4, f.impact * 0.12);
@@ -189,7 +193,10 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const idleFor = (performance.now() - p.lastMove) / 1000;
     if (s.sleep && idleFor < 0.2 && p.speed > 0.02) {
       s.surpriseT = t + 1.1; // woken up
-      if (s.sleep === "asleep" || s.sleep === "drop") onSay?.("wake");
+      if (s.sleep === "asleep" || s.sleep === "drop") {
+        onSay?.("wake");
+        play("wake");
+      }
     }
     const petting = s.pet > 0.35;
     // the petting face just came: an angry bubble must not outlive the angry face
@@ -213,6 +220,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const stage = pose?.stage ?? null;
     const said = sleepLine(s.sleep, stage);
     if (said && said !== "asleep") onSay?.(said);
+    if (said === "yawn") play("yawn");
     if (zzzNow(zzz.current, stage, said, idleFor < SLEEPY_AFTER, t)) onSay?.("asleep"); // at most 3 per nap (sleep.ts)
     s.sleep = stage;
     if (mood !== s.mood) {
@@ -337,6 +345,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     clickAt.current = wallS();
     clicks.current = next.n;
     writeClicks(next.n);
+    pokeSounds(lvl, next.n);
     const egg = next.dropped ? EGG_EMPTY : eggProgress(next.n);
     if (egg) onSay?.("eggStep", egg); // the secret filling up beats any other line
     else if (lvl > before) onSay?.(lvl === 4 ? "egg" : lvl >= 2 ? "angry" : "poke");
@@ -348,6 +357,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     if (stroke(feel.current, ev.nativeEvent.clientX, ev.nativeEvent.clientY) && pettable(feel.current, wallS())) {
       s.pet = Math.min(1.4, s.pet + 0.3);
       calm(feel.current, clock.elapsedTime);
+      if (s.pet > 0.35) play("purr"); // each stroke keeps it going
       // he likes it: hearts float up with the happy face, now and then (heart-burst.ts)
       if (s.pet > 0.35 && heartsDue(s.heartsAt, clock.elapsedTime)) {
         s.heartsAt = clock.elapsedTime;

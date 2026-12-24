@@ -3,7 +3,7 @@ import type { GameView, LevelData } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { extrasOf } from "./cast";
 import { halo } from "./props";
-import { FROSTED, LENS } from "./scenery/keepsakes";
+import { FROSTED } from "./scenery/keepsakes";
 
 const vertex = /* glsl */ `
   varying vec2 vUv;
@@ -15,11 +15,11 @@ const beamFragment = /* glsl */ `
   #define STEPS 1
   ${AIR}
   uniform vec3 uTint;
-  uniform float uGain, uGathers;
+  uniform float uGain;
   varying vec2 vUv;
   void main() {
     float side = 1.0 - abs(vUv.y * 2.0 - 1.0);
-    float along = mix((1.0 - vUv.x) * (1.0 - vUv.x), 0.3 + 0.7 * vUv.x * vUv.x, uGathers);
+    float along = (1.0 - vUv.x) * (1.0 - vUv.x);
     float dust = 0.75 + 0.5 * texture2D(uNoise, vec2(vUv.x * 0.6 - uTime * 0.02, vUv.y * 0.3)).r;
     gl_FragColor = vec4(uTint * smoothstep(0.0, 0.5, side) * along * dust * uGain * uLight, 1.0);
   }`;
@@ -70,21 +70,9 @@ export class Keepsakes {
     });
 
     for (const e of extrasOf(level, "torch-lit")) {
-      this.beam([[e.x + 1.05, e.y + 0.05, -2.2], [e.x + 1.05, e.y + 0.05, -2.6], [e.x + 6.4, e.y + 0.03, -0.4], [e.x + 6.4, e.y + 0.03, -3.4]], "#ffd79a", 0.55, 0);
-      this.beam([[e.x + 1.05, e.y + 0.72, -2.4], [e.x + 1.05, e.y + 0.1, -2.4], [e.x + 5.6, e.y + 1.7, -2.4], [e.x + 5.6, e.y - 0.9, -2.4]], "#ffd79a", 0.24, 0);
+      this.beam([[e.x + 1.05, e.y + 0.05, -2.2], [e.x + 1.05, e.y + 0.05, -2.6], [e.x + 6.4, e.y + 0.03, -0.4], [e.x + 6.4, e.y + 0.03, -3.4]], "#ffd79a", 0.55);
+      this.beam([[e.x + 1.05, e.y + 0.72, -2.4], [e.x + 1.05, e.y + 0.1, -2.4], [e.x + 5.6, e.y + 1.7, -2.4], [e.x + 5.6, e.y - 0.9, -2.4]], "#ffd79a", 0.24);
       this.lamps.push({ position: new THREE.Vector3(e.x + 2.4, e.y + 0.5, -1.7), power: 1.3 });
-    }
-
-    // the lamp's light goes into the glass wide and faint and comes out of it gathered, on what was hidden
-    for (const e of extrasOf(level, "lens")) {
-      const t = level.tokens.reduce((a, b) => (Math.hypot(a.x - e.x, a.y - e.y) < Math.hypot(b.x - e.x, b.y - e.y) ? a : b));
-      const y = e.y + LENS.y, { z, r } = LENS;
-      this.beam([[e.x - 5, y + r * 0.9, z], [e.x - 5, y - r * 0.9, z], [e.x, y + r * 0.86, z], [e.x, y - r * 0.86, z]], "#ffcf94", 0.16, 1);
-      this.beam([[e.x, y + r * 0.86, z], [e.x, y - r * 0.86, z], [t.x, t.y + 0.07, -0.4], [t.x, t.y - 0.07, -0.4]], "#ffe0ac", 0.75, 1);
-      const spot = halo(air, "#ffdf9e", 1.7);
-      spot.position.set(t.x, t.y, -0.35);
-      this.add(spot);
-      this.lamps.push({ position: new THREE.Vector3(t.x, t.y, 0.4), power: 1.2 });
     }
 
     this.panes = extrasOf(level, "frosted").map((e) => {
@@ -104,8 +92,8 @@ export class Keepsakes {
     }
   }
 
-  /** Light between two edges: from the first two corners to the last two. `gathers`: 1 when it gets brighter on its way. */
-  private beam(corners: number[][], tint: string, gain: number, gathers: number) {
+  /** Light between two edges: from the first two corners to the last two. */
+  private beam(corners: number[][], tint: string, gain: number) {
     const g = new THREE.BufferGeometry();
     // in slices: two big triangles would bend the light where they meet
     const at: number[] = [], uv: number[] = [], index: number[] = [];
@@ -120,7 +108,7 @@ export class Keepsakes {
     g.setIndex(index);
     const m = new THREE.ShaderMaterial({
       vertexShader: vertex, fragmentShader: beamFragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      uniforms: { ...this.air, uTint: { value: new THREE.Color(tint) }, uGain: { value: gain }, uGathers: { value: gathers } },
+      uniforms: { ...this.air, uTint: { value: new THREE.Color(tint) }, uGain: { value: gain } },
     });
     const mesh = new THREE.Mesh(g, m);
     mesh.renderOrder = 3;

@@ -13,7 +13,7 @@ const STORY: Record<string, Sign[]> = {
   narrow: [["draft-below", 17.6, 0], ["ruler", 37.2, 3, 24], ["ruler", 46.2, 3, 24], ["ruler", 58.2, 0, 58], ["frosted", 90.4, 0], ["cursor-asleep", 38.4, 3, 3], ["draft-cross", 50, 0], ["lamp", 89, 0]],
   rollers: [["needle", 74.8, 0], ["draft-sewn", 75.95, 0], ["punch-mark", 37.4, 0], ["punch-mark", 74.6, 0], ["lamp", 77, 0], ["bowl", 77.8, 0], ["fur-scrap", 78.6, 0]],
   // he fell here too: his light is at the bottom, where the food was
-  well: [["hose", 24.4, 0], ["lens", 62.8, -4], ["cable-spark", 10, 3], ["fur-scrap", 40, 0], ["lamp", 52, -4], ["cursor-wind", 48, -3, 4], ["cursor-asleep", 7.6, 12.2, 3], ["draft-cross", 34, 17], ["lamp", 58, 17]],
+  well: [["hose", 24.4, 0], ["cable-spark", 10, 3], ["fur-scrap", 40, 0], ["lamp", 52, -4], ["cursor-wind", 48, -3, 4], ["cursor-asleep", 7.6, 12.2, 3], ["draft-cross", 34, 17], ["lamp", 58, 17]],
   "fuse-room": [["draft-peek", 18.2, 0], ["cable-spark", 24, 4], ["cursor-light", 25.4, 2.5, 3], ["lamp", 86, 0]],
   circuits: [["bobby-far", 61, 0], ["lamp", 116, 0], ["draft-help", 122, 0]],
   sign: [["sign-four", 9.9, 0], ["sign-four", 13.6, 0]],

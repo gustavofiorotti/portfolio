@@ -111,7 +111,7 @@ export type ExtraKind =
   | "niche" // empty, his shape
   | "sign-four" // each of the two that stand where the 0 belongs (render/sign.ts)
   | "room" // the one of the page that does not exist, with nobody in it
-  | "screens" | "models" | "needle" | "torch-lit" | "hose" | "ruler" | "lens" | "frosted" // what the site gave up (scenery/keepsakes.ts)
+  | "screens" | "models" | "needle" | "torch-lit" | "hose" | "ruler" | "frosted" // what the site gave up (scenery/keepsakes.ts)
   | "shard" | "sack" // the pieces of the switch he dropped on his way, and what he ate
   | "drawing" // chalk, by him: `count` tells which (1 alone, 2 someone small, 3 the two of them)
   | "lamp" | "bowl"; // the small light he left on for the drafts, and what he fed them from

@@ -106,14 +106,6 @@ const ruler: Draw = ({ near }, { x, y, count = 24 }) => {
   }
 };
 
-/** A reading glass on a stand, fallen in the way of a lamp: see the beam in render/keepsakes.ts. */
-export const LENS = { z: -0.95, y: 0.72, r: 0.5 };
-const lens: Draw = ({ near }, { x, y }) => {
-  near.add(new THREE.TorusGeometry(LENS.r, 0.06, 10, 36), { color: "#a77c3f", shine: 0.8, wear: 0.5 }, { x, y: y + LENS.y, z: LENS.z, ry: 1.12 });
-  near.cylinder(0.035, 0.3, FRAME, { x, y: y + 0.13, z: LENS.z }, 0.035, 8);
-  near.cylinder(0.26, 0.06, FRAME, { x, y: y + 0.03, z: LENS.z }, 0.2, 20);
-};
-
 /** The frame of a sheet of frosted glass, taller than anyone. */
 export const FROSTED = { w: 4.6, h: 3.3, z: -3.7 };
 const frosted: Draw = ({ near }, { x, y }) => {
@@ -123,4 +115,4 @@ const frosted: Draw = ({ near }, { x, y }) => {
   near.block(x - 0.04, y + 0.1, z + 0.04, 0.08, h, 0.1, DARK);
 };
 
-export const KEEPSAKES = { screens, models, needle, "torch-lit": torch, hose, ruler, lens, frosted };
+export const KEEPSAKES = { screens, models, needle, "torch-lit": torch, hose, ruler, frosted };

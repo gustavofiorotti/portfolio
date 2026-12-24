@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { extrasOf } from "../cast";
 import { letter } from "../letters";
 import { solidsOf } from "./ground";
 import { hangs, type Stage } from "./shared";
@@ -30,7 +31,8 @@ export function underPage(stage: Stage) {
 
   // fallen letters: the big ones right behind the path, the giants lost in the haze
   const word = ["g", "u", "f", "i"] as const;
-  let x = fromX + 3.2;
+  const [home] = extrasOf(level, "room").filter((e) => e.x >= fromX && e.x < toX);
+  let x = home ? home.x + 10.5 : fromX + 3.2;
   word.forEach((ch, i) => {
     const s = [3.1, 2.7, 3.4, 2.9][i];
     const y = floorAt(x + 0.8) ?? 0;

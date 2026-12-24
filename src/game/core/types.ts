@@ -86,6 +86,7 @@ export type ExtraKind =
   | "draft-flee" | "draft-cross" | "draft-peek" | "draft-help" | "draft-run" | "draft-home"
   | "punch-mark" | "fur-scrap" | "bobby-far"
   | "niche" // empty, his shape
+  | "room" // the one of the page that does not exist, with nobody in it
   | "lamp" | "bowl"; // the small light he left on for the drafts, and what he fed them from
 export type Extra = { id: string; kind: ExtraKind; x: number; y: number; count?: number };
 

@@ -3,6 +3,7 @@ import type { Extra } from "../../core/types";
 import type { Paint } from "../builder";
 import { extrasOf } from "../cast";
 import type { Glow } from "./fuse-room";
+import { room } from "./room";
 import type { Stage } from "./shared";
 
 const PLATE: Paint = { color: "#5a5f5e", shine: 0.4, wear: 0.9 };
@@ -72,7 +73,7 @@ const bowl: Draw = ({ near, rnd }, e) => {
   for (let i = 0; i < 5; i++) near.cylinder(0.05, 0.012, DENT, { x: e.x + 0.6 + i * 0.26, y: e.y + 0.008, z: -2.1 + (i % 2 ? 0.1 : -0.1) + rnd.range(-0.03, 0.03) }, 0.05, 8);
 };
 
-const DRAW = { "punch-mark": punch, "fur-scrap": fur, niche, lamp, bowl };
+const DRAW = { "punch-mark": punch, "fur-scrap": fur, niche, room, lamp, bowl };
 
 /** What Bobby left on his way: first the anger, then who he looks after. Returns the lights. */
 export function bobbySigns(stage: Stage): Glow[] {

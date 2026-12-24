@@ -3,6 +3,7 @@ import type { Builder, Paint, Place } from "../builder";
 import { extrasOf } from "../cast";
 import { letter } from "../letters";
 import type { Random } from "../random";
+import { ROOM_HALF } from "./room";
 import type { Stage } from "./shared";
 
 /**
@@ -200,7 +201,7 @@ const RELICS: Relic[] = [browser, cursor, torch, retired, dock, balloons, covere
 function traces({ near, section, level, floorAt, rnd }: Stage) {
   for (let x = section.fromX + rnd.range(9, 14); x < section.toX - 3; x += rnd.range(26, 34) - (x / level.width) * 14) {
     const y = floorAt(x);
-    if (y === null || floorAt(x - 1.8) !== y || floorAt(x + 0.9) !== y) continue;
+    if (y === null || floorAt(x - 1.8) !== y || floorAt(x + 0.9) !== y || extrasOf(level, "room").some((e) => Math.abs(e.x - x) < ROOM_HALF + 1)) continue;
     const z = -2.9;
     near.slab(0.62, 0.95, 0.09, 0.12, CLAY, { x, y: y + 0.42, z, rz: 0.16, rx: -0.22 }).slab(0.27, 0.42, 0.1, 0.05, DARK, { x, y: y + 0.42, z: z + 0.03, rz: 0.16, rx: -0.22 });
     near.cable([x, y + 0.8, z - 0.05], [x - 0.8, y + 0.05, z + 0.3], 0.12, 0.022, RED, 10).cable([x + 0.1, y + 0.8, z - 0.05], [x + 0.75, y + 0.05, z + 0.25], 0.1, 0.022, DARK, 10);
@@ -215,7 +216,7 @@ export function relics(stage: Stage, order: { next: number }, watchers: Watcher[
     // only where there is floor under all of it
     if (x < 2 || y === null || floorAt(x - 2.4) !== y || floorAt(x + 2.4) !== y) continue;
     // the story's own things come first
-    if (extrasOf(stage.level, "niche", "punch-mark").some((e) => Math.abs(e.x - x) < 5)) continue;
+    if (extrasOf(stage.level, "niche", "punch-mark", "room").some((e) => Math.abs(e.x - x) < (e.kind === "room" ? ROOM_HALF + 2.6 : 5))) continue;
     RELICS[order.next++ % RELICS.length](near, { x, y, z: -5.35 }, rnd, watchers);
   }
   traces(stage);

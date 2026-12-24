@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { CEILING } from "../cookie";
 import type { Builder, Paint, Place } from "../builder";
 import type { Random } from "../random";
 import { solidsOf } from "./ground";
@@ -30,8 +29,8 @@ function card(set: Builder, w: number, h: number, paint: Paint, place: Place, de
   inset(-w * 0.13, -h * 0.38, w * 0.6, h * 0.035, dark);
 }
 
-function hanging(set: Builder, rnd: Random, x: number, bottom: number, z: number, w: number, h: number, faces: string[]) {
-  const rail = CEILING - 1.2;
+function hanging(set: Builder, rnd: Random, x: number, bottom: number, z: number, w: number, h: number, faces: string[], ceiling: number) {
+  const rail = ceiling - 1.2;
   // some lost a cable and hang crooked
   const crooked = rnd() > 0.74;
   const rz = crooked ? rnd.pick([-1, 1]) * rnd.range(0.35, 0.6) : rnd.range(-0.05, 0.05);
@@ -41,6 +40,7 @@ function hanging(set: Builder, rnd: Random, x: number, bottom: number, z: number
 
 /** Where cards wait to be published: stacked, leaning, hanging from rails. */
 export function cardDepot(stage: Stage) {
+  const { ceiling } = stage;
   const { near, far, section, rnd, level, floorAt } = stage;
   const { fromX, toX } = section;
 
@@ -62,14 +62,14 @@ export function cardDepot(stage: Stage) {
       const last = i === n - 1;
       near.slab(s.w - (last ? 0 : rnd.range(0, 0.1)), 2.8, s.h / n - 0.02, 0.2, { color: rnd.pick(FACE), wear: 0.8 }, { x: cx, y: y + s.h / n / 2, z: -0.3, rx: -Math.PI / 2, rz: last ? 0 : rnd.range(-0.03, 0.03) });
     }
-    if (hangs(level, s)) for (const x of [s.x + 0.3, s.x + s.w - 0.3]) near.cable([x, top, -1.2], [x, CEILING - 1, -1.2], 0, 0.04, STEEL, 2);
+    if (hangs(level, s)) for (const x of [s.x + 0.3, s.x + s.w - 0.3]) near.cable([x, top, -1.2], [x, ceiling - 1, -1.2], 0, 0.04, STEEL, 2);
   });
 
   // rails overhead, and what still hangs from them
-  for (const z of [-3.6, -8, -15]) (z > -5 ? near : far).block(fromX, CEILING - 1.3, z, toX - fromX, 0.2, 0.26, STEEL);
-  for (let x = fromX + 2; x < toX - 1; x += rnd.range(4.2, 7)) hanging(near, rnd, x, rnd.range(4.4, 6.4), -3.7, rnd.range(2.4, 3.2), rnd.range(2.2, 3), FACE);
-  for (let x = fromX - 3; x < toX + 3; x += rnd.range(3.8, 5.6)) hanging(far, rnd, x, rnd.range(1.6, 5.5), -8, rnd.range(3.4, 4.8), rnd.range(3, 4.4), FAR_FACE);
-  for (let x = fromX - 6; x < toX + 6; x += rnd.range(6, 9)) hanging(far, rnd, x, rnd.range(-1, 4), -15, rnd.range(6, 8), rnd.range(5.5, 8), FAR_FACE);
+  for (const z of [-3.6, -8, -15]) (z > -5 ? near : far).block(fromX, ceiling - 1.3, z, toX - fromX, 0.2, 0.26, STEEL);
+  for (let x = fromX + 2; x < toX - 1; x += rnd.range(4.2, 7)) hanging(near, rnd, x, rnd.range(4.4, 6.4), -3.7, rnd.range(2.4, 3.2), rnd.range(2.2, 3), FACE, ceiling);
+  for (let x = fromX - 3; x < toX + 3; x += rnd.range(3.8, 5.6)) hanging(far, rnd, x, rnd.range(1.6, 5.5), -8, rnd.range(3.4, 4.8), rnd.range(3, 4.4), FAR_FACE, ceiling);
+  for (let x = fromX - 6; x < toX + 6; x += rnd.range(6, 9)) hanging(far, rnd, x, rnd.range(-1, 4), -15, rnd.range(6, 8), rnd.range(5.5, 8), FAR_FACE, ceiling);
 
   // stacks on the floor behind the path, and a few leaning on each other
   for (let x = fromX + 1.5; x < toX - 2; x += rnd.range(3.6, 6.4)) {

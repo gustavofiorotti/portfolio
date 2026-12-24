@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { letter } from "../letters";
-import { CEILING } from "../cookie";
 import { solidsOf } from "./ground";
 import { hangs, type Stage } from "./shared";
 
@@ -11,6 +10,7 @@ const WIRE = { color: "#12181a", wear: 0.3 };
 
 /** The back of the home page: fallen type, stacks of paper and the wiring that kept it lit. */
 export function underPage(stage: Stage) {
+  const { ceiling } = stage;
   const { near, far, section, rnd, level, floorAt } = stage;
   const { fromX, toX } = section;
 
@@ -25,7 +25,7 @@ export function underPage(stage: Stage) {
       near.add(new THREE.BoxGeometry(s.w - (last ? 0 : rnd.range(0, 0.08)), h - 0.015, 2.6 + rnd.range(-0.25, 0.25)), { color: rnd.pick(PAPER), wear: 0.7 }, { x: s.x + s.w / 2 + off, y: y + h / 2, z: -0.25, ry: last ? 0 : rnd.range(-0.03, 0.03) });
       y += h;
     }
-    if (hangs(level, s)) for (const x of [s.x + 0.15, s.x + s.w - 0.15]) near.cable([x, top, -1], [x, CEILING, -1.3], 0, 0.025, WIRE, 2);
+    if (hangs(level, s)) for (const x of [s.x + 0.15, s.x + s.w - 0.15]) near.cable([x, top, -1], [x, ceiling, -1.3], 0, 0.025, WIRE, 2);
   });
 
   // fallen letters: the big ones right behind the path, the giants lost in the haze
@@ -46,18 +46,18 @@ export function underPage(stage: Stage) {
   for (let gx = fromX - 4; gx < toX + 4; gx += 7.4) far.block(gx, -4, -19, 0.8, 26, 0.8, FAR_INK);
 
   // the underside of the page itself, with its lines
-  for (let z = -16; z < 5; z += 2.6) near.block(fromX, CEILING + 0.1, z - 0.7, toX - fromX, 0.18, 0.9, INK);
+  for (let z = -16; z < 5; z += 2.6) near.block(fromX, ceiling + 0.1, z - 0.7, toX - fromX, 0.18, 0.9, INK);
 
   wires(stage, 11);
 }
 
 /** Cables hanging from the ceiling, some of them cut and dangling. */
-export function wires({ near, far, section, rnd }: Stage, count: number) {
+export function wires({ near, far, section, rnd, ceiling }: Stage, count: number) {
   for (let i = 0; i < count; i++) {
     const x = rnd.range(section.fromX, section.toX);
     const z = rnd.range(-3.4, -8.5);
     const set = z > -5.5 ? near : far;
-    const y = CEILING + 0.5;
+    const y = ceiling + 0.5;
     set.cable([x, y, z], [x + rnd.range(3, 7), y, z - rnd.range(-0.6, 0.6)], rnd.range(2.5, 6.2), rnd.range(0.025, 0.06), WIRE);
     if (rnd() > 0.45) set.cable([x + 1, y, z], [x + 1 + rnd.range(-0.7, 0.7), rnd.range(5, 8.5), z], -0.12, 0.03, WIRE, 8);
   }

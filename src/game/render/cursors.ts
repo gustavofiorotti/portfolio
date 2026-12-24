@@ -4,9 +4,9 @@ import { Builder } from "./builder";
 import { extrasOf } from "./cast";
 import { random } from "./random";
 
-type Kind = "cursor-asleep" | "cursor-light" | "cursor-wind" | "cursor-flee" | "cursor-follow" | "cursor-home";
-const KINDS: Kind[] = ["cursor-asleep", "cursor-light", "cursor-wind", "cursor-flee", "cursor-follow", "cursor-home"];
-const MANY: Record<Kind, number> = { "cursor-asleep": 1, "cursor-light": 5, "cursor-wind": 4, "cursor-flee": 4, "cursor-follow": 1, "cursor-home": 9 };
+const MANY = { "cursor-asleep": 1, "cursor-light": 5, "cursor-wind": 4, "cursor-flee": 4, "cursor-follow": 1, "cursor-home": 9 };
+type Kind = keyof typeof MANY;
+const KINDS = Object.keys(MANY) as Kind[];
 
 type Cursor = { mesh: THREE.Mesh; kind: Kind; home: THREE.Vector3; at: THREE.Vector3; v: THREE.Vector3; seed: number; awake: boolean; since: number };
 
@@ -33,7 +33,7 @@ export class Cursors {
   constructor(level: LevelData, world: THREE.Material) {
     const rnd = random(505);
     for (const e of extrasOf(level, ...KINDS)) {
-      const kind = e.kind as Kind;
+      const kind = e.kind;
       for (let i = 0; i < (e.count ?? MANY[kind]); i++) {
         const mesh = new THREE.Mesh(this.geometry, world);
         mesh.scale.setScalar(rnd.range(0.85, 1.25));
@@ -49,15 +49,16 @@ export class Cursors {
     const g = next.gufi;
     const step = Math.min(dt, 0.05);
     for (const c of this.all) {
-      const near = Math.abs(c.home.x - watched);
+      // on another floor is as good as far away
+      const near = Math.abs(c.home.y - g.y) > 7 && watched === g.x ? 99 : Math.abs(c.home.x - watched);
       const busy = c.kind === "cursor-follow" && c.awake;
       // far away nobody sees them: they wait at home
       if (near > 26 && !busy) {
         c.mesh.visible = false;
-        if (g.x < c.home.x) this.settle(c);
+        if (c.since > 8) this.settle(c);
         continue;
       }
-      if (cut && g.x < c.home.x) this.settle(c);
+      if (cut && c.since < 12) this.settle(c);
       c.since += step;
       c.mesh.visible = true;
       const t = time + c.seed;
@@ -85,10 +86,11 @@ export class Cursors {
           break;
         }
         case "cursor-flee": {
-          const from = next.dark ? next.dark.x : -Infinity;
-          if (!c.awake && from > c.home.x - 13) this.wake(c);
+          const { dark } = next;
+          const way = dark?.dir ?? 1;
+          if (!c.awake && dark && (c.home.x - dark.x) * way < 13) this.wake(c);
           flying = c.awake;
-          want.set(c.home.x + c.since * 6.2, c.home.y + 0.7 + Math.sin(t * 3) * 0.4, c.home.z);
+          want.set(c.home.x + way * c.since * 6.2, c.home.y + 0.7 + Math.sin(t * 3) * 0.4, c.home.z);
           c.mesh.visible = !c.awake || c.since < 6;
           pace = 5;
           break;

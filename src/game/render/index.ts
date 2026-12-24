@@ -17,6 +17,7 @@ import { frightened, movePose, newPose } from "./gufi-motion";
 import { Fans, Lifts } from "./machines";
 import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
+import { outlineMaterial } from "./outlines";
 import { Puffs, motes } from "./particles";
 import { Boxes, Meal, Tokens } from "./props";
 import { buildScenery } from "./scenery";
@@ -64,7 +65,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const air = airUniforms(cookie, noise, shadow.texture);
   const world = worldMaterial(air, q.steps);
   const wall = backdrop(air, q.steps);
-  const scenery = buildScenery(level, world);
+  const chalk = outlineMaterial(air);
+  const scenery = buildScenery(level, world, chalk);
   const boxes = new Boxes(level, world);
   const tokens = new Tokens(level, world, air);
   const meal = new Meal(new THREE.Vector3(level.bobby.x + BOWL.dx, level.bobby.y, BOWL.z), level.tokens.length, world);
@@ -89,7 +91,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const gufi = new Character(air, { color: "#C41E1A", rim: "#7A0E0A", eyes: "#FAFAF9", eyeGlow: 0.5, strands: q.gufi, height: GUFI_SIZE, seed: 21, fill: 0.55 });
   const bobby = new Character(air, { color: "#D97757", eyes: "#1d1411", eyeGlow: 0, strands: q.bobby, height: 1.35, seed: 7, fill: 0.3 });
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
-  scene.add(scenery.group, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
+  scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, veils.group, cable.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
   const rig = newRig();
@@ -106,7 +108,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let small = false;
   let warm = false;
   let party = 0;
-  const dark = { x: 0, power: 0 };
+  const dark = { x: 0, power: 0, way: 1 };
   const front3 = new THREE.Vector3();
   /** The opening: set by `arrive` right before each `draw`, and the thud he lands with. */
   let arriving: { from: Spot; seconds: number } | null = null;
@@ -160,19 +162,30 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     warm = true;
     while (pieces.length) pieces.shift()!();
     scene.updateMatrixWorld();
+    // first of all: until it is drawn once, what reads the shadow map has none to read
+    castOnce();
     drawables().forEach(send);
   };
 
   let preparing: Promise<void> | null = null;
   /** The same, a few milliseconds at a time, so the page keeps moving meanwhile. */
   const prepare = async () => {
-    const breathe = () => new Promise<void>((next) => setTimeout(next, 0));
+    // a message and not a timer: browsers hold timers back to one a second when they think nobody is looking
+    const { port1, port2 } = new MessageChannel();
+    const breathe = () =>
+      new Promise<void>((next) => {
+        port1.onmessage = () => next();
+        port2.postMessage(0);
+      });
+    let slices = 0;
     const spread = async (jobs: (() => void)[]) => {
       let from = performance.now();
       while (jobs.length && !over) {
         jobs.shift()!();
         if (performance.now() - from < SLICE_MS) continue;
         await breathe();
+        // and every few of them, a real frame for the page
+        if (++slices % 3 === 0) await Promise.race([new Promise(requestAnimationFrame), new Promise((next) => setTimeout(next, 60))]);
         from = performance.now();
       }
     };
@@ -210,12 +223,12 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   };
 
   let ride = 0;
+  let turning = 1;
   // seen once from afar, long before the end: something orange, going away
   const glimpse = extrasOf(level, "bobby-far")[0];
   let since = -1;
-  const glimpseBobby = (x: number, dt: number, cut: boolean) => {
+  const glimpseBobby = (x: number, dt: number) => {
     if (!glimpse || still) return;
-    if (cut && x < glimpse.x - 3) since = -1;
     if (since < 0 && Math.abs(x - glimpse.x) > 1.5) return;
     since = Math.max(0, since) + dt;
     if (since > 4.2) return;
@@ -345,17 +358,18 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       circuits.draw(next, cut, dt, still);
       veils.draw(next, cut, dt);
       // the last scene: the light runs back along the cable and the view goes with it
-      const ending = (next as GameView & { ending?: number }).ending ?? 0;
-      const back = ending > 0 ? lightReturns(ending, level.start.x, level.bobby.x - 1.25) : null;
-      const watched = back && !still ? THREE.MathUtils.lerp(g.x, back.front, back.travel) : g.x;
+      const { ending } = next;
+      const back = ending > 0 ? lightReturns(ending, 0, cable.length) : null;
+      const wire = back ? cable.at(back.front) : null;
+      const watched = back && wire && !still ? THREE.MathUtils.lerp(g.x, wire.x, back.travel) : g.x;
       cable.lit(back ? back.front : null);
-      if (back && back.flash > 0.85 && !still) puffs.sparks(time, level.bobby.x - 1.25, level.bobby.y + 0.3, 3, 2.4);
+      if (back && back.flash > 0.85 && !still) puffs.sparks(time, level.bobby.x - 1.25, level.bobby.y + 0.4, 3, 2.4);
       cable.draw(time, dt, watched, puffs, still);
       cursors.draw(next, watched, time, dt, cut, still);
       drafts.draw(next, time, dt, cut, still);
       meal.show(next.bobby.mood === "sad" ? 0 : got);
       placeBobby(next.bobby.mood, joy, dt);
-      glimpseBobby(g.x, dt, cut);
+      glimpseBobby(g.x, dt);
       // a full bowl deserves a shower of crumbs
       if (next.bobby.mood === "happy" && joy >= 0.99 && !still && time > party) {
         party = time + 0.45;
@@ -365,11 +379,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       follow(rig, g, level, camera.aspect, small ? 0.86 : 1, dt, cut);
       // `view`: where the picture is taken from; the game's own camera waits with him
       const view = { ...rig };
-      if (back && !still) {
+      if (back && wire && !still) {
         // pulled back while it runs, so what goes by can be read; then up the cable to the page
-        const wire = cable.at(back.front);
         ride = back.travel < 0.02 ? rig.y : ease(ride, wire.y - 2.6, 3, dt);
-        view.x = THREE.MathUtils.lerp(rig.x, back.front + 2, back.travel);
+        view.x = THREE.MathUtils.lerp(rig.x, wire.x + 2, back.travel);
         view.y = THREE.MathUtils.lerp(rig.y, ride + back.rise * 3.5, back.travel);
         view.height = rig.height * (1 + back.travel * (1 - back.rise) * 0.9);
       }
@@ -378,18 +391,25 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (arriving) hang(arriving.from, arriving.seconds);
       front3.copy(gufi.center).project(camera);
       air.uDawn.value.set((front3.x + 1) / 2, (front3.y + 1) / 2, camera.aspect, watched);
-      if (back) {
-        dark.x = back.front;
-        dark.power = back.travel * (1 - back.rise);
+      if (back && wire) {
+        // where the cable doubles back the dark changes sides, and thins out while it does
+        const ahead = cable.at(back.front - 5).x - wire.x;
+        turning = back.travel === 0 ? 1 : ease(turning, ahead > 0 ? -1 : 1, 5, dt);
+        dark.x = wire.x;
+        dark.way = turning < 0 ? -1 : 1;
+        dark.power = back.travel * (1 - back.rise) * Math.abs(turning);
       } else if (next.dark) {
+        dark.way = next.dark.dir;
         dark.x = from.dark && !cut ? mix(from.dark.x, next.dark.x) : next.dark.x;
         dark.power = Math.min(1, dark.power + dt * 1.6);
       } else dark.power = cut ? 0 : Math.max(0, dark.power - dt * 0.7);
       const across = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
       front3.set(dark.x, view.y + view.offset, 0).project(camera);
       air.uDark.value.set((front3.x + 1) / 2, across, dark.power, view.x - across / 2);
+      air.uDarkWay.value = dark.way;
+      scenery.outlines.visible = dark.power > 0.01;
       air.uCookie.value = cookie.follow(view.x);
-      moodAt(level.sections, view.x, mood);
+      moodAt(level.sections, view.x, mood, view.y);
       air.uLow.value.copy(mood.low);
       air.uHigh.value.copy(mood.high);
       air.uKey.value.copy(mood.key);
@@ -405,7 +425,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       air.uTime.value = time;
       air.uFloor.value = view.y;
       air.uBall.value.set(gufi.center.x, gufi.center.y, 0, 0.5);
-      returning = back && back.rise < 1 ? cable.at(back.front) : null;
+      returning = back && back.rise < 1 ? wire : null;
       lightLamps(next.bobby.mood, joy);
 
       shadow.draw(renderer, scene, view.x, view.y + 1, mood.dir, air.uShadowMat.value);
@@ -421,7 +441,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world]) thing.dispose();
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();

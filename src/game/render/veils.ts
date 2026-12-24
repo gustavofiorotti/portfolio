@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import type { GameView, LevelData, Theme, Veil } from "../core/types";
 import type { AirUniforms } from "./air";
-import { Builder, VOID, type Paint } from "./builder";
+import { Builder, type Paint } from "./builder";
 import { random, type Random } from "./random";
 import { baseOf, ceilingOf } from "./scenery";
+import { massOf } from "./scenery/ground";
 import { ease } from "./spring";
 import { worldMaterial } from "./world-material";
 
@@ -50,7 +51,7 @@ export class Veils {
       const x = v.x + v.w / 2;
       const section = level.sections.find((s) => x < s.toX) ?? level.sections[level.sections.length - 1];
       const buried = level.solids.some((s) => s.kind === "ground" && s.y + s.h > v.y + v.h * 0.5 && Math.min(Math.abs(s.x - v.x - v.w), Math.abs(s.x + s.w - v.x)) < 0.6);
-      if (buried) b.block(v.x - 0.05, v.y, 1.84, v.w + 0.1, v.h - 0.02, 0.72, VOID);
+      if (buried) b.earth(v.x - 0.05, v.y, 1.86, v.w + 0.1, v.h - 0.1, 0.72, massOf(section.theme));
       else hung(b, v, section.theme, baseOf(level, section) + ceilingOf(level, section) - 1, rnd);
       const material = worldMaterial({ ...air, uGone: { value: 0 } } as AirUniforms, 1, true);
       const mesh = new THREE.Mesh(b.build(), material);

@@ -74,3 +74,22 @@ it("holds the picture for the first blows only, and with less motion it lies sti
   const xs = [0.4, 1, 2.5].map((t) => (front.follow(null, 0, at(t), STEP, false, true), front.x));
   expect(new Set(xs).size).toBe(1);
 });
+
+it("puts out and shakes the lamps on its side of the door, and none on his", () => {
+  const front = new DarkFront();
+  front.follow({ x: 18, dir: 1 }, 18, null, 2, false);
+  expect(front.spares(10, false)).toBe(0);
+  // while it is after him the ones it is about to reach fail, wherever they are
+  expect(front.spares(21, true)).toBeCloseTo(0.35);
+  for (let t = STEP; t < DARK_ROUND; t += STEP) {
+    front.follow(null, 0, at(t), STEP, false);
+    for (const x of [20, 21, 24.9, 27, 29.9, 40]) expect(front.spares(x, true)).toBe(1);
+    expect(front.spares(5, true)).toBe(0);
+  }
+  // nor when he is gone and it only lies there, nor coming from the other way
+  front.follow(null, 0, at(3, true), STEP, false);
+  expect([front.spares(22, true), front.spares(5, true)]).toEqual([1, 0]);
+  const other = new DarkFront();
+  other.follow(null, 0, { ...at(1), dir: -1 }, STEP, false);
+  expect([other.spares(18, true), other.spares(35, true)]).toEqual([1, 0]);
+});

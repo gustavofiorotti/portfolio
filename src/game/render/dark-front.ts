@@ -29,6 +29,8 @@ export class DarkFront {
   leak = 0;
   /** Just shut out: the picture stays to see it held. */
   held = false;
+  /** The face of the door that keeps it out; null: nothing does. */
+  wall: number | null = null;
   private since = 0;
   /** Seconds at the door as of the last frame; null: not at it. */
   private at: number | null = null;
@@ -36,6 +38,7 @@ export class DarkFront {
   /** `x`: where it is in this frame; `cut`: he was sent back, so nothing is left of what it was doing. */
   follow(dark: GameView["dark"], x: number, siege: Siege | null, dt: number, cut: boolean, still = false) {
     this.blow = 0;
+    this.wall = siege && !dark ? siege.x : null;
     if (cut) this.since = this.leak = 0;
     if (dark) {
       this.since += dt;
@@ -61,6 +64,16 @@ export class DarkFront {
     }
     this.held = now !== null && now < HELD;
     this.at = now;
+  }
+
+  /**
+   * What it leaves of a lamp at `x`, 0..1: out where it has been, and sputtering (`falters`: in this
+   * very frame) where it is about to be. It presses past the door, but not one lamp on the other side fails.
+   */
+  spares(x: number, falters: boolean): number {
+    if (this.wall !== null && (x - this.wall) * this.way >= 0) return 1;
+    const ahead = (x - this.x) * this.way;
+    return 1 - this.power * (1 - (ahead < 0 ? 0 : ahead < 5 && falters ? 0.35 : 1));
   }
 }
 

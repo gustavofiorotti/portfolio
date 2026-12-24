@@ -83,6 +83,11 @@ export class Gate {
     this.group.add(this.leaf, this.frame);
   }
 
+  /** Where its face is once it is all the way down; null: something could still get by. */
+  get shutAt(): number | null {
+    return this.was <= 0 ? this.x : null;
+  }
+
   /** Keeps the dark on its side of the steel. `leak`: how much of it squeezes through, 0..1. */
   hold(air: AirUniforms, camera: THREE.Camera, leak: number, on: boolean) {
     this.edge.set(this.x, this.bottom, FRONT).project(camera);

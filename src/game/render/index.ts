@@ -310,10 +310,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     for (const t of neon.lamps) if (t.power > 0.02) lamps.push({ x: t.position.x, y: t.position.y, z: t.position.z, reach: 6.5, color: t.color, power: t.power * 2.2 });
     for (const m of morphs.lamps) lamps.push({ x: m.position.x, y: m.position.y, z: m.position.z, reach: 5.5, color: WARM, power: m.power * 1.6 });
     // the dark puts them out as it goes by; the ones it is about to reach sputter
-    if (dark.power > 0) for (const l of lamps) {
-      const d = l.x - dark.x;
-      l.power *= THREE.MathUtils.lerp(1, d < 0 ? 0 : d < 5 && !still && Math.sin(time * 47 + l.x) > 0.1 ? 0.35 : 1, dark.power);
-    }
+    if (dark.power > 0) for (const l of lamps) l.power *= dark.spares(l.x, !still && Math.sin(time * 47 + l.x) > 0.1);
     lamps.sort((a, b) => Math.abs(a.x - rig.x) - Math.abs(b.x - rig.x));
     for (let i = 0; i < LAMPS; i++) {
       const l = lamps[i];
@@ -525,6 +522,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         const ahead = cable.at(back.front - 5).x - wire.x;
         turning = back.travel === 0 ? 1 : ease(turning, ahead > 0 ? -1 : 1, 5, dt);
         dark.x = wire.x;
+        dark.wall = null;
         dark.way = turning < 0 ? -1 : 1;
         dark.power = back.travel * (1 - back.rise) * Math.abs(turning);
       } else {
@@ -540,6 +538,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (gate) {
         gate.draw(from, next, alpha, cut, dark.blow, time, dt, puffs, still);
         gate.hold(air, camera, still ? 0 : dark.leak, back === null);
+        // shut before the dark gets to it: from then on the lamps behind it are safe too
+        if (!back) dark.wall ??= gate.shutAt;
       }
       scenery.outlines.visible = dark.power > 0.01;
       air.uCookie.value = cookie.follow(view.x);

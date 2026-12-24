@@ -505,16 +505,21 @@ section[tabindex="-1"]:focus {
   100% { opacity: 0; translate: 0 -3px; }
 }
 .bobby-bubble.is-long { animation-duration: 3.6s; }
+/* the secret's bar stays put from click to click; SpeechBubble says when it leaves */
+.bobby-bubble.is-egg { animation: bubble-in 0.2s ease; transition: opacity 0.25s ease; }
+.bobby-bubble.is-egg[data-leaving] { opacity: 0; }
+@keyframes bubble-in { from { opacity: 0; translate: 0 4px; } }
 /* Claude Code's thinking glyph, in its orange (Bobby's color) */
 .bobby-spin { display: inline-block; width: 1em; text-align: center; color: var(--bobby); }
 /* the secret filling up: one segment every few clicks */
 .egg-bar { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
-.egg-bar i { width: 9px; height: 5px; border-radius: 2px; background: var(--line); }
+.egg-bar i { width: 9px; height: 5px; border-radius: 2px; background: var(--line); transition: background 0.2s ease; }
 .egg-bar i.is-on { background: var(--bobby); }
 html[data-bobby="behind"] .bobby-bubble { display: none; }
 /* less motion: the bubble just shows (the global rule would end it at its invisible last frame) */
 @media (prefers-reduced-motion: reduce) {
-  .bobby-bubble { animation: none; opacity: 1; }
+  .bobby-bubble, .bobby-bubble.is-egg { animation: none; }
+  .bobby-bubble:not([data-leaving]) { opacity: 1; }
 }
 /* main keeps its own layer (1), under the mascot canvas (16). The footer's closing scene is
    outside main (HomePage), so its dock (17) never depends on this layer */

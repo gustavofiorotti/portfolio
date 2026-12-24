@@ -41,6 +41,10 @@ const WHAT: [string, (s: Stretch) => boolean][] = [
   ["rolo", (s) => !!s.rollers?.length],
   ["interruptor", (s) => !!s.switches?.length],
   ["perseguição", (s) => !!s.chases?.length],
+  ["dock que cresce", (s) => !!s.docks?.length],
+  ["vidro grosso", (s) => !!s.crumbles?.some((c) => c.thick)],
+  ["tubo de neon", (s) => !!s.tubes?.length],
+  ["ícone que muda", (s) => !!s.morphs?.length],
 ];
 
 /** From these on, an act is worth another look. They are a rule of thumb, not a measure of fun. */

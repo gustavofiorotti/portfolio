@@ -87,4 +87,31 @@ describe("the 404's sound button shows what is heard", () => {
     await press();
     expect(shown()).toBe("false");
   });
+
+  it.each([
+    ["no AudioContext", undefined],
+    ["an audio that never wakes", class { state = "suspended"; resume = () => new Promise(() => {}); suspend = async () => {}; }],
+  ])("with %s, sounds chosen before can still be turned off", async (_, context) => {
+    vi.stubGlobal("AudioContext", context);
+    localStorage.setItem("game-muted", "0");
+    const { shown, press } = await open();
+    await press();
+    expect([shown(), localStorage.getItem("game-muted")]).toEqual(["false", "0"]);
+    await press();
+    expect([shown(), localStorage.getItem("game-muted")]).toEqual(["false", "1"]);
+    await press();
+    expect(localStorage.getItem("game-muted")).toBe("0");
+  });
+
+  it("a finger that only scrolled does not count as the attempt: the button still turns on", async () => {
+    let allowed = false;
+    vi.stubGlobal("AudioContext", class extends FakeContext { resume() { return allowed ? super.resume() : new Promise<void>(() => {}); } });
+    localStorage.setItem("game-muted", "0");
+    const { shown, press } = await open();
+    fireEvent.pointerDown(document.body);
+    await settle();
+    allowed = true;
+    await press();
+    expect([shown(), localStorage.getItem("game-muted")]).toEqual(["true", "0"]);
+  });
 });

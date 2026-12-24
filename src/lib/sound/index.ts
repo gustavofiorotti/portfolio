@@ -42,6 +42,7 @@ let movedAt = 0;
 let answered = false; // something played since the last click
 let started = false; // the audio has run on this page: from here on, sounds do come out
 let waking = false; // this press found the sounds chosen but not started yet
+let tried = false; // a click already asked for the audio: if it is not running, it may never run
 
 /** Read live, not cached: the game may have changed it on this same page. */
 export function soundOn(): boolean {
@@ -143,12 +144,16 @@ const moved = () => {
 
 /** Before `gesture` starts the audio: the click that ends this press must not take it for a choice to mute. */
 const pressed = () => {
-  waking = soundOn() && !started;
+  waking = soundOn() && !started && !tried;
 };
 
 /** Every button clicks. It waits for the button's own answer to the click, which wins. */
 function click(e: Event) {
-  setTimeout(() => (waking = false));
+  setTimeout(() => {
+    waking = false;
+    // a click, not any gesture: a finger that only scrolls does not let the audio start
+    if (soundOn()) tried = true;
+  });
   const button = e.target instanceof Element ? e.target.closest(CLICKABLE) : null;
   if (!button || button.matches(SWITCHES) || button.closest(GAME)) return;
   answered = false;
@@ -175,9 +180,13 @@ export function setSound(on: boolean) {
   }
 }
 
-/** For the sound buttons: what the visitor saw when pressing decides, and it returns the new choice. */
+/**
+ * For the sound buttons; returns the new choice. The first click on sounds chosen but not started yet
+ * starts them. If the audio did not come (no support, no network), the next one can still mute.
+ */
 export function toggleSound(): boolean {
-  const on = waking || !heard();
+  const on = !soundOn() || waking || (!started && !tried);
+  tried = true;
   setSound(on);
   return on;
 }

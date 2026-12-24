@@ -1,7 +1,7 @@
 "use client";
 import type { CSSProperties, Ref } from "react";
 import type { Spot } from "../core/types";
-import { RUNS, SPITS } from "../render/prowl";
+import { RUNS, SPARK_IN, SPITS } from "../render/prowl";
 import type { LightSpot } from "./light-spot";
 
 /** What Bobby left of the light, where it was. He goes and looks; `moveRemains` lights it. */
@@ -42,7 +42,7 @@ export function moveRemains(el: HTMLElement | null, at: LightSpot | null, now: S
   // a spit is two or three flashes, never the same strength
   const spit = Math.max(...SPITS.flatMap((t) => [fade(t, 0.09, s), fade(t + 0.13, 0.07, s) * 0.55, fade(t + 0.24, 0.28, s) * 0.85]));
   const runs = Math.max(0, s - RUNS);
-  el.style.setProperty("--lit", String(Math.min(1, near * 0.6 + spit)));
+  el.style.setProperty("--lit", String(s < SPARK_IN ? Math.min(1, near * 0.6 + spit) : 0));
   el.style.setProperty("--spit", String(spit));
   el.style.setProperty("--drop", `${runs * runs * 900}px`);
   el.style.setProperty("--run", String(runs > 0 ? Math.min(1, runs * 8) : 0));

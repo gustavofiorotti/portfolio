@@ -132,6 +132,9 @@ const eyeFragment = /* glsl */ `
     gl_FragColor = vec4(mix(max(c.rgb, uInk * uSelf * 0.82 * ink), uInk * ink, uLogo), alpha);
   }`;
 
+/** The colour of the current. */
+const ICE = new THREE.Color("#bcd9ff");
+
 export type Look = {
   color: string;
   rim?: string;
@@ -159,7 +162,12 @@ export class Character {
   private readonly heart = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
 
+  private readonly coat: THREE.Color;
+  private readonly rim: THREE.Color;
+
   constructor(private readonly air: AirUniforms, look: Look) {
+    this.coat = new THREE.Color(look.color);
+    this.rim = new THREE.Color(look.rim ?? look.color);
     this.scale = look.height / DRAWN;
     this.own = {
       uRadius: { value: RADIUS },
@@ -266,6 +274,13 @@ export class Character {
     this.body.rotation.x = pitch;
     this.heart.copy(at);
     this.own.uLogo.value = logo;
+  }
+
+  /** Fur on end, and the current running through it, 0..1. */
+  bristle(k: number, charge: number) {
+    this.own.uLength.value = LENGTH * (1 + k * 0.9);
+    this.own.uColor.value.copy(this.coat).lerp(ICE, charge * 0.6);
+    this.own.uRim.value.copy(this.rim).lerp(ICE, charge * 0.8);
   }
 
   get center(): THREE.Vector3 {

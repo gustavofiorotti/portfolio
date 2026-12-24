@@ -21,12 +21,14 @@ import { Crumbles, Doors, Rollers } from "./mechanisms";
 import { newPace, pace } from "./pace";
 import { outlineMaterial } from "./outlines";
 import { Puffs, motes } from "./particles";
-import { Boxes, Meal, Tokens } from "./props";
+import { halo, Boxes, Meal, Tokens } from "./props";
 import { buildScenery } from "./scenery";
 import { BOWL, CUSHION_TOP, LAMP } from "./scenery/bobby-corner";
 import { ShadowMap } from "./shadow";
 import { Sparks } from "./sparks";
 import { ease } from "./spring";
+import { Curtain } from "./curtain";
+import { causeOf, dying, type Cause } from "./dying";
 import { glimpseAt, WALK_Z, walkOf } from "./glimpse";
 import { moodAt, newMood } from "./themes";
 import { Veils } from "./veils";
@@ -107,7 +109,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   let respawns = -1;
   let time = 0;
   let sinceLand = 0;
-  let gone = 0;
+  /** His death, while it lasts: what got him, for how long, and how fast he was falling. */
+  let fate: { cause: Cause; t: number; speed: number } | null = null;
+  let falling = 0;
+  let charge = 0;
   /** A phone held sideways: everything a bit closer. */
   let small = false;
   let warm = false;
@@ -121,7 +126,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const aura = new Aura();
   // the aura lies between everything behind him and him
   gufi.group.traverse((o) => (o.renderOrder = o.renderOrder ? 6.5 : 6));
-  scene.add(aura.mesh);
+  const curtain = new Curtain(still);
+  const jolt = halo(air, "#7fb4ff", 2.4);
+  scene.add(aura.mesh, curtain.group, jolt);
   const speed = newPace();
   const size = { width: 1, height: 1, dpr: 1 };
 
@@ -258,6 +265,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       lamps.push({ x: f.x, y: f.y, z: f.z, reach: 6.5, color: EMBER, power: 1.9 * pulse });
     }
     for (const s of sparks.lamps) if (s.power > 0.02) lamps.push({ x: s.position.x, y: s.position.y, z: s.position.z, reach: 6, color: ARC, power: s.power * 3.4 });
+    if (charge > 0) lamps.push({ x: gufi.center.x, y: gufi.center.y + 0.3, z: 1.1, reach: 4.5, color: ARC, power: charge * 5 });
     const near = tokens.nearest(gufi.center.x);
     if (near) lamps.push({ x: near.x, y: near.y, z: 0.5, reach: 1.9, color: EMBER, power: 0.5 });
     // the bit of light that came down with him, given back as the place wakes up
@@ -350,14 +358,25 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
         touchdown = false;
       }
       movePose(pose, g, landed, dt, still);
-      gone = g.dead ? Math.min(1, gone + dt * 4) : 0;
+      if (!g.dead) [fate, falling] = [null, Math.max(0, -g.vy)];
+      else if (fate) fate.t += dt;
+      else fate = { cause: causeOf(level, next), t: 0, speed: falling };
+      const last = fate && dying(fate.cause, fate.t, fate.speed, g.facing, still);
+      charge = last?.charge ?? 0;
       const breath = still ? 0 : Math.sin(time * 2.1) * 0.012;
       const scare = frightened(pose, g.facing, still);
-      gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift, (pose.tall.value + breath) * scare.tall * (1 - gone * 0.5), pose.yaw, pose.lean.value + scare.lean, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
+      if (last) gufi.pose(g.x + last.x, g.y + last.y, 0, last.tall, pose.yaw * 0.7, last.lean, 0, fate?.cause === "fall" && !still ? 1.5 : 0);
+      else gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift, (pose.tall.value + breath) * scare.tall, pose.yaw, pose.lean.value + scare.lean, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
+      gufi.bristle(last?.bristle ?? 0, charge);
+      jolt.visible = charge > 0;
+      jolt.position.copy(gufi.center);
+      jolt.material.uniforms.uGain.value = charge * 1.6;
       moveFace(face, g.mood, dt);
-      gufi.face(face, blink(time, 1));
+      gufi.face(face, last ? last.eyes : blink(time, 1));
       gufi.gaze.rotation.x = ease(gufi.gaze.rotation.x, g.grounded ? 0 : Math.max(-0.22, Math.min(0.22, -g.vy * 0.035)), 9, dt);
-      if (pose.puff && !still) puffs.dust(time, g.x - g.facing * 0.1, g.y, pose.puff);
+      if (last?.up) gufi.gaze.rotation.x = -0.34 * last.up;
+      if (charge > 0.3) puffs.sparks(time, gufi.center.x, gufi.center.y, 3, 3.4);
+      if (pose.puff && !still && !last) puffs.dust(time, g.x - g.facing * 0.1, g.y, pose.puff);
 
       boxes.draw(from, next, alpha, cut);
       tokens.draw(next, time, dt, gufi.center, still);
@@ -416,6 +435,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       if (arriving) hang(arriving.from, arriving.seconds);
       aura.draw(arriving !== null, dt);
       front3.copy(gufi.center).project(camera);
+      curtain.draw(last ? last.shut : null, front3, camera.aspect, dt);
       air.uDawn.value.set((front3.x + 1) / 2, (front3.y + 1) / 2, camera.aspect, watched);
       if (back && wire) {
         // where the cable doubles back the dark changes sides, and thins out while it does
@@ -467,8 +487,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
-      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, pageSwitch, aura, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
-      for (const mesh of [wall, dust, front, ...(eyes ? [eyes] : [])]) {
+      for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
+      for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }

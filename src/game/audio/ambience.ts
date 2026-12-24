@@ -1,96 +1,7 @@
-import type { LevelData, Theme } from "../core/types";
+import type { LevelData } from "../core/types";
+import { bedOf, type Bed } from "./beds";
 import { mixAt } from "./places";
-import { chime, piece } from "./music";
-import { bell, Dial, hiss, hz, METAL, spot, tone, vary, WOOD, type Stage } from "./synth";
-
-type Bed = {
-  /** Drone: note, volume, wave. Two slightly different voices each. */
-  drone: [note: number, gain: number, type?: OscillatorType][];
-  /** The same voices on another chord. It changes only while the drone sleeps. */
-  other: number[];
-  /** Lid over the drone: how bright the place is, Hz. */
-  lid: number;
-  air: { freq: number; q: number; gain: number };
-  hum?: number;
-  /** Something small happens somewhere, every so many seconds. */
-  every: [from: number, to: number];
-  detail: (s: Stage, out: AudioNode, at: number) => void;
-};
-
-const drip = (s: Stage, out: AudioNode, at: number) =>
-  chime(s, out, at, [81, 86, 88, 93, 85][Math.floor(Math.random() * 5)], 0.035, 2.4);
-
-const creak = (s: Stage, out: AudioNode, at: number) => {
-  const f = vary(170, 260);
-  for (let i = 0; i < 9; i++) {
-    const t = at + i * 0.045 + (i / 9) ** 2 * 0.15;
-    tone(s, out, { at: t, type: "sawtooth", freq: f * (1 + i * 0.028), gain: 0.018, attack: 0.004, decay: 0.035 });
-    hiss(s, out, { at: t, freq: f * 5, q: 6, gain: 0.05, decay: 0.03 });
-  }
-};
-
-const BEDS: Record<Theme | "unknown", Bed> = {
-  // the back of the page: hollow, blue, something glints far up
-  "under-page": {
-    drone: [[38, 0.0156], [45, 0.018, "triangle"], [52, 0.02, "triangle"], [57, 0.0186, "triangle"]],
-    other: [35, 47, 54, 61],
-    lid: 620,
-    air: { freq: 420, q: 0.7, gain: 0.055 },
-    every: [5, 19],
-    detail: (s, out, at) => {
-      if (Math.random() < 0.7) drip(s, out, at);
-      else hiss(s, out, { at, color: "pink", freq: 2600, to: 1500, q: 0.7, gain: 0.04, attack: 0.35, decay: 0.7 }); // a sheet settles
-    },
-  },
-  // tall stacks on rails: wood, dust, weight overhead
-  "card-depot": {
-    drone: [[35, 0.0156], [42, 0.0104, "triangle"], [50, 0.022, "triangle"], [57, 0.0186, "triangle"]],
-    other: [43, 47, 54, 59],
-    lid: 540,
-    air: { freq: 300, q: 0.8, gain: 0.061 },
-    every: [6, 20],
-    detail: (s, out, at) => {
-      const r = Math.random();
-      if (r < 0.4) creak(s, out, at);
-      else if (r < 0.7) [0, 0.21, 0.34].forEach((d) => bell(s, out, at + d, vary(520, 560), 0.028 - d * 0.04, 0.5, METAL));
-      else bell(s, out, at, hz([62, 66, 69, 73][Math.floor(Math.random() * 4)]), 0.055, 0.7, WOOD);
-    },
-  },
-  // alive, badly: mains hum with an uneasy fourth, relays ticking
-  "fuse-room": {
-    drone: [[38, 0.013], [45, 0.01, "sawtooth"], [52, 0.012, "triangle"], [56, 0.0161, "triangle"]],
-    other: [40, 47, 50, 57],
-    lid: 460,
-    air: { freq: 900, q: 0.6, gain: 0.025 },
-    hum: 73.4,
-    every: [3, 13],
-    detail: (s, out, at) => {
-      if (Math.random() < 0.65) {
-        const n = 1 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < n; i++) hiss(s, out, { at: at + i * 0.11, freq: 2700, q: 5, gain: 0.13, attack: 0.001, decay: 0.018 });
-      } else hiss(s, out, { at, color: "crackle", filter: "highpass", freq: 2500, gain: 0.16, attack: 0.02, hold: vary(0.05, 0.25), decay: 0.06 });
-    },
-  },
-  // warm, small, close: pieces of the tune, as if remembered
-  "bobby-corner": {
-    drone: [[50, 0.03, "triangle"], [57, 0.031, "triangle"], [62, 0.0186], [66, 0.0198, "triangle"], [73, 0.004]],
-    other: [43, 55, 62, 66, 74],
-    lid: 950,
-    air: { freq: 260, q: 0.6, gain: 0.028 },
-    every: [5, 12],
-    detail: (s, out, at) => {
-      piece(Math.floor(Math.random() * 4)).forEach((n, i) => chime(s, out, at + i * 0.46, n - 12, 0.05, 1.7));
-    },
-  },
-  unknown: {
-    drone: [[38, 0.0156], [45, 0.016, "triangle"], [52, 0.018, "triangle"]],
-    other: [43, 50, 57],
-    lid: 560,
-    air: { freq: 380, q: 0.7, gain: 0.050 },
-    every: [6, 18],
-    detail: drip,
-  },
-};
+import { Dial, hz, spot, vary, type Stage } from "./synth";
 
 function playBed(s: Stage, out: AudioNode, bed: Bed) {
   const { ctx } = s;
@@ -191,30 +102,35 @@ function playBed(s: Stage, out: AudioNode, bed: Bed) {
 
 /** The place itself. Only what is near is running; a bed nobody hears is let go. */
 export function createAmbience(s: Stage, out: AudioNode, level: LevelData) {
-  const beds = new Map<Theme, ReturnType<typeof playBed> & { silent: number }>();
+  const beds = new Map<Bed, ReturnType<typeof playBed> & { silent: number }>();
   let nextDetail = s.ctx.currentTime + 3;
   return {
     /** Returns how big the place is. `calm` 0..1: details keep quiet while something is after him, or in the dark. */
     move(x: number, y: number, now: number, calm: number) {
-      const { themes: mix, size } = mixAt(level, x, y);
-      for (const [theme, share] of mix) {
-        const bed = beds.get(theme) ?? { ...playBed(s, out, BEDS[theme] ?? BEDS.unknown), silent: 0 };
-        beds.set(theme, bed);
+      const { mix, size } = mixAt(level, x, y);
+      const shares = new Map<Bed, number>();
+      for (const [section, share] of mix) {
+        const bed = bedOf(section);
+        shares.set(bed, (shares.get(bed) ?? 0) + share);
+      }
+      for (const [kind, share] of shares) {
+        const bed = beds.get(kind) ?? { ...playBed(s, out, kind), silent: 0 };
+        beds.set(kind, bed);
         bed.silent = 0;
         bed.level.to(Math.sqrt(share), now);
         bed.tide(now);
       }
-      for (const [theme, bed] of beds) {
-        if (mix.has(theme)) continue;
+      for (const [kind, bed] of beds) {
+        if (shares.has(kind)) continue;
         bed.level.to(0, now);
         bed.silent ||= now;
         if (now - bed.silent < 4) continue;
         bed.stop(now + 0.1);
-        beds.delete(theme);
+        beds.delete(kind);
       }
       if (now < nextDetail) return size;
-      const theme = [...mix].sort((a, b) => b[1] - a[1])[0]?.[0];
-      const bed = (theme && BEDS[theme]) || BEDS.unknown;
+      const bed = [...shares].sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (!bed) return size;
       nextDetail = now + vary(...bed.every);
       if (calm > 0.6) bed.detail(s, spot(s, { pan: vary(-0.8, 0.8), gain: vary(0.6, 1), room: 0.9 }), now + 0.03);
       return size;

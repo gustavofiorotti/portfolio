@@ -266,3 +266,42 @@ it("a door that sinks leaves the floor over it free, and the ground whole", () =
   expect(sim.view.gufi).toMatchObject({ y: 3.3 });
   expect(sim.view.gufi.x).toBeGreaterThan(9);
 });
+
+describe("a key that comes back up by itself", () => {
+  const fan = { id: "f", x: 6, y: 0, w: 2, h: 3, plate: "p" };
+  const level = flat({ plates: [{ id: "p", x: 1, y: 0, w: 1.4, door: "d", holds: 2 }], doors: [{ id: "d", x: 12, y: 0, w: 0.5, h: 3 }], fans: [fan], boxes: [{ id: "b", x: 6.4, y: 0, w: 1.2, h: 1.2 }] });
+  const pressed = () => {
+    const sim = createSim(level);
+    Object.assign(sim.view.gufi, { x: 1.7 });
+    run(sim, NO_INPUT, 0.2);
+    Object.assign(sim.view.gufi, { x: -3 });
+    return sim;
+  };
+  it("keeps its door open and its wind blowing until the time is up", () => {
+    const sim = pressed();
+    expect(sim.view.plates[0]).toMatchObject({ down: true, left: 1 });
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.plates[0].left).toBeCloseTo(0.5, 1);
+    expect(sim.view.doors[0].open).toBe(1);
+    expect(sim.view.fans[0].active).toBe(true);
+    run(sim, NO_INPUT, 2);
+    expect(sim.view.plates[0]).toMatchObject({ down: false, left: 0 });
+    expect(sim.view.doors[0].open).toBe(0);
+    expect(sim.view.fans[0].active).toBe(false);
+  });
+  it("its wind takes a box to the top and keeps it there, with whoever is on it, and lets it fall", () => {
+    const sim = pressed();
+    Object.assign(sim.view.gufi, { x: 7, y: 1.2, vy: 0 });
+    run(sim, NO_INPUT, 1.7);
+    expect(sim.boxes[0].y).toBeCloseTo(3, 2);
+    expect(sim.view.gufi.y).toBeCloseTo(4.2, 1);
+    run(sim, NO_INPUT, 2);
+    expect(sim.boxes[0].y).toBe(0);
+    expect(sim.view.gufi.y).toBeCloseTo(1.2, 1);
+  });
+  it("a box that comes down on him stays on his head", () => {
+    const sim = createSim(flat({ boxes: [{ id: "b", x: -0.6, y: 3, w: 1.2, h: 1.2 }] }));
+    run(sim, NO_INPUT, 2);
+    expect(sim.boxes[0].y).toBeCloseTo(0.9, 2);
+  });
+});

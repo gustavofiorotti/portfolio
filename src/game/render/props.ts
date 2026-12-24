@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { POUR_FLIES, reunionOf } from "../core/reunion";
-import type { GameView, LevelData } from "../core/types";
+import type { GameView, LevelData, Rect } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder, type Paint } from "./builder";
 import type { Puffs } from "./particles";
@@ -66,6 +66,8 @@ function cardBox(w: number, h: number): THREE.BufferGeometry {
 /** No two crates in a row look the same. */
 const KINDS = [crate, keycap, cardBox];
 
+const inside = (f: Rect, x: number, y: number) => x > f.x && x < f.x + f.w && y > f.y + 0.05 && y <= f.y + f.h + 0.01;
+
 export class Boxes {
   readonly group = new THREE.Group();
   private readonly meshes: THREE.Mesh[] = [];
@@ -84,6 +86,7 @@ export class Boxes {
   get zero(): THREE.Object3D | undefined {
     return this.meshes[this.level.boxes.findIndex((b) => b.look === "zero")];
   }
+  private readonly loose: number[] = [];
   draw(prev: GameView, next: GameView, alpha: number, cut: boolean, dt: number, still: boolean) {
     this.meshes.forEach((m, i) => {
       const b = next.boxes[i];
@@ -97,6 +100,14 @@ export class Boxes {
       m.position.set(a.x + (b.x - a.x) * alpha, a.y + (b.y - a.y) * alpha, 0);
       const { w, h } = this.level.boxes[i];
       this.back[i].apply(m, { x: w / 2, y: h / 2 }, dt, still);
+      // held up by the wind it is never quite still
+      const blown = !still && next.fans.some((f, k) => f.active && inside(this.level.fans[k], b.x + w / 2, b.y));
+      const k = (this.loose[i] = (this.loose[i] ?? 0) + ((blown ? 1 : 0) - (this.loose[i] ?? 0)) * Math.min(1, dt * 5));
+      if (k < 0.004) return void (m.rotation.z = 0);
+      const turn = Math.sin(next.time * 5.2 + i) * 0.035 * k;
+      m.rotation.z = turn;
+      m.position.x += Math.sin(turn) * h * 0.5;
+      m.position.y += (0.03 + Math.sin(next.time * 7.1) * 0.02) * k;
     });
   }
   dispose() {

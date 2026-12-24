@@ -30,8 +30,11 @@ export type Crumble = Rect & { id: string };
  * it goes down into the ground instead, where there is another floor right over it.
  */
 export type Door = Rect & { id: string; opensNear?: number; sinks?: boolean };
-/** Flat on the floor (it never blocks): down while a box or Gufi is on it. `door`: the id it opens. */
-export type Plate = { id: string; x: number; y: number; w: number; door: string };
+/**
+ * Flat on the floor (it never blocks): down while a box or Gufi is on it. `door`: the id it opens, ""
+ * when it works something else. `holds`: seconds it takes to come back up once let go of, and until then it counts as down.
+ */
+export type Plate = { id: string; x: number; y: number; w: number; door: string; holds?: number };
 /**
  * Something round that comes rolling from `fromX` to `toX`, on a flat floor at `y`, once Gufi is in
  * its way (and past `trip`, going the same way as it), and again every `every` seconds while he is. Made to be jumped over. Both ends must be out of sight (a hole, a pipe, a pit).
@@ -45,8 +48,8 @@ export type Roller = { id: string; y: number; r: number; fromX: number; toX: num
  */
 export type Chase = { id: string; triggerX: number; startX: number; endX: number; speed: number; fromY?: number; toY?: number };
 
-/** A column of warm air: it lifts a ball of fur like him. `period`/`onFor`/`phase` as in `Hazard`; none = always on. */
-export type Fan = Rect & { id: string; period?: number; onFor?: number; phase?: number };
+/** A column of warm air: it lifts a ball of fur like him, and a box up to its top. `period`/`onFor`/`phase` as in `Hazard`; none = always on. With `plate`, only while that plate is down. */
+export type Fan = Rect & { id: string; period?: number; onFor?: number; phase?: number; plate?: string };
 /**
  * A platform (starts at `x`,`y`) that travels to `toX`,`toY` and back, `seconds`
  * each way, resting `rest` at the ends. With `plate`, it goes only while that plate is down and
@@ -160,7 +163,7 @@ export type GameView = {
   /** 0 = closed, 1 = all the way up. Same order as `LevelData.doors`. */
   doors: { id: string; open: number }[];
   /** Same order as `LevelData.plates`. */
-  plates: { id: string; down: boolean }[];
+  plates: { id: string; down: boolean; /** What is left of its time, 1 while something is on it. Only those that hold. */ left?: number }[];
   /** Center. Not `active`: out of sight, waiting for its next trip. Same order as `LevelData.rollers`. */
   rollers: { id: string; x: number; y: number; active: boolean }[];
   /** Front of the dark that is after him, in x, and which way it runs; null when nothing is. */

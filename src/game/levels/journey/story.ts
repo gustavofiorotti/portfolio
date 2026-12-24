@@ -21,6 +21,7 @@ const STORY: Record<string, Sign[]> = {
   descent: [["cable-spark", 24, 3.4], ["draft-peek", 32, -4.5], ["lamp", 52, -9]],
   ducts: [["cursor-wind", 9.4, 0, 3], ["cursor-wind", 25.5, -2, 4], ["cable-spark", 112, 3], ["lamp", 118, 0]],
   hoist: [["cursor-asleep", 4, 0, 3], ["draft-peek", 40, 0], ["cable-spark", 51, 4], ["fur-scrap", 65, 0], ["lamp", 69, 0], ["bowl", 70, 0]],
+  gusts: [["cursor-wind", 30.1, 0, 3], ["fur-scrap", 36, 4.5], ["cable-spark", 56, 7], ["lamp", 100, 0]],
   dark: [["cursor-flee", 10, 0, 5], ["lamp", 53, 0], ["cursor-light", 53, 1.6, 4], ["draft-run", 65, 0], ["lamp", 101, 0], ["cursor-light", 101, 1.6, 5]],
   // from here on he is everywhere: what he broke, what he ate, and whom he thinks of
   quiet: [["room", 7.2, 0], ["niche", 16.4, 0], ["cursor-follow", 19, 0], ["shard", 21.5, 0, 1], ["drawing", 30.5, 0, 1], ["sack", 45.2, 0], ["shard", 60.5, 0, 2], ["drawing", 65, 0, 2]],

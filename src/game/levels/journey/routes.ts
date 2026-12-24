@@ -52,6 +52,11 @@ export const ROUTES: Record<string, (p: Pilot) => unknown> = {
     p.push("box-hoist", 12.4).lift("lift-hoist").push("box-hoist", 16.7).until(() => p.at("lift-hoist").y > 4.69).push("box-hoist", 23.9)
       .climb(24.6).stand(25).bump().stand(22.8).push("box-hoist", 44.03).run(44.5).until(() => p.y < 1.3).stand(43).wind("fan-hoist").until(() => !p.blows("fan-hoist"))
       .push("box-hoist", 55.78).climb(56.4).climb(58).run(77),
+  gusts: (p) =>
+    p.run(16.8).run(23).jump(23.8, 27).run(30).until(() => p.y > 4.6).drift(32).run(40.4).until(() => p.sim.view.gufi.grounded).stand(41.2).jump(41.4, 42.8, 0.05).push("box-gust", 50.38)
+      .run(44.9).jump(44.7, 43.4).jump(42.7, 41).stand(40.9).jump(41.2, 44).run(46.2).until(() => p.at("box-gust").y > 3.19, () => (p.x < 49.2 ? { right: true } : {}))
+      .push("box-gust", 58.78).climb(59.6).climb(61).run(66.4).until(() => p.y === 0)
+      .run(75).jump(75.2, 78.6).run(84).run(90.4).until(() => p.y > 3.9).drift(93).run(103),
   dark: (p) =>
     p.jump(15.6, 19.2).jump(21.4, 23).jump(27.6, 30.2).jump(30.7, 32.2).jump(32.5, 34.6).jump(35.95, 38.8).jump(40.6, 44.2).run(54)
       .run(60).jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.4).run(78).jump(78.95, 81.8).run(85).drift(95).run(103)

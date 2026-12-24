@@ -26,6 +26,7 @@ export type GameSound =
   | { kind: "zap"; x: number; y: number; tall: boolean }
   | { kind: "crack"; x: number; y: number }
   | { kind: "crumbled"; x: number; y: number }
+  | { kind: "tick"; x: number; y: number; hurry: boolean }
   | { kind: "plate"; x: number; y: number; down: boolean }
   | { kind: "doorStop"; x: number; y: number; open: boolean }
   | { kind: "switch"; x: number; y: number; on: boolean }
@@ -53,6 +54,10 @@ function floorUnder(view: GameView, level: LevelData): Floor {
   });
   return onCrate ? "crate" : sectionAt(level, x, y)?.theme ?? "under-page";
 }
+
+const HURRY = 1.5;
+/** Which tick of a key coming back up this is. */
+const tickOf = (left: number) => (left < HURRY ? Math.ceil(left * 4) + 100 : Math.ceil(left * 2));
 
 /**
  * Turns the state of the game into things that make noise, by comparing each frame with the one
@@ -141,6 +146,9 @@ export function createListener(level: LevelData) {
 
     level.plates?.forEach((p, i) => {
       const down = view.plates[i]?.down;
+      const left = (view.plates[i]?.left ?? 0) * (p.holds ?? 0), before = (was.plates[i]?.left ?? 0) * (p.holds ?? 0);
+      // it ticks while it comes back up, twice as fast at the end
+      if (left > 0 && left < before && tickOf(left) !== tickOf(before)) out.push({ kind: "tick", x: p.x + p.w / 2, y: p.y, hurry: left < HURRY });
       if (down !== was.plates[i]?.down) out.push({ kind: "plate", x: p.x + p.w / 2, y: p.y, down: !!down });
     });
     level.doors?.forEach((d, i) => {

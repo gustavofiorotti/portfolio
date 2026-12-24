@@ -65,5 +65,10 @@ export const DARK_NEAR = 6;
 /** Warm air: how hard it pushes him up, and the speed he settles at. */
 export const FAN_PUSH = 40;
 export const FAN_RISE = 5;
+/** How far over its top he bobs. */
+export const FAN_BOB = 0.5;
+/** A box is another matter: it takes its time to leave the floor, and goes up slower. */
+export const FAN_BOX_PUSH = 7;
+export const FAN_BOX_RISE = 2.8;
 /** A checkpoint counts only this near it, in x past it and in y. */
 export const CHECKPOINT_REACH = 4;

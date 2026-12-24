@@ -10,7 +10,8 @@ export type Machines = {
   doors: number[];
   /** Seconds Gufi has been waiting by each `opensNear` door; past HELP_TIME it stays open. */
   waited: number[];
-  plates: boolean[];
+  /** Seconds each plate still counts as down; 0: up. */
+  plates: number[];
   lifts: LiftState[];
   /** Circuits that are on. */
   circuits: Set<string>;
@@ -33,7 +34,7 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
   crumbles: level.crumbles.map((c) => ({ since: null, y: c.y, vy: 0 })),
   doors: level.doors.map(() => 0),
   waited: level.doors.map(() => 0),
-  plates: level.plates.map(() => false),
+  plates: level.plates.map(() => 0),
   lifts: createLifts(level),
   circuits: on,
   touched: level.switches.map(() => false),
@@ -82,7 +83,7 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
   });
 
   level.plates.forEach((p, i) => {
-    m.plates[i] = movers.some((r) => standsOn(r, p.y, p.x, p.w, T.PLATE_BITE));
+    m.plates[i] = movers.some((r) => standsOn(r, p.y, p.x, p.w, T.PLATE_BITE)) ? (p.holds ?? T.STEP) : Math.max(0, m.plates[i] - T.STEP - 1e-9);
   });
 
   level.doors.forEach((d, i) => {
@@ -90,7 +91,7 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
       const near = Math.abs(movers[0].x + movers[0].w / 2 - (d.x + d.w / 2)) < d.opensNear;
       m.waited[i] = near ? m.waited[i] + T.STEP : 0;
     }
-    const held = m.waited[i] >= T.HELP_TIME || level.plates.some((p, k) => p.door === d.id && m.plates[k]);
+    const held = m.waited[i] >= T.HELP_TIME || level.plates.some((p, k) => p.door === d.id && m.plates[k] > 0);
     const next = Math.max(0, Math.min(1, m.doors[i] + ((held ? 1 : -1) * T.STEP) / T.DOOR_TIME));
     // coming down, it waits for whoever is under it
     if (next < m.doors[i] && movers.some((r) => overlaps(r, doorRect(d, next)))) return;
@@ -115,14 +116,24 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
     m.phantoms[i] = wanted;
   });
 
-  return stepLifts(level, m.lifts, (id) => level.plates.some((p, k) => p.id === id && m.plates[k]), movers);
+  return stepLifts(level, m.lifts, (id) => pressed(level, m, id), movers);
 }
 
 export const fanOn = (f: Fan, time: number) =>
   f.period === undefined || (time + (f.phase ?? 0)) % f.period < (f.onFor ?? f.period / 2);
 
-export const inFan = (level: LevelData, time: number, body: Rect) =>
-  level.fans.some((f) => fanOn(f, time) && overlaps(body, f));
+const pressed = (level: LevelData, m: Machines, id: string) => level.plates.some((p, k) => p.id === id && m.plates[k] > 0);
+const blows = (level: LevelData, m: Machines, f: Fan, time: number) => (f.plate === undefined ? fanOn(f, time) : pressed(level, m, f.plate));
+
+export const inFan = (level: LevelData, m: Machines, time: number, body: Rect) =>
+  level.fans.some((f) => overlaps(body, f) && blows(level, m, f, time));
+
+/** How high the wind under a box takes it, or null: it has to have most of itself in there. */
+export function windUnder(level: LevelData, m: Machines, time: number, box: Rect): number | null {
+  const x = box.x + box.w / 2;
+  const f = level.fans.find((o) => x > o.x && x < o.x + o.w && box.y <= o.y + o.h && box.y + box.h > o.y && blows(level, m, o, time));
+  return f ? f.y + f.h : null;
+}
 
 /** Between the ends of its run, or over it; to set it off he must also have come as far as `trip`. */
 function inWay(r: Roller, body: Rect, running: boolean): boolean {
@@ -192,9 +203,9 @@ export function publishMachines(level: LevelData, m: Machines, view: GameView, b
     return { id: c.id, y: s.y, shaking: s.since !== null && firm(s) };
   });
   view.doors = level.doors.map((d, i) => ({ id: d.id, open: m.doors[i] }));
-  view.plates = level.plates.map((p, i) => ({ id: p.id, down: m.plates[i] }));
+  view.plates = level.plates.map((p, i) => ({ id: p.id, down: m.plates[i] > 0, ...(p.holds && { left: m.plates[i] / p.holds }) }));
   view.rollers = level.rollers.map((r, i) => ({ id: r.id, ...rollerAt(r, m.rollers[i] ?? -1) }));
-  view.fans = level.fans.map((f) => ({ id: f.id, active: fanOn(f, view.time) }));
+  view.fans = level.fans.map((f) => ({ id: f.id, active: blows(level, m, f, view.time) }));
   view.lifts = level.lifts.map((l, i) => {
     const { x, y } = liftRect(l, m.lifts[i]);
     return { id: l.id, x, y };

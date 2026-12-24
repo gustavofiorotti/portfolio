@@ -168,3 +168,9 @@ export function fixed(s: Stage, out: AudioNode, at: number, n: number) {
   hiss(s, out, { at, freq: 2100, q: 1.3, gain: 0.34, attack: 0.001, decay: 0.035 });
   bell(s, out, at, hz([69, 73, 76, 81][n]), 0.1, n === 3 ? 0.9 : 0.4, GLASS);
 }
+
+/** The spring of a key counting down. */
+export function tick(s: Stage, out: AudioNode, at: number, hurry: boolean) {
+  hiss(s, out, { at, freq: hurry ? 3400 : 2600, q: 3, gain: 0.3, attack: 0.001, decay: 0.022 });
+  bell(s, out, at, hurry ? 1240 : 930, 0.05, 0.06, WOOD);
+}

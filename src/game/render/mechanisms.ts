@@ -133,10 +133,15 @@ export class Doors {
 
     this.plates = level.plates.map((p) => {
       const at = level.doors.findIndex((d) => d.id === p.door);
-      const d = level.doors[at];
+      const fan = level.fans.find((f) => f.plate === p.id);
+      // a wind is worked from the post beside its grate
+      const d = level.doors[at] ?? (fan && { x: fan.x - 0.35, y: fan.y, w: 0, h: 0.9, sinks: false });
       const b = new Builder();
       b.slab(p.w, 1.9, 0.1, 0.12, { color: "#b98b45", shine: 0.7, wear: 0.6 }, { x: 0, y: 0.05, z: -0.1, rx: -Math.PI / 2 });
       for (let i = -1; i <= 1; i++) b.block(-p.w * 0.36, 0.1, i * 0.5 - 0.1, p.w * 0.72, 0.015, 0.09, DARK);
+      // one that comes back by itself stands up on a spring, to be seen rising
+      const tall = p.holds ? 0.2 : 0.075;
+      if (p.holds) for (const x of [-0.36, 0.36]) for (const z of [-0.7, 0.5]) for (let i = 0; i < 4; i++) b.add(new THREE.TorusGeometry(0.09, 0.018, 5, 12), DARK, { x: x * p.w, y: 0.02 - i * 0.05, z, rx: Math.PI / 2 });
       const plate = new THREE.Mesh(b.build(), world);
       plate.position.set(p.x + p.w / 2, p.y, 0);
       const rim = new Builder();
@@ -144,7 +149,7 @@ export class Doors {
       const well = new THREE.Mesh(rim.build(), world);
       this.group.add(plate, well);
       this.junk.push(plate.geometry, well.geometry);
-      if (!d) return { plate, y: p.y, sink: 0, door: -1, charge: 0, wire: null, glow: null };
+      if (!d) return { plate, y: p.y, sink: 0, tall, door: -1, charge: 0, wire: null, glow: null };
 
       const head = d.y + d.h + (d.sinks ? -0.6 : 0.4);
       const wire = this.string(p.x + p.w / 2, p.y, d.x + d.w / 2, head, air);
@@ -153,7 +158,7 @@ export class Doors {
       this.group.add(wire, glow);
       this.junk.push(glow.geometry, glow.material);
       this.lamps.push({ position: new THREE.Vector3(d.x + d.w / 2, head, 1.5), power: 0 });
-      return { plate, y: p.y, sink: 0, door: at, charge: 0, wire, glow };
+      return { plate, y: p.y, sink: 0, tall, door: 0, charge: 0, wire, glow };
     });
   }
 
@@ -216,12 +221,16 @@ export class Doors {
     let lamp = 0;
     for (const [i, p] of this.plates.entries()) {
       const down = next.plates[i]?.down ?? false;
-      p.sink = ease(p.sink, down ? 0.075 : 0, 22, dt);
-      p.plate.position.y = p.y - p.sink;
+      const left = next.plates[i]?.left;
+      const lifted = p.tall - 0.075;
+      p.sink = ease(p.sink, down ? 0.075 + lifted * (left ?? 1) : 0, 22, dt);
+      p.plate.position.y = p.y + lifted - p.sink;
       if (p.door < 0) continue;
       p.charge = cut && !down ? 0 : Math.max(0, Math.min(1, p.charge + (down ? dt * 4 : -dt * 3)));
-      p.wire!.material.uniforms.uCharge.value = p.charge;
-      const lit = p.charge >= 1 ? 1 : 0;
+      // its bulbs are the clock: they go out one by one, back from the far end
+      const shown = left !== undefined && left < 1 ? Math.min(p.charge, left) : p.charge;
+      p.wire!.material.uniforms.uCharge.value = shown;
+      const lit = p.charge >= 1 ? (left === undefined ? 1 : 0.35 + 0.65 * left) : 0;
       p.glow!.material.uniforms.uGain.value = ease(p.glow!.material.uniforms.uGain.value, lit * 1.3, 14, dt);
       this.lamps[lamp++].power = p.charge * p.charge;
     }

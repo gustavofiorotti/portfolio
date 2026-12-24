@@ -1,4 +1,4 @@
-import { beyondChase, createMachines, inFan, machineSolids, publishMachines, rollerHits, rollOn, stepChase, stepMachines, type Machines } from "./machines";
+import { beyondChase, createMachines, inFan, machineSolids, publishMachines, rollerHits, rollOn, stepChase, stepMachines, windUnder, type Machines } from "./machines";
 import { isOn, type Ride } from "./lifts";
 import { overlaps, sweep } from "./physics";
 import * as T from "./tuning";
@@ -205,10 +205,16 @@ function moveBoxes(sim: Sim) {
   sim.boxes.forEach((box, i) => {
     if (Math.abs(box.x - sim.view.gufi.x) > T.AWAKE) return; // asleep
     const others = sim.boxes.filter((b) => b !== box);
-    box.vy = Math.max(-T.MAX_FALL, box.vy - T.GRAVITY * T.STEP);
-    const wanted = box.vy * T.STEP;
-    const moved = sweep(box, "y", wanted, [...solids, ...others]);
+    const body = bodyOf(sim);
+    const top = windUnder(sim.level, sim.machines, sim.view.time, box);
+    box.vy = top === null ? Math.max(-T.MAX_FALL, box.vy - T.GRAVITY * T.STEP) : Math.min(T.FAN_BOX_RISE, box.vy + T.FAN_BOX_PUSH * T.STEP);
+    const wanted = Math.min(box.vy * T.STEP, top === null ? Infinity : top - box.y);
+    // coming down it rests on his head; going up it takes along whoever is on top
+    const under = wanted < 0 && !overlaps(body, box) ? [body] : [];
+    const rides = wanted > 0 && isOn(body, box);
+    const moved = sweep(box, "y", wanted, [...solids, ...others, ...under]);
     box.y += moved;
+    if (rides) sim.view.gufi.y += sweep(body, "y", moved, [...solids, ...others]);
     if (moved !== wanted) box.vy = 0;
     if (box.y < T.FALL_LIMIT) Object.assign(box, sim.level.boxes[i], { vy: 0 });
   });
@@ -263,7 +269,9 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
   g.pushing = false;
   let movedX = sweep(bodyOf(sim), "x", wantedX, [...solids, ...sim.boxes]);
   g.x += movedX;
-  if (movedX !== wantedX && dir && wasGrounded) {
+  // the wind holds him up like a floor would: he can push from it, and from the top of it, where he bobs
+  const held = wasGrounded || inFan(sim.level, sim.machines, sim.view.time, { ...bodyOf(sim), y: g.y - T.FAN_BOB });
+  if (movedX !== wantedX && dir && held) {
     const probe = bodyOf(sim);
     probe.x += dir * 0.01;
     const box = sim.boxes.find((b) => overlaps(probe, b));
@@ -285,7 +293,7 @@ function moveGufi(sim: Sim, input: Input, pressed: boolean) {
   }
   if (movedX !== wantedX) g.vx = movedX / T.STEP;
 
-  if (inFan(sim.level, sim.view.time, bodyOf(sim))) g.vy = Math.min(Math.max(g.vy, T.FAN_RISE), g.vy + T.FAN_PUSH * T.STEP);
+  if (inFan(sim.level, sim.machines, sim.view.time, bodyOf(sim))) g.vy = Math.min(Math.max(g.vy, T.FAN_RISE), g.vy + T.FAN_PUSH * T.STEP);
   else g.vy = Math.max(-T.MAX_FALL, g.vy - (g.vy > 0 ? T.GRAVITY : T.FALL_GRAVITY) * T.STEP);
   const wantedY = g.vy * T.STEP;
   const movedY = sweep(bodyOf(sim), "y", wantedY, [...solids, ...sim.boxes]);

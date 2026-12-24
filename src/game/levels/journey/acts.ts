@@ -11,10 +11,11 @@ import { city } from "./6a-city";
 import { descent } from "./6b-descent";
 import { ducts } from "./7-ducts";
 import { hoist } from "./7b-hoist";
+import { gusts } from "./7c-gusts";
 import { dark } from "./8-dark";
 import { quiet } from "./9-quiet";
 import type { Stretch } from "./stretch";
 import { underPage } from "./1-under-page";
 
 /** Every stretch, in the order they are walked. */
-export const ACTS: Stretch[] = [underPage, depot, narrow, rollers, well, fuses, circuits, sign, city, descent, ducts, hoist, dark, quiet, homeward, corner];
+export const ACTS: Stretch[] = [underPage, depot, narrow, rollers, well, fuses, circuits, sign, city, descent, ducts, hoist, gusts, dark, quiet, homeward, corner];

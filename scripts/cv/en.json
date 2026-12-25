@@ -40,7 +40,7 @@
       "title": "Portfolio",
       "dates": "Nov 2026 – present",
       "url": "gus.poke.site",
-      "desc": "Bilingual (PT/EN) personal website with Next.js, TypeScript and Tailwind CSS: interactive 3D characters in React Three Fiber with quality that adapts to the device's performance, a command menu, GitHub integration, a responsive and accessible layout, and deployment on Vercel. Includes a platformer game."
+      "desc": "Bilingual (PT/EN) personal website with Next.js, TypeScript and Tailwind CSS: interactive 3D characters in React Three Fiber with quality that adapts to the device's performance, a command menu, GitHub integration, a responsive and accessible layout, and deployment on Vercel. Includes an original platformer game built with Three.js, with automated level tests."
     },
     {
       "title": "juridiQue",
@@ -74,7 +74,7 @@
   },
   "skills": [
     ["Languages", "TypeScript, JavaScript, Python, C#, SQL"],
-    ["Frontend", "React, Next.js, Tailwind CSS, HTML and CSS"],
+    ["Frontend", "React, Next.js, Three.js, Tailwind CSS, HTML and CSS"],
     ["Backend and data", "NestJS, Flask, REST APIs, PostgreSQL, SQL Server, MySQL"],
     ["Infrastructure and tools", "Docker, Nginx, Cloudflare, SSH, Git, Azure DevOps"],
     ["AI in development", "Claude Code, AI agents and MCP (Model Context Protocol)"]

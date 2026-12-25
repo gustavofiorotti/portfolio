@@ -90,7 +90,7 @@
     "items": {
       "portfolio": {
         "period": "Nov 2026 – now",
-        "desc": "This site: Next.js with static export, PT/EN, interactive 3D characters with adaptive quality, a ⌘K menu, GitHub activity, animations with Motion and a platformer game.",
+        "desc": "This site: Next.js with static export, PT/EN, interactive 3D characters with adaptive quality, a ⌘K menu, GitHub activity, animations with Motion and an original platformer game.",
         "alt": "Portfolio logo"
       },
       "juridique": {
@@ -169,7 +169,7 @@
       },
       "frontend": {
         "k": "frontend",
-        "v": "React, Next.js, Tailwind CSS, HTML, CSS"
+        "v": "React, Next.js, Three.js, Tailwind CSS, HTML, CSS"
       },
       "backend": {
         "k": "backend & data",

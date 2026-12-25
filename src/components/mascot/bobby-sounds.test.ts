@@ -55,7 +55,7 @@ describe("Bobby's sounds", () => {
     expect(names()).not.toContain("woohoo");
   });
 
-  it("the last clicks before the secret get tenser, and the last one lets go", () => {
+  it("the last clicks before the secret get tenser, and on the last one he blows up", () => {
     pokeSounds(1, 1);
     pokeSounds(4, EGG_GOAL * 0.6);
     expect(names()).toEqual(["poke", "poke"]);
@@ -64,7 +64,7 @@ describe("Bobby's sounds", () => {
     pokeSounds(4, EGG_GOAL - 1);
     pokeSounds(4, EGG_GOAL);
     pokeSounds(4, EGG_GOAL + 1);
-    expect(names()).toEqual(["poke", "charge", "poke", "charge", "poke", "hatch", "poke"]);
+    expect(names()).toEqual(["poke", "charge", "poke", "charge", "complain", "poke"]);
     const [a, b] = vi.mocked(play).mock.calls.filter(([n]) => n === "charge").map(([, k]) => k!);
     expect(b).toBeGreaterThan(a);
   });

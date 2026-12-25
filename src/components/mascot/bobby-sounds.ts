@@ -33,7 +33,7 @@ export function throwSounds(h: Heard, th: Throw, t: number) {
 
 /** A poke that left him at anger `level`, the `clicks`-th in a row towards the secret. */
 export function pokeSounds(level: number, clicks: number) {
+  if (clicks === EGG_GOAL) return play("complain", 2); // he blows up: a yelp would cut his voice
   play("poke", level);
-  if (clicks === EGG_GOAL) play("hatch");
-  else if (clicks > TENSE_FROM && clicks < EGG_GOAL) play("charge", (clicks - TENSE_FROM) / (EGG_GOAL - TENSE_FROM));
+  if (clicks > TENSE_FROM && clicks < EGG_GOAL) play("charge", (clicks - TENSE_FROM) / (EGG_GOAL - TENSE_FROM));
 }

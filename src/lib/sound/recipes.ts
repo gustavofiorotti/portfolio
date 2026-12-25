@@ -207,14 +207,6 @@ export const RECIPES = {
     tone(s, out, { at: at + 0.04, type: "sawtooth", freq: f, to: f * (1.15 + 0.5 * k), glide: 0.38, gain: 0.05 + 0.05 * k, attack: 0.25, decay: 0.16 });
     hiss(s, out, { at: at + 0.04, color: "crackle", filter: "highpass", freq: 2400, gain: 0.15 + 0.4 * k, attack: 0.28, decay: 0.12 });
   } },
-
-  /** The secret is out: the charge lets go. */
-  hatch: { gain: 0.8, room: 0.3, make: (s, out, at) => {
-    hiss(s, out, { at, freq: 5200, to: 1300, q: 0.7, gain: 0.3, attack: 0.001, decay: 0.1 });
-    tone(s, out, { at, type: "sawtooth", freq: 1100, to: 90, glide: 0.09, gain: 0.13, decay: 0.13 });
-    tone(s, out, { at, freq: 150, to: 60, glide: 0.16, gain: 0.35, decay: 0.24 });
-    [62, 69, 74, 81].forEach((n, i) => bell(s, out, at + 0.14 + i * 0.07, hz(n), 0.12, 0.5, GLASS));
-  } },
 } satisfies Record<string, Recipe>;
 
 export type Sound = keyof typeof RECIPES;

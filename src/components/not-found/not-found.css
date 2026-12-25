@@ -103,7 +103,7 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   .nf-sound:hover { transform: translateY(-1px); }
 }
 .nf-sound:active { transform: scale(0.98); }
-/* the size of the site's own (sound-toggle.css) */
+/* the size of the site's own (header/SoundToggle.tsx) */
 @media (min-width: 640px) {
   .nf-sound { margin: 4px; width: 36px; height: 36px; }
   .nf-sound::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; }

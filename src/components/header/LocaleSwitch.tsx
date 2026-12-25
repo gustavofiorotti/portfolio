@@ -37,7 +37,7 @@ export function LocaleSwitch({ locale, label }: { locale: Locale; label: string 
       className="btn btn-ghost flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-line px-2 text-[13px] font-medium whitespace-nowrap sm:h-9 sm:px-3"
     >
       <ButtonLight border />
-      <span className={`inline-flex text-muted transition-[rotate] duration-[450ms] ease-[cubic-bezier(0.25,0.8,0.25,1)] motion-reduce:transition-none ${spun ? "rotate-180" : ""}`}>
+      <span className={`inline-flex max-[359px]:hidden text-muted transition-[rotate] duration-[450ms] ease-[cubic-bezier(0.25,0.8,0.25,1)] motion-reduce:transition-none ${spun ? "rotate-180" : ""}`}>
         <MorphIcon from={MORPHS.language.from} to={MORPHS.language.to} active={hot || spun} size={15} strokeWidth={1.9} />
       </span>
       {/* phones show only the language it switches to */}

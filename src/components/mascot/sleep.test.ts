@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BREATH_NOD, BREATH_SWELL, IDLE_LINE_CLEAR, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, ZZZ_AFTER, zzzNow, breathOf } from "./sleep";
+import { BREATH_NOD, BREATH_SWELL, FIRST_LINE_AFTER, firstLineDue, IDLE_LINE_CLEAR, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, ZZZ_AFTER, zzzNow, breathOf } from "./sleep";
 
 describe("sleepPose", () => {
   it("is awake before getting sleepy", () => {
@@ -24,6 +24,15 @@ describe("sleepPose", () => {
   it("drools only when asleep", () => {
     expect(sleepPose(8)!.drool).toBe(0);
     expect(sleepPose(15)!.drool).toBeGreaterThan(0.5);
+  });
+});
+
+describe("firstLineDue", () => {
+  it("speaks once to who only reads, in time to be over before the yawn", () => {
+    expect(firstLineDue(0, FIRST_LINE_AFTER - 0.1)).toBe(false);
+    expect(firstLineDue(0, FIRST_LINE_AFTER + 0.1)).toBe(true);
+    expect(firstLineDue(1, FIRST_LINE_AFTER + 0.1)).toBe(false);
+    expect(idleLineFits(FIRST_LINE_AFTER + 0.1)).toBe(true);
   });
 });
 

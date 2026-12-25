@@ -25,6 +25,12 @@ export function idleLineFits(idleFor: number): boolean {
   return idleFor < SLEEPY_AFTER - IDLE_LINE_CLEAR;
 }
 
+/** His first line comes by this many seconds of stillness: who only reads hears it too, before he naps. */
+export const FIRST_LINE_AFTER = 12;
+
+/** Whether his first line is due now, without waiting for its turn on the clock. */
+export const firstLineDue = (said: number, idleFor: number) => said === 0 && idleFor > FIRST_LINE_AFTER;
+
 export type SleepStage = "yawn" | "nod" | "jolt" | "drop" | "asleep";
 
 export type SleepPose = {

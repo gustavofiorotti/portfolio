@@ -30,7 +30,7 @@ import type { Mood } from "./moods";
 import { COAT } from "./phone";
 import { angerAt, calm, createFeel, EGG_EMPTY, eggProgress, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, stroke } from "./feelings";
 import { heartsDue } from "./heart-burst";
-import { BREATH_SWELL, breathOf, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
+import { BREATH_SWELL, breathOf, firstLineDue, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
 
 export type { PressRequest } from "./press";
 export type Pointer = { x: number; y: number; lastMove: number; speed: number };
@@ -155,9 +155,9 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const thrownSay = throwTalk(s.talk, f.mode, t); // "ei, me solta!" while held (throw-talk.ts)
     if (thrownSay) onSay?.(thrownSay);
     // he chats now and then by himself; the third line teases the secret (🥚?), never the first
-    if (t > s.nextIdle) {
+    const quietFor = (performance.now() - p.lastMove) / 1000;
+    if (t > s.nextIdle || firstLineDue(s.idleSaid, quietFor)) {
       s.nextIdle = t + 20 + Math.random() * 15;
-      const quietFor = (performance.now() - p.lastMove) / 1000;
       if (!away && lvl === 0 && !s.sleep && s.idleSaid < 6 && idleLineFits(quietFor)) {
         s.idleSaid += 1; // a few lines per visit, not forever
         onSay?.("idle");

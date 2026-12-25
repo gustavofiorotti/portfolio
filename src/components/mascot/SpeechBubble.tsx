@@ -104,13 +104,14 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
   useLayoutEffect(() => {
     if (!line) return;
     let raf = 0;
+    const sound = document.querySelector(".sound-toggle"); // in the same corner as he is
     const follow = () => {
       const { headX, headY, phone } = layout.current;
       const b = el.current;
       if (b) {
         // kept on screen: along the edges, and under him at the top (bubble-place.ts)
         const vw = document.documentElement; // without the scrollbar, unlike innerWidth
-        const { x, y } = placeBubble(phone ? headX + BULB_LEFT - b.offsetWidth / 2 : headX, headY, b.offsetWidth, b.offsetHeight, vw.clientWidth, vw.clientHeight);
+        const { x, y } = placeBubble(phone ? headX + BULB_LEFT - b.offsetWidth / 2 : headX, headY, b.offsetWidth, b.offsetHeight, vw.clientWidth, vw.clientHeight, sound?.getBoundingClientRect());
         b.style.transform = `translate(${x}px, ${y}px)`;
       }
       raf = requestAnimationFrame(follow);

@@ -40,7 +40,7 @@
       "title": "Portfólio",
       "dates": "nov/2026 – atual",
       "url": "gus.poke.site",
-      "desc": "Site pessoal bilíngue (PT/EN) com Next.js, TypeScript e Tailwind CSS: personagens 3D interativos em React Three Fiber com qualidade adaptativa ao desempenho do dispositivo, menu de comandos, integração com o GitHub, layout responsivo e acessível e deploy na Vercel. Inclui um jogo de plataforma."
+      "desc": "Site pessoal bilíngue (PT/EN) com Next.js, TypeScript e Tailwind CSS: personagens 3D interativos em React Three Fiber com qualidade adaptativa ao desempenho do dispositivo, menu de comandos, integração com o GitHub, layout responsivo e acessível e deploy na Vercel. Inclui um jogo de plataforma próprio em Three.js, com testes automatizados das fases."
     },
     {
       "title": "juridiQue",
@@ -74,7 +74,7 @@
   },
   "skills": [
     ["Linguagens", "TypeScript, JavaScript, Python, C#, SQL"],
-    ["Frontend", "React, Next.js, Tailwind CSS, HTML e CSS"],
+    ["Frontend", "React, Next.js, Three.js, Tailwind CSS, HTML e CSS"],
     ["Backend e dados", "NestJS, Flask, APIs REST, PostgreSQL, SQL Server, MySQL"],
     ["Infra e ferramentas", "Docker, Nginx, Cloudflare, SSH, Git, Azure DevOps"],
     ["IA no desenvolvimento", "Claude Code, agentes de IA e MCP (Model Context Protocol)"]

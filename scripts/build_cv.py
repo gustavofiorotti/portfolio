@@ -55,7 +55,7 @@ DARK = HexColor(LINK_HEX)
 RULE = HexColor("#d4d4d8")
 MUTED = HexColor("#5d5d66")
 
-base = ParagraphStyle("base", fontName="Helvetica", fontSize=9.4, leading=12.1, alignment=TA_LEFT, textColor=FG)
+base = ParagraphStyle("base", fontName="Helvetica", fontSize=9.4, leading=11.8, alignment=TA_LEFT, textColor=FG)
 name = ParagraphStyle("name", parent=base, fontName="Helvetica-Bold", fontSize=20, leading=23, textColor=FG)
 role = ParagraphStyle("role", parent=base, fontSize=11, leading=14, textColor=DARK)
 contact = ParagraphStyle("contact", parent=base, fontSize=9, leading=12, textColor=MUTED)

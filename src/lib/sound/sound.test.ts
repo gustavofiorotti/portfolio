@@ -1,7 +1,9 @@
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const played: [string, number][] = [];
-vi.mock("./engine", () => ({ createEngine: () => ({ play: (n: string, a: number) => played.push([n, a]), mute: () => {}, hush: () => {} }) }));
+const muted: boolean[] = [];
+vi.mock("./engine", () => ({ createEngine: () => ({ play: (n: string, a: number) => played.push([n, a]), mute: (on: boolean) => muted.push(on), hush: () => {} }) }));
 
 let made = 0;
 class FakeContext {
@@ -28,6 +30,7 @@ describe("site sounds", () => {
   beforeEach(() => {
     localStorage.clear();
     played.length = 0;
+    muted.length = 0;
     made = 0;
     vi.stubGlobal("AudioContext", FakeContext);
   });
@@ -43,6 +46,42 @@ describe("site sounds", () => {
     expect(made).toBe(0);
     expect(played).toEqual([]);
     stop();
+  });
+
+  it("is one choice with the game: a change on either side is heard at once on the other", async () => {
+    const s = await open();
+    const game = await import("@/game/audio/muted");
+    const stop = s.armSound();
+    const { result } = renderHook(() => ({ site: s.useSound(), muted: game.useMuted() }));
+    expect(result.current).toEqual({ site: false, muted: false }); // never chose: each has its own default
+    act(() => s.setSound(true));
+    await act(settle);
+    expect(result.current).toEqual({ site: true, muted: false });
+
+    act(() => game.setMuted(true)); // the M key of the game
+    expect(result.current).toEqual({ site: false, muted: true });
+    expect(muted.at(-1)).toBe(true);
+    act(() => game.setMuted(false));
+    expect(result.current).toEqual({ site: true, muted: false });
+    expect(muted.at(-1)).toBe(false); // the site's audio is not left at zero
+
+    act(() => s.setSound(false)); // the button of the header, after the game has already read it
+    expect(game.isMuted()).toBe(true);
+    expect(result.current).toEqual({ site: false, muted: true });
+    stop();
+  });
+
+  it("is still one choice when the browser stores nothing", async () => {
+    const s = await open();
+    const game = await import("@/game/audio/muted");
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
+    game.setMuted(true);
+    expect(s.soundOn()).toBe(false);
+    s.setSound(true);
+    expect(game.isMuted()).toBe(false);
   });
 
   it("turned on, answers with a sound and remembers it in the game's own key", async () => {
@@ -111,12 +150,14 @@ describe("site sounds", () => {
       s.setSound(true);
       await settle();
       played.length = 0;
+    muted.length = 0;
       document.body.innerHTML = html;
       const hit = async (event: Event = new MouseEvent("click", { bubbles: true, cancelable: true })) => {
         (document.querySelector("i") ?? document.body.firstElementChild!).dispatchEvent(event);
         await settle();
         const heard = played.map(([name]) => name);
         played.length = 0;
+    muted.length = 0;
         return heard;
       };
       return { s, stop, hit };
@@ -156,6 +197,7 @@ describe("site sounds", () => {
     s.setSound(true);
     await settle();
     played.length = 0;
+    muted.length = 0;
     const now = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 60_000);
     s.ambient("snore");
     now.mockReturnValue(performance.now() + 60_000);

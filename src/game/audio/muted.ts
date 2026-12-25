@@ -1,33 +1,13 @@
 import { useSyncExternalStore } from "react";
+import { chooseSound, onSoundChoice, soundChoice } from "@/lib/sound/choice";
 
-const KEY = "game-muted";
-let muted: boolean | null = null;
-const listeners = new Set<() => void>();
-
-export function isMuted(): boolean {
-  if (muted === null) {
-    if (typeof window === "undefined") return false;
-    try {
-      muted = localStorage.getItem(KEY) === "1";
-    } catch {
-      muted = false; // storage blocked: only this visit remembers
-    }
-  }
-  return muted;
-}
+/** The choice is the site's too (lib/sound/choice.ts). Only the default differs: the game has sound. */
+export const isMuted = () => soundChoice() === false;
 
 export function setMuted(next: boolean) {
-  if (next === isMuted()) return;
-  muted = next;
-  try {
-    localStorage.setItem(KEY, next ? "1" : "0");
-  } catch {}
-  listeners.forEach((l) => l());
+  if (next !== isMuted()) chooseSound(!next);
 }
 
-export const onMuted = (l: () => void) => {
-  listeners.add(l);
-  return () => void listeners.delete(l);
-};
+export const onMuted = onSoundChoice;
 
 export const useMuted = () => useSyncExternalStore(onMuted, isMuted, () => false);

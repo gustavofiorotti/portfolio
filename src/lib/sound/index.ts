@@ -1,13 +1,12 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { chooseSound, onSoundChoice, soundChoice } from "./choice";
 import type { Engine } from "./engine";
 import type { Sound } from "./recipes";
 
-/**
- * The game's own key and values ("1" muted, "0" with sound), so it is one choice for both. Only the
- * default differs, when nothing is stored: the site is silent, the game and the 404 are not.
- */
-const KEY = "game-muted";
+/** One choice for the site and the game. Without one, the site is silent; the game and the 404 are not. */
+export { soundChosen } from "./choice";
+
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
 const PRESSES = ["pointerdown", "keydown"] as const;
 const MOVES = ["pointermove", "pointerdown", "keydown", "scroll"] as const;
@@ -30,8 +29,7 @@ const GAME = ".game, .game-ask";
 
 type Wanted = { name: Sound; amount: number; at: number };
 
-let memory: boolean | null = null; // storage blocked: only this visit remembers
-let byDefault = false; // for who never chose, on the page that is open. Never stored: the key is the game's too
+let byDefault = false; // for who never chose, on the page that is open. Never stored: the choice is the game's too
 const listeners = new Set<() => void>();
 let ctx: AudioContext | null = null;
 let engine: Engine | null = null;
@@ -45,24 +43,8 @@ let started = false; // the audio has run on this page: from here on, sounds do 
 let waking = false; // this press found the sounds chosen but not started yet
 let tried = false; // a click already asked for the audio: if it is not running, it may never run
 
-/** Whether the visitor ever chose, here or in the game, to have the sounds on or off. */
-export function soundChosen(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== null;
-  } catch {
-    return true; // storage blocked: no way to tell
-  }
-}
-
-/** Read live, not cached: the game may have changed it on this same page. */
 export function soundOn(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const stored = localStorage.getItem(KEY);
-    return stored === null ? byDefault : stored === "0";
-  } catch {
-    return memory ?? byDefault;
-  }
+  return typeof window !== "undefined" && (soundChoice() ?? byDefault);
 }
 
 /** Whether sounds come out now. Chosen on an earlier visit, they still wait for the first gesture. */
@@ -173,22 +155,23 @@ function click(e: Event) {
   });
 }
 
-/** Call it from a click or a key: turning the sounds on is what starts the audio. */
-export function setSound(on: boolean) {
-  memory = on;
-  try {
-    localStorage.setItem(KEY, on ? "0" : "1");
-  } catch {}
-  changed();
-  if (on) {
-    gesture();
-    engine?.mute(false);
-    play("on");
-  } else {
+/** The choice may also come from the game or from another tab: the site's audio follows it. */
+onSoundChoice(() => {
+  const on = soundOn();
+  engine?.mute(!on);
+  if (!on) {
     waiting = [];
-    engine?.mute(true);
     rest(200);
   }
+  changed();
+});
+
+/** Call it from a click or a key: turning the sounds on is what starts the audio. */
+export function setSound(on: boolean) {
+  chooseSound(on);
+  if (!on) return;
+  gesture();
+  play("on");
 }
 
 /**
@@ -232,11 +215,7 @@ export function armSound(on = false): () => void {
 
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
-  window.addEventListener("storage", onChange); // changed in another tab
-  return () => {
-    listeners.delete(onChange);
-    window.removeEventListener("storage", onChange);
-  };
+  return () => void listeners.delete(onChange);
 }
 
 /** What the sound buttons show: on only while sounds do come out. */

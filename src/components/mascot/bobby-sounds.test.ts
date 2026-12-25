@@ -64,7 +64,7 @@ describe("Bobby's sounds", () => {
     pokeSounds(4, EGG_GOAL - 1);
     pokeSounds(4, EGG_GOAL);
     pokeSounds(4, EGG_GOAL + 1);
-    expect(names()).toEqual(["poke", "charge", "poke", "charge", "complain", "poke"]);
+    expect(names()).toEqual(["poke", "charge", "poke", "charge", "complain"]);
     const [a, b] = vi.mocked(play).mock.calls.filter(([n]) => n === "charge").map(([, k]) => k!);
     expect(b).toBeGreaterThan(a);
   });

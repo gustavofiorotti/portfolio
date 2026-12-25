@@ -178,7 +178,7 @@ export function Header() {
           ))}
         </nav>
 
-        {/* the narrowest phones: tighter, and no globe (LocaleSwitch), so a whole topic still fits */}
+        {/* the narrowest phones: tighter, and no globe (LocaleSwitch), so "Projetos" still fits whole (longer topics scroll) */}
         <div className="flex items-center gap-1.5 justify-self-end max-[359px]:gap-1 sm:gap-2">
           <SoundToggle />
           <CommandMenu />

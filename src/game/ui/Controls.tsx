@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { KEYBOARD, TOUCH, type Mark } from "./commands";
 import { useMedia } from "./useMedia";
@@ -16,8 +17,19 @@ const MARKS: Record<Mark, string> = {
 export function Controls() {
   const t = useTranslations("game");
   const touch = useMedia("(pointer: coarse)");
+  const list = useRef<HTMLDListElement>(null);
+  const [more, setMore] = useState(false);
+  const look = () => {
+    const { scrollTop, clientHeight, scrollHeight } = list.current!;
+    setMore(scrollTop + clientHeight < scrollHeight - 4);
+  };
+  useEffect(() => {
+    const size = new ResizeObserver(look); // calls once by itself, to begin with
+    size.observe(list.current!);
+    return () => size.disconnect();
+  }, []);
   return (
-    <dl className="game-controls">
+    <dl ref={list} className="game-controls" data-more={more} onScroll={look}>
       {(touch ? TOUCH : KEYBOARD).map(({ does, keys, marks, how }) => (
         <div key={does}>
           <dt>{t(does)}</dt>

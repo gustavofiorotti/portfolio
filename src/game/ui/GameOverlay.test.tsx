@@ -108,6 +108,14 @@ describe("GameOverlay", () => {
     fireEvent.click(await screen.findByRole("button", { name: pt.game.pause }));
     fireEvent.click(await screen.findByRole("button", { name: pt.game.controls }));
     screen.getByText(pt.game.howSlide);
+    // a hint that there is more below, until the end is reached
+    const list = document.querySelector<HTMLElement>(".game-controls")!;
+    for (const [name, value] of [["clientHeight", 100], ["scrollHeight", 180]] as const) Object.defineProperty(list, name, { value });
+    fireEvent.scroll(list);
+    expect(list.dataset.more).toBe("true");
+    list.scrollTop = 80;
+    fireEvent.scroll(list);
+    expect(list.dataset.more).toBe("false");
     expect(screen.queryByText("Esc")).toBeNull();
   });
 

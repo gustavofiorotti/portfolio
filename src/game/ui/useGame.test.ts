@@ -35,12 +35,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const playing = async () => {
+const playing = async (dark = false) => {
   const canvas = { current: document.createElement("canvas") };
   const seen: GameStatus[] = [];
   const nothing = () => {};
   const { result } = renderHook(() =>
-    useGame(canvas, { dark: false, checkpoint: 0, from: null, light: null, running: true, ready: true, onPlace: nothing, onMove: nothing, onLand: nothing, onFail: nothing, onHome: nothing, onStatus: (s) => seen.push(s) }));
+    useGame(canvas, { dark, checkpoint: 0, from: null, light: null, running: true, ready: true, onPlace: nothing, onMove: nothing, onLand: nothing, onFail: nothing, onHome: nothing, onStatus: (s) => seen.push(s) }));
   await waitFor(() => expect(seen.length).toBeGreaterThan(0));
   const now = () => seen[seen.length - 1];
   const reaches = (leaving: GameStatus["leaving"]) => waitFor(() => expect(now().leaving).toBe(leaving), { timeout: 4000 });
@@ -51,6 +51,19 @@ it("leaving the tab pauses the game", async () => {
   const { now } = await playing();
   act(() => hide(true));
   await waitFor(() => expect(now().paused).toBe(true));
+});
+
+it("Bobby calls once after the landing: he can walk meanwhile, and going back does not bring it again", async () => {
+  const { controls, seen, now } = await playing(true);
+  await waitFor(() => expect(now().calling).toBe(true), { timeout: 3000 });
+  act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowRight" })));
+  await waitFor(() => expect(now().moved).toBe(true), { timeout: 2000 });
+  expect(now().calling).toBe(true);
+  act(() => controls.current!.back());
+  await waitFor(() => expect(now().calling).toBe(false));
+  const before = seen.length;
+  await new Promise((r) => setTimeout(r, 1500));
+  expect(seen.slice(before).some((s) => s.calling)).toBe(false);
 });
 
 it.each(["closing", "entering"] as const)("leaving the tab, or losing the picture, while it starts again (%s) does not stop it for good", async (stage) => {

@@ -40,6 +40,17 @@ html:has(.game:not([data-waiting], [data-leaving="lit"])), html:has(.game:not([d
 .game-screen .game-button { min-width: 230px; background: rgb(58 58 64 / 0.72); }
 .game-screen .game-button.is-main { background: #ececee; }
 .game-screen p { margin: 6px 0 14px; font-size: 16px; text-align: center; }
+.game-screen:focus { outline: none; }
+.game-screen h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+/* all he can do: a line for each, in two columns where they fit */
+.game-controls { display: grid; column-gap: clamp(28px, 5vw, 48px); width: min(100%, 420px); min-height: 0; margin: 4px 0 8px; overflow-y: auto; touch-action: pan-y; font-size: 14px; }
+.game-controls > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; }
+.game-controls dd { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; text-align: right; color: rgb(236 236 238 / 0.72); }
+.game-controls kbd { min-width: 28px; padding: 6px 8px; border-radius: 7px; background: rgb(236 236 238 / 0.14); color: #ececee; font: 600 13px/1 var(--font-sans, inherit); text-align: center; }
+.game-controls svg { padding: 6px; border-radius: 999px; background: rgb(236 236 238 / 0.14); fill: none; stroke: #ececee; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-width: 640px) {
+  .game-controls { grid-template-columns: 1fr 1fr; width: min(100%, 860px); }
+}
 .game-phone { animation: game-turn 3.2s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
 @keyframes game-turn { 0%, 25% { rotate: 0deg; } 55%, 88% { rotate: 90deg; } 100% { rotate: 0deg; } }
 /* they had their moment first; until it shows it cannot be pressed by a thumb still on the screen */
@@ -151,6 +162,7 @@ html:has(.game:not([data-waiting], [data-leaving="lit"])), html:has(.game:not([d
   /* low and small: he walks right above them */
   .game-thumb { padding-bottom: calc(env(safe-area-inset-bottom) * 0.5 + 8px); }
   .game-key { width: 58px; height: 58px; }
+  .game-controls > div { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .game-phone { animation: none; rotate: 90deg; }

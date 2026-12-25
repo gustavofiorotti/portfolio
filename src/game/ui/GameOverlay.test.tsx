@@ -72,6 +72,28 @@ describe("GameOverlay", () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
+  it("lists the controls from the pause, and Esc goes back one step at a time", async () => {
+    open();
+    await screen.findByRole("button", { name: pt.game.pause });
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: pt.game.controls }));
+    expect(document.activeElement).toBe(button(pt.game.toMenu));
+    expect(screen.getAllByText("Esc").length).toBeGreaterThan(0);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(document.activeElement).toBe(button(pt.game.controls));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(button(pt.game.controls)).toBeNull());
+  });
+
+  it("lists what fingers do on a touch screen", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(pointer: coarse)", addEventListener() {}, removeEventListener() {} }));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: pt.game.pause }));
+    fireEvent.click(await screen.findByRole("button", { name: pt.game.controls }));
+    screen.getByText(pt.game.howSlide);
+    expect(screen.queryByText("Esc")).toBeNull();
+  });
+
   it("waits for the phone to be turned, or for whoever prefers it upright", async () => {
     upright(true);
     const { unmount } = open();

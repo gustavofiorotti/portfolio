@@ -1,16 +1,11 @@
 "use client";
-import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { keepKeys } from "./PauseMenu";
+import { useMedia } from "./useMedia";
 
 const UPRIGHT = "(pointer: coarse) and (orientation: portrait)";
-const subscribe = (l: () => void) => {
-  const query = window.matchMedia(UPRIGHT);
-  query.addEventListener("change", l);
-  return () => query.removeEventListener("change", l);
-};
 /** A phone held upright: the game fits, but little of the way ahead does. */
-export const useUpright = () => useSyncExternalStore(subscribe, () => window.matchMedia(UPRIGHT).matches, () => false);
+export const useUpright = () => useMedia(UPRIGHT);
 
 /** The game waits behind it. Turning the phone is enough; whoever has the rotation locked can stay. */
 export function TurnNotice({ onStay }: { onStay: () => void }) {

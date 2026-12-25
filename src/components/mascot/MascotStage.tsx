@@ -20,7 +20,7 @@ import { PhoneStage } from "./PhoneStage";
 import { DESKTOP_PPU, setPPU } from "./ppu";
 import { afterIntro, savesData, SceneBoundary } from "./stage-support";
 import { useComeback } from "./use-comeback";
-import { breakLight, preloadGame, whenTouched, setGamePhase } from "@/game/ui/game-open";
+import { asksOpening, breakLight, preloadGame, whenTouched, setGamePhase } from "@/game/ui/game-open";
 
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
@@ -277,9 +277,9 @@ export function MascotStage() {
     say("eggDone");
     blowUp();
   }, [count, say, blowUp]);
-  // ?jogo=abertura: straight to the opening, to review it
+  // ?jogo=abertura: straight to the opening, to review it (never in production)
   useEffect(() => {
-    if (!shown || reviewed || !new URLSearchParams(location.search).get("jogo")?.startsWith("abertura")) return;
+    if (!shown || reviewed || !asksOpening()) return;
     const open = () => {
       reviewed = true;
       blowUp();

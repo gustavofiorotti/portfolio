@@ -46,8 +46,16 @@ export const preloadGame = () => {
   fetchGame();
 };
 
-/** ?jogo=abertura, opened from a link: nobody has touched the page yet, so it would play in silence. */
-export const needsTouch = () => new URLSearchParams(location.search).get("jogo")?.startsWith("abertura") === true && navigator.userActivation?.hasBeenActive === false;
+/**
+ * What the address asks of the game (?jogo, ?jogo=N, ?jogo=abertura), to try it out; null when nothing.
+ * Never in production: there the only way in is Bobby.
+ */
+export const askedFor = () => (process.env.BOBBY_METER ? new URLSearchParams(location.search).get("jogo") : null);
+/** ?jogo=abertura: the opening, as if he had been clicked. */
+export const asksOpening = () => askedFor()?.startsWith("abertura") === true;
+
+/** The opening, asked for by a link: nobody has touched the page yet, so it would play in silence. */
+export const needsTouch = () => asksOpening() && navigator.userActivation?.hasBeenActive === false;
 
 /** Returns how to stop waiting. */
 export function whenTouched(then: () => void): () => void {

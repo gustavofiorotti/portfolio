@@ -6,7 +6,7 @@ import { gameAudio } from "../audio";
 import { SceneBoundary } from "@/components/mascot/stage-support";
 import "./opening.css";
 import type { Spot } from "../core/types";
-import { fetchGame, gameArrived, needsTouch, whenTouched, setGamePhase, useGamePhase } from "./game-open";
+import { askedFor, asksOpening, fetchGame, gameArrived, needsTouch, whenTouched, setGamePhase, useGamePhase } from "./game-open";
 import { HeaderGufi, startled } from "./HeaderGufi";
 import { lightSpot, type LightSpot } from "./light-spot";
 import { headerCorner, movePool, Pool, type Corner } from "./Pool";
@@ -20,7 +20,7 @@ const LOAD_MAX_MS = 14_000; // the game never came (no network): the light comes
 const READY_MAX_MS = 45_000; // it came, but this phone is slow: it is on its way, and there is a button to leave
 
 /**
- * Opens the game over the home page: after Bobby breaks the light, or by address. ?jogo starts in the
+ * Opens the game over the home page: after Bobby breaks the light, or, out of production, by address. ?jogo starts in the
  * dark; ?jogo=N starts lit at checkpoint N; ?jogo=abertura plays the opening (MascotStage).
  */
 export function GameGate() {
@@ -38,13 +38,13 @@ export function GameGate() {
   const [landed, setLanded] = useState(true);
 
   useEffect(() => {
-    const value = new URLSearchParams(location.search).get("jogo");
+    const value = askedFor();
     if (needsTouch()) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows
       setAsking(true);
       return whenTouched(() => setAsking(false));
     }
-    if (value === null || value.startsWith("abertura")) return;
+    if (value === null || asksOpening()) return;
     setCheckpoint(Math.max(0, Math.floor(Number(value)) || 0));
     setGamePhase("open");
   }, []);

@@ -43,6 +43,18 @@ it("waits longer for a slow phone that already has the game, though not forever"
   expect(dark()).toBeNull();
 });
 
+it.each([
+  ["1", true],
+  ["", false],
+])("the address opens the game out of production only (BOBBY_METER: %j)", (meter, opens) => {
+  vi.stubEnv("BOBBY_METER", meter);
+  history.replaceState(null, "", "/?jogo=12");
+  render(<Gate />);
+  expect(dark() !== null).toBe(opens);
+  history.replaceState(null, "", "/");
+  vi.unstubAllEnvs();
+});
+
 it("a game that cannot start leaves the page standing", () => {
   const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
   game = () => { throw new Error("no WebGL"); };

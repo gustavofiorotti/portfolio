@@ -9,7 +9,8 @@ import { Projects } from "@/components/sections/Projects";
 import { HeroActions } from "./HeroActions";
 import { Intro } from "./Intro";
 import { MAIN_ID, SkipLink } from "./SkipLink";
-import { MascotStage } from "@/components/mascot/MascotStage";
+import { HomeMascot } from "@/game/ui/HomeMascot";
+import { GameGate } from "@/game/ui/GameGate";
 
 export async function HomePage({ locale }: { locale: Locale }) {
   const t = await getTranslations({ locale });
@@ -18,7 +19,7 @@ export async function HomePage({ locale }: { locale: Locale }) {
       <SkipLink label={t("nav.skipToContent")} />
       <Intro />
       <Header />
-      <MascotStage />
+      <HomeMascot />
       <main id={MAIN_ID} tabIndex={-1} className="outline-none">
         <section id="topo" className="mx-auto flex max-w-[1120px] flex-col items-center gap-7 px-6 pt-40 pb-24 text-center">
           <h1 className="font-display text-[clamp(56px,10vw,136px)] leading-[0.94] font-semibold tracking-[-0.055em]">
@@ -43,6 +44,7 @@ export async function HomePage({ locale }: { locale: Locale }) {
           the 3D Gufi drawn in that canvas */}
       <Contact locale={locale} />
       <SiteFooter locale={locale} />
+      <GameGate />
     </>
   );
 }

@@ -225,9 +225,6 @@
       "já chega…",
       "CHEGA!"
     ],
-    "egg": [
-      "🥚?"
-    ],
     "pet": [
       "hehe",
       "isso é bom",
@@ -267,7 +264,7 @@
       "…"
     ],
     "eggDone": [
-      "🐣 em breve…"
+      "AGORA CHEGA!"
     ],
     "yawn": [
       "aaahn…"
@@ -313,5 +310,51 @@
       "flavor": "sabor contexto longo",
       "weight": "peso líquido"
     }
+  },
+  "game": {
+    "begin": "Clique para ver a abertura com som",
+    "title": "Jogo do Gufi",
+    "exit": "Sair",
+    "left": "Andar para a esquerda",
+    "right": "Andar para a direita",
+    "jump": "Pular",
+    "turn": "Vire o celular",
+    "end": "O Bobby não está mais sozinho.",
+    "resume": "Continuar de onde parei",
+    "back": "Voltar ao último ponto",
+    "again": "Jogar de novo",
+    "leave": "Voltar ao site",
+    "mute": "Desligar o som",
+    "unmute": "Ligar o som",
+    "leftHint": "Seta para a esquerda ou A: voltar",
+    "rightHint": "Seta para a direita ou D: andar",
+    "controls": "Controles",
+    "toMenu": "Voltar ao menu",
+    "space": "Espaço",
+    "doTurn": "Mudar de lado",
+    "doHigher": "Pular mais alto",
+    "doPush": "Empurrar caixas",
+    "doHurry": "Encurtar a espera ao recomeçar",
+    "doPause": "Pausar e continuar",
+    "doSound": "Ligar ou desligar o som",
+    "doChoose": "Escolher no menu",
+    "doConfirm": "Confirmar no menu",
+    "howHold": "segure o pulo",
+    "howPush": "ande contra elas",
+    "howHurry": "aperte o pulo",
+    "howLeave": "antes de começar ou no final",
+    "howSlide": "deslize entre as setas",
+    "howMenu": "no menu de pausa",
+    "mark": {"left": "seta para a esquerda", "right": "seta para a direita", "up": "seta para cima", "pause": "botão de pausa", "sound": "botão de som"},
+    "doLeft": "Voltar",
+    "doRight": "Andar",
+    "jumpHint": "Espaço, W ou seta para cima para pular",
+    "dinner": "{tokens, plural, =0 {} one {E jantou o token que você achou.} other {E jantou os {tokens} tokens que você achou.}}",
+    "dinnerAll": "E jantou todos os tokens que existiam.",
+    "pause": "Pausar",
+    "paused": "Jogo em pausa",
+    "continue": "Continuar",
+    "stay": "Jogar em pé mesmo",
+    "found": "{tokens} de {total} tokens"
   }
 }

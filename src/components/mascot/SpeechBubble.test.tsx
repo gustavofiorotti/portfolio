@@ -94,6 +94,24 @@ describe("useSpeech", () => {
     vi.restoreAllMocks();
   });
 
+  it("clicked and clicked, he says every angry line in order, each long enough to be read, then blows up", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const { result } = renderHook(() => useSpeech(), { wrapper });
+    act(() => void vi.advanceTimersByTime(60_000));
+    const heard: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      act(() => result.current.say(i < 2 ? "poke" : "angry"));
+      const text = result.current.line!.text;
+      if (heard.at(-1) !== text) heard.push(text);
+      act(() => void vi.advanceTimersByTime(180));
+    }
+    expect(heard).toEqual([pt.bobby.poke[0], ...pt.bobby.angry]);
+    act(() => result.current.say("eggDone"));
+    act(() => result.current.say("switchOff"));
+    expect(result.current.line?.text).toBe(pt.bobby.eggDone[0]);
+    vi.useRealTimers();
+  });
+
   it("while held he complains with a new line each time", () => {
     vi.spyOn(performance, "now").mockReturnValue(40_000);
     const { result } = renderHook(() => useSpeech(), { wrapper });

@@ -9,6 +9,8 @@ import { clickSwitch, createPressRequest, type PressRequest } from "./press";
 import { createThrow } from "./throw";
 import { scrollProgress } from "./walk";
 import { hasWebGL } from "./webgl";
+import { EggRing, useEggRing } from "./EggRing";
+import { EGG_GOAL } from "./feelings";
 import { Hearts, useHearts } from "./Hearts";
 import { SpeechBubble, useSpeech } from "./SpeechBubble";
 import type { Anchor, Layout } from "./ViewRig";
@@ -18,9 +20,17 @@ import { PhoneStage } from "./PhoneStage";
 import { DESKTOP_PPU, setPPU } from "./ppu";
 import { afterIntro, savesData, SceneBoundary } from "./stage-support";
 import { useComeback } from "./use-comeback";
+import { breakLight, preloadGame, whenTouched, setGamePhase } from "@/game/ui/game-open";
 
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
+const PRELOAD_AT = 4; // clicks in a row: someone is up to something, the game starts to download
+
+// ?jogo=abertura plays once per page load: Bobby is mounted again after the game
+let reviewed = false;
+
+// the switch and the bulb: furious, Bobby breaks the light instead (the game opens)
+const flip = () => void (breakLight() || toggleTheme());
 
 // three.js loads only after the page is up, in its own chunk
 const MascotScene = dynamic(() => import("./MascotScene"), { ssr: false });
@@ -64,6 +74,7 @@ export function MascotStage() {
     setShown(true);
   }, []);
   const { line, say } = useSpeech();
+  const { ring, count } = useEggRing();
   const { bursts, add: addHearts } = useHearts();
   const greet = useRef(0); // the scene waves until this time (performance.now ms)
 
@@ -236,13 +247,13 @@ export function MascotStage() {
   const direct = !ready || still;
   const safetyNets = useRef(new Set<ReturnType<typeof setTimeout>>());
   const clickSwitchNow = useCallback(() => {
-    if (clickSwitch(press.current, performance.now(), direct, toggleTheme) !== "queued") return;
+    if (clickSwitch(press.current, performance.now(), direct, flip) !== "queued") return;
     // safety net: if the scene stops taking requests (stalled GPU), flip for whatever is left
     const asked = performance.now();
     const id = setTimeout(() => {
       safetyNets.current.delete(id);
       if (press.current.pending > 0 && press.current.at < asked) {
-        for (; press.current.pending > 0; press.current.pending--) toggleTheme();
+        for (; press.current.pending > 0; press.current.pending--) flip();
       }
     }, 3000); // he may first have to walk to the switch
     safetyNets.current.add(id);
@@ -253,6 +264,32 @@ export function MascotStage() {
     return () => nets.forEach(clearTimeout);
   }, []);
 
+  // the 20th click in a row: he blows up and goes for the light. The game downloads while he gets angry
+  const blowUp = useCallback(() => {
+    preloadGame();
+    setGamePhase("armed");
+    clickSwitchNow();
+  }, [clickSwitchNow]);
+  const onClicks = useCallback((n: number) => {
+    count(n);
+    if (n >= PRELOAD_AT) preloadGame();
+    if (n !== EGG_GOAL) return;
+    say("eggDone");
+    blowUp();
+  }, [count, say, blowUp]);
+  // ?jogo=abertura: straight to the opening, to review it
+  useEffect(() => {
+    if (!shown || reviewed || !new URLSearchParams(location.search).get("jogo")?.startsWith("abertura")) return;
+    const open = () => {
+      reviewed = true;
+      blowUp();
+    };
+    preloadGame();
+    // no browser lets a page make a sound before a click: the link waits for one (GameGate asks for it)
+    if (navigator.userActivation?.hasBeenActive === false) return whenTouched(open);
+    open();
+  }, [shown, blowUp]);
+
   const label = dark ? t("turnOn") : t("turnOff");
 
   const scene = ready && (
@@ -260,7 +297,7 @@ export function MascotStage() {
       <MascotScene
         key={phone ? "phone" : "desktop"}
         dark={dark}
-        onToggle={toggleTheme}
+        onToggle={flip}
         onContextLost={comeback.onLost}
         press={press}
         pointer={pointer}
@@ -271,6 +308,7 @@ export function MascotStage() {
         onBehind={onBehind}
         onFirstFrame={onFirstFrame}
         onSay={say}
+        onClicks={onClicks}
         onHearts={addHearts}
         greet={greet}
         phone={phone}
@@ -284,6 +322,7 @@ export function MascotStage() {
     <>
       {scene && !phone && <div className={`mascot-canvas ${shown ? "is-shown" : ""}`} aria-hidden="true">{scene}</div>}
       {ready && shown && <SpeechBubble line={line} layout={layout} />}
+      {ready && shown && <EggRing ring={ring} layout={layout} />}
       {ready && shown && <Hearts bursts={bursts} layout={layout} />}
       {BobbyMeter && debug && <BobbyMeter />}
       {phone && (

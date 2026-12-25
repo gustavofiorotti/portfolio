@@ -1,3 +1,4 @@
+import type { Call } from "./call";
 // Contract between the simulation (core, levels) and whoever draws it (render).
 // World units are meters: x grows to the right, y grows up, the play plane is z = 0.
 // Every Rect is anchored at its bottom-left corner; characters are anchored at the
@@ -245,6 +246,8 @@ export type GameRenderer = {
    * Once `landed`, it is not called again.
    */
   arrive(from: Spot, seconds: number, light?: { x: number; y: number }): Spot & { landed: boolean };
+  /** The call from the dark, before each draw while it lasts: where he looks and how he answers. */
+  hear?(call: Call): void;
   /** The way back: he is `left` of the flight away from `to` (1 on the floor, 0 there). Before each draw, like `arrive`. */
   home(to: Spot, left: number): void;
 };

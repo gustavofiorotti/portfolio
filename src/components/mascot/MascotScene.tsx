@@ -3,11 +3,13 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
+import { ambient, play } from "@/lib/sound";
 import type { PressRequest } from "./press";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { PRESS_UP, SW } from "./switch-spot";
 import { Strands } from "./Strands";
 import { step, type Throw } from "./throw";
+import { createHeard, pokeSounds, throwSounds } from "./bobby-sounds";
 import { createThrowTalk, throwTalk, type ThrowSay, type ThrowTalk } from "./throw-talk";
 import { reachable, useGrab } from "./useGrab";
 import { FooterGufi } from "./FooterGufi";
@@ -15,20 +17,21 @@ import { FrameDriver } from "./FrameDriver";
 import { Overlays } from "./overlays";
 import { DepthShade } from "./DepthShade";
 import { useShadowTexture } from "./shadow-texture";
+import { SmashedSwitch } from "./SmashedSwitch";
 import { Switch3D } from "./Switch3D";
 import { PPU, ViewRig, type Anchor, type Layout } from "./ViewRig";
 import { PhoneRig, phonePointer } from "./PhoneRig";
 import { LightBulb } from "./LightBulb";
 import { MeterProbe } from "./MeterProbe";
-import { readClicks, writeClicks } from "./egg-clicks";
 import { walkOffsetPx } from "./walk";
 import { bringHome } from "./lost";
-import { bulbHand, handPose } from "./hands";
+import { bulbHand, handPose, punch } from "./hands";
+import { BREAK_S, bulbSmash, drawnBack, FIST_S, RIP, ripSeconds } from "@/game/ui/rip";
 import type { Mood } from "./moods";
 import { COAT } from "./phone";
-import { angerAt, calm, createFeel, EGG_EMPTY, eggProgress, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, stroke } from "./feelings";
+import { angerAt, calm, createFeel, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, pokeSay, rageAt, stroke } from "./feelings";
 import { heartsDue } from "./heart-burst";
-import { BREATH_SWELL, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
+import { BREATH_SWELL, breathOf, firstLineDue, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
 
 export type { PressRequest } from "./press";
 export type Pointer = { x: number; y: number; lastMove: number; speed: number };
@@ -40,28 +43,29 @@ const damp = THREE.MathUtils.damp;
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 /** What Bobby says in a bubble; the stage picks the words (messages bobby.*). */
 export type Say =
-  | "hello" | "poke" | "angry" | "egg" | "eggStep" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
+  | "hello" | "poke" | "angry" | "eggDone" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
   | "yawn" | "doze" | "jolt" | "asleep" | "wake"
   | "hush"; // not a line: the happy face came, so an angry bubble goes away with the angry face
-export type SayExtra = { filled: number; total: number; done: boolean };
 const HAND_Z = 0.13; // the pressing hand, in front of the switch plane (units)
 const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway
 
 type State = {
   squash: number; vel: number; hurtT: number; pet: number; surpriseT: number;
-  glanceT: number; glance: [number, number]; mood: Mood; shake: number;
+  glanceT: number; glance: [number, number]; mood: Mood; shake: number; rage: number;
   pressT0: number; pressed: boolean; happyT: number; pokeAt: boolean; behind: boolean; shade: number;
   holdUntil: number; framed: boolean; walking: number; talk: ThrowTalk; nextIdle: number; petSaid: number;
   /** poked since the last time a stroke made him happy: that first happy stroke speaks at once */
   needsSoothe: boolean; petFace: boolean; heartsAt: number; pressDark: boolean;
-  sleep: SleepStage | null; idleSaid: number;
+  sleep: SleepStage | null; idleSaid: number; breath: number;
 };
 
 type SceneProps = {
   onContextLost?: () => void; dark: boolean; onToggle: () => void; press: MutableRefObject<PressRequest>;
   pointer: MutableRefObject<Pointer>; still: boolean; th: MutableRefObject<Throw>; anchor: MutableRefObject<Anchor>;
   layout: MutableRefObject<Layout>; onBehind: (behind: boolean) => void; onFirstFrame?: () => void;
-  onSay?: (what: Say, extra?: SayExtra) => void;
+  onSay?: (what: Say) => void;
+  /** The n-th click on him in a row. */
+  onClicks?: (n: number) => void;
   /** a burst of hearts over his head (petting, rate-limited here) */
   onHearts?: () => void;
   /** greeting wave: the left hand waves until this time (performance.now ms) */
@@ -76,17 +80,18 @@ type SceneProps = {
 
 const wallS = () => performance.now() / 1000;
 
-function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, onFirstFrame, onSay, onHearts, greet, phone }: SceneProps) {
+function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, onFirstFrame, onSay, onClicks, onHearts, greet, phone }: SceneProps) {
   const feel = useRef(createFeel());
   const zzz = useRef<Zzz>({ count: 0, nextAt: 0 });
   const carrier = useRef<THREE.Group>(null);
   const scene = useRef<THREE.Group>(null);
   const drool = useRef<THREE.Mesh>(null);
-  const clicks = useRef<number | null>(null); // clicks in a row, towards the secret
+  const clicks = useRef(0); // clicks in a row, towards the secret
   const clickAt = useRef(-Infinity); // last click (wall clock s): a pause resets the count
   const clock = useThree((s) => s.clock);
   const { grab, hover, dragged } = useGrab({ th, layout, clock, still });
   const lost = useRef({ out: 0 });
+  const heard = useRef(createHeard());
   const float = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const eyesPivot = useRef<THREE.Group>(null);
@@ -97,7 +102,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
   const expr = useRef<EyeShape>({ ...MOODS.normal });
   const st = useRef<State>({
     squash: 1, vel: 0, hurtT: 0, pet: 0, surpriseT: 0, glanceT: 0,
-    glance: [0, 0], mood: "normal", shake: 0, pressT0: -10, pressed: false, happyT: 0, pokeAt: false, behind: false, shade: 1, holdUntil: 0, framed: false, walking: 0, talk: createThrowTalk(), nextIdle: 18, petSaid: -100, needsSoothe: false, petFace: false, heartsAt: -100, pressDark: false, sleep: null, idleSaid: 0,
+    glance: [0, 0], mood: "normal", shake: 0, rage: 0, pressT0: -10, pressed: false, happyT: 0, pokeAt: false, behind: false, shade: 1, holdUntil: 0, framed: false, walking: 0, talk: createThrowTalk(), nextIdle: 18, petSaid: -100, needsSoothe: false, petFace: false, heartsAt: -100, pressDark: false, sleep: null, idleSaid: 0, breath: -1,
   });
 
   useFrame((state, delta) => {
@@ -109,6 +114,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     // drag and throw: physics in throw.ts; hits squash him, and he runs home behind the cards
     const f = th.current;
     step(f, delta, t, layout.current.bounds);
+    throwSounds(heard.current, f, t);
     if (bringHome(lost.current, f, layout.current, delta)) Object.assign(s, { squash: 1, vel: 0, shake: 0 });
     if (f.impact > 0) {
       s.vel -= Math.min(4, f.impact * 0.12);
@@ -124,7 +130,10 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
 
     // walk along the right edge with the scroll (walk.ts); stay at the switch while pressing it
     const L = layout.current;
-    const wantsSwitch = (press.current.pending > 0 && !away) || t < s.holdUntil;
+    const rip = ripSeconds(); // furious, he is breaking the light: the game's opening (rip.ts)
+    const breaking = rip >= 0 && rip < BREAK_S;
+    const punching = breaking && rip < FIST_S;
+    const wantsSwitch = breaking || (press.current.pending > 0 && !away) || t < s.holdUntil;
     // while he is out (held, flying, dizzy, running home) the walk freezes, so scrolling the page
     // does not drag him along; once home he walks on to where the scroll wants him
     const walkTo = phone ? 0 : away ? L.walk : still || wantsSwitch ? 0 : -walkOffsetPx(L.progress, state.size.height) / PPU;
@@ -151,9 +160,9 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const thrownSay = throwTalk(s.talk, f.mode, t); // "ei, me solta!" while held (throw-talk.ts)
     if (thrownSay) onSay?.(thrownSay);
     // he chats now and then by himself; the third line teases the secret (🥚?), never the first
-    if (t > s.nextIdle) {
+    const quietFor = (performance.now() - p.lastMove) / 1000;
+    if (t > s.nextIdle || firstLineDue(s.idleSaid, quietFor)) {
       s.nextIdle = t + 20 + Math.random() * 15;
-      const quietFor = (performance.now() - p.lastMove) / 1000;
       if (!away && lvl === 0 && !s.sleep && s.idleSaid < 6 && idleLineFits(quietFor)) {
         s.idleSaid += 1; // a few lines per visit, not forever
         onSay?.("idle");
@@ -189,7 +198,10 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const idleFor = (performance.now() - p.lastMove) / 1000;
     if (s.sleep && idleFor < 0.2 && p.speed > 0.02) {
       s.surpriseT = t + 1.1; // woken up
-      if (s.sleep === "asleep" || s.sleep === "drop") onSay?.("wake");
+      if (s.sleep === "asleep" || s.sleep === "drop") {
+        onSay?.("wake");
+        play("wake");
+      }
     }
     const petting = s.pet > 0.35;
     // the petting face just came: an angry bubble must not outlive the angry face
@@ -197,7 +209,8 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     s.petFace = petting;
     const waving = performance.now() < greet.current; // hello when he first shows up
     let mood: Mood = "normal";
-    if (pressing) mood = "normal";
+    if (breaking) mood = "furioso";
+    else if (pressing) mood = "normal";
     else if (f.mode === "held" || f.mode === "flying") mood = "susto";
     else if (f.mode === "dizzy") mood = "dor";
     else if (petting || waving) mood = "feliz"; // a stroke shows at once, even mid-tantrum (it also calms him)
@@ -213,6 +226,10 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const stage = pose?.stage ?? null;
     const said = sleepLine(s.sleep, stage);
     if (said && said !== "asleep") onSay?.(said);
+    if (said === "yawn") play("yawn");
+    const breath = stage === "asleep" ? breathOf(idleFor) : idleFor < SLEEPY_AFTER ? -1 : s.breath;
+    if (breath > s.breath) ambient("snore");
+    s.breath = breath;
     if (zzzNow(zzz.current, stage, said, idleFor < SLEEPY_AFTER, t)) onSay?.("asleep"); // at most 3 per nap (sleep.ts)
     s.sleep = stage;
     if (mood !== s.mood) {
@@ -244,15 +261,20 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     s.squash += s.vel * sdt;
     const swell = pose?.stage === "asleep" ? BREATH_SWELL : 0.012; // deeper breaths while asleep (sleep.ts)
     const sy = s.squash * (1 + Math.sin(t * 1.6 + 1.2) * swell * motion) * (1 + (pose?.yawn ?? 0) * 0.09);
-    body.current.scale.set(1 + (1 - sy) * 0.65, sy, 1 + (1 - sy) * 0.65);
+    // click after click he puffs up and trembles harder, until he blows up (feelings.ts)
+    s.rage = damp(s.rage, rageAt(clicks.current, wallS() - clickAt.current), 6, delta);
+    const puff = 1 + s.rage * 0.09;
+    body.current.scale.set(1 + (1 - sy) * 0.65, sy, 1 + (1 - sy) * 0.65).multiplyScalar(puff);
     s.shake = Math.max(0, s.shake - delta * 2.5);
-    const tremble = (mood === "furioso" ? Math.sin(t * 62) * 0.03 : mood === "bravo" ? Math.sin(t * 48) * 0.012 : 0) * motion;
+    const tremble = (mood === "furioso" ? Math.sin(t * 62) * 0.03 : mood === "bravo" ? Math.sin(t * 48) * 0.012 : 0) * (1 + s.rage * 1.2) * motion;
     body.current.position.x = Math.sin(t * 55) * 0.04 * s.shake * motion + tremble;
     const rz = mood === "feliz" ? Math.sin(t * 7) * 0.12 * motion : mood === "sono" ? 0.16 : 0;
     const rx = mood === "furioso" ? 0.22 : mood === "bravo" ? 0.14 : mood === "irritado" ? 0.06 : pose ? pose.nod : mood === "sono" ? 0.12 : 0;
-    const lean = pressing && pp < 0.8 && !phone;
+    const lean = (punching || (pressing && pp < 0.8)) && !phone;
+    // his whole body goes back with the fist and into the blow
+    const swing = punching ? (phone ? 0.1 : 0.34) * (drawnBack(rip) - 0.4) : 0;
     const tilt = away ? THREE.MathUtils.clamp(-f.vx * 0.015, -0.5, 0.5) : rz;
-    body.current.rotation.z = damp(body.current.rotation.z, lean ? -0.13 : tilt, 8, delta);
+    body.current.rotation.z = damp(body.current.rotation.z, (lean ? -0.13 : tilt) + swing, punching ? 22 : 8, delta);
     float.current.position.x = damp(float.current.position.x, lean ? 0.22 : 0, 6, delta);
     body.current.rotation.x = damp(body.current.rotation.x, rx, pose?.stage === "jolt" ? 20 : 6, delta);
     // a drop of drool at the corner of the face while he sleeps
@@ -275,12 +297,15 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
         y = 0.46; x = sd * (1.06 + Math.sin(t * 13) * 0.12 * motion); z = 0.3;
         kk = 16;
       }
-      if (phone && sd > 0) [x, y, z] = bulbHand(pressing ? pp : 1, mood === "furioso" ? Math.sin(t * 30) * motion : 0);
-      else if (sd > 0 && pressing && pp < 0.66) {
+      if (phone && sd > 0 && breaking) {
+        [x, y, z] = bulbSmash(rip);
+        kk = 40;
+      } else if (phone && sd > 0) [x, y, z] = bulbHand(pressing ? pp : 1, mood === "furioso" ? Math.sin(t * 30) * motion : 0);
+      else if (sd > 0 && (punching || (pressing && pp < 0.66))) {
         // the raised half when the press began: top in light, bottom in dark. Not `dark`, which
         // flips some frames after the press (the theme swap runs in a view transition), and
         // used to send the hand to the other half right as it pressed
-        const up = s.pressDark ? -PRESS_UP : PRESS_UP;
+        const up = punching ? 0 : s.pressDark ? -PRESS_UP : PRESS_UP;
         tmp.set(SW.x, SW.y + up, SW.z); // the switch is flat on the screen plane (z = 0)
         // SW lives in this scene's space, which the view rig moves around the screen: take it to
         // world space before going into the hand's (treating it as world sent the hand far left)
@@ -293,7 +318,10 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
         tmp.set(cam.x + (tmp.x - cam.x) * k, cam.y + (tmp.y - cam.y) * k, hz);
         h.parent.updateWorldMatrix(true, false);
         h.parent.worldToLocal(tmp);
-        if (pp < 0.28) { x = 0.95; y = -0.28; z = 0.05; }
+        if (punching) {
+          ({ x, y, z } = punch(tmp, drawnBack(rip)));
+          kk = 45;
+        } else if (pp < 0.28) { x = 0.95; y = -0.28; z = 0.05; }
         else if (pp < 0.5) {
           const f = ease((pp - 0.28) / 0.22);
           x = THREE.MathUtils.lerp(0.95, tmp.x, f); y = THREE.MathUtils.lerp(-0.28, tmp.y, f); z = THREE.MathUtils.lerp(0.05, tmp.z, f);
@@ -313,7 +341,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     const follow = mood === "sono" || mood === "dor" ? 0.15 : 1;
     const tx = (p.x * 0.42 + s.glance[0] * 0.3 * motion) * follow;
     const ty = (p.y * 0.28 + s.glance[1] * 0.3 * motion) * follow;
-    const look = pressing && pp < 0.75;
+    const look = (pressing && pp < 0.75) || (breaking && rip < RIP + 0.8);
     eyesPivot.current.rotation.y = damp(eyesPivot.current.rotation.y, look ? (phone ? 0.2 : 0.34) : tx, look ? 14 : 8, delta);
     eyesPivot.current.rotation.x = damp(eyesPivot.current.rotation.x, look ? (phone ? -0.3 : 0.02) : -ty, 8, delta);
   });
@@ -322,7 +350,6 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     ev.stopPropagation();
     if (dragged.current || !reachable(th.current, ev.nativeEvent.clientX, ev.nativeEvent.clientY)) return; // a drag, or a control on top
     const s = st.current;
-    const before = levelOf(angerAt(feel.current, clock.elapsedTime));
     // hit while being petted: the happy face goes at once and he turns angry (feelings.ts)
     const petting = s.pet > 0.35;
     if (petting) s.pet = 0;
@@ -331,16 +358,12 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     s.shake = Math.min(1.6, 0.8 + lvl * 0.2);
     s.pokeAt = true;
     s.needsSoothe = true;
-    if (clicks.current === null) clicks.current = readClicks();
     // wall clock, not the scene clock: that one runs at ~1 fps while he is still
-    const next = nextEggCount(clicks.current, clickAt.current, wallS());
+    clicks.current = nextEggCount(clicks.current, clickAt.current, wallS());
     clickAt.current = wallS();
-    clicks.current = next.n;
-    writeClicks(next.n);
-    const egg = next.dropped ? EGG_EMPTY : eggProgress(next.n);
-    if (egg) onSay?.("eggStep", egg); // the secret filling up beats any other line
-    else if (lvl > before) onSay?.(lvl === 4 ? "egg" : lvl >= 2 ? "angry" : "poke");
-    else if (lvl === 4) onSay?.("angry"); // still poking him while furious: the lines keep escalating
+    pokeSounds(lvl, clicks.current);
+    onSay?.(pokeSay(clicks.current, petting));
+    onClicks?.(clicks.current); // after his words: the last one has a line of its own
   };
   const petMove = (ev: ThreeEvent<PointerEvent>) => {
     const s = st.current;
@@ -348,6 +371,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     if (stroke(feel.current, ev.nativeEvent.clientX, ev.nativeEvent.clientY) && pettable(feel.current, wallS())) {
       s.pet = Math.min(1.4, s.pet + 0.3);
       calm(feel.current, clock.elapsedTime);
+      if (s.pet > 0.35) play("coo"); // he hums while the strokes go on
       // he likes it: hearts float up with the happy face, now and then (heart-burst.ts)
       if (s.pet > 0.35 && heartsDue(s.heartsAt, clock.elapsedTime)) {
         s.heartsAt = clock.elapsedTime;
@@ -461,6 +485,7 @@ export default function MascotScene(scene: SceneProps) {
             <DepthShade th={scene.th} layout={scene.layout} />
             {plush}
             <Switch3D dark={scene.dark} still={scene.still} />
+            {!scene.still && <SmashedSwitch dark={scene.dark} />}
             <FooterGufi still={scene.still} />
           </Overlays>
         </>

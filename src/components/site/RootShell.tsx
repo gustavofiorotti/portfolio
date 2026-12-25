@@ -8,6 +8,7 @@ import { ToastHost } from "@/components/ui/Toast";
 import { AnimatedFavicon } from "./AnimatedFavicon";
 import { DevTools } from "./DevTools";
 import { ScrollJumps } from "./ScrollJumps";
+import { SoundGate } from "./SoundGate";
 import { ThemeColorSync } from "./ThemeColorSync";
 
 /** <html> and <body> shared by the PT and EN root layouts. */
@@ -30,6 +31,7 @@ export async function RootShell({ locale, children }: { locale: Locale; children
           <AnimatedFavicon />
           <ScrollJumps />
           <ThemeColorSync />
+          <SoundGate />
           {/* visual feedback toolbar for the agent, local dev only */}
           <DevTools />
         </NextIntlClientProvider>

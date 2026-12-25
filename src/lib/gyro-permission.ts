@@ -58,9 +58,10 @@ export function onGyroGranted(fn: () => void): () => void {
   return () => waiting.delete(fn);
 }
 
-/** Whether a tap landed on a link or button (or inside one), or on Bobby, who takes touches too. */
+/** Whether a tap landed on a link or button (or inside one), on Bobby, who takes touches too, or on the game: its
+ * dark opening and its whole screen (the prompt would cover it in the middle of a jump). */
 export function isControl(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("a, button, .bobby-pad") !== null;
+  return target instanceof Element && target.closest("a, button, .bobby-pad, .game, .game-blackout") !== null;
 }
 
 let armed = false;

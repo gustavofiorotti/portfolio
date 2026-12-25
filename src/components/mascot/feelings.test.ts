@@ -63,16 +63,6 @@ describe("calm and the secret", () => {
     calm(f, 0.6);
     expect(levelOf(angerAt(f, 0.6))).toBeLessThan(4);
   });
-
-  it("shows progress every few clicks until it is unlocked", async () => {
-    const { eggProgress, EGG_GOAL } = await import("./feelings");
-    expect(eggProgress(1)).toBeNull();
-    expect(eggProgress(4)).toEqual({ filled: 1, total: 5, done: false });
-    expect(eggProgress(16)).toEqual({ filled: 4, total: 5, done: false });
-    expect(eggProgress(EGG_GOAL)).toEqual({ filled: 5, total: 5, done: true });
-    expect(eggProgress(21)).toBeNull();
-    expect(eggProgress(24)).toBeNull(); // the hatch shows only once
-  });
 });
 
 describe("hit while being petted", () => {
@@ -92,21 +82,25 @@ describe("hit while being petted", () => {
   });
 });
 
-describe("secret only with clicks in a row", () => {
-  it("counts quick clicks and starts over after a pause", async () => {
+describe("clicks in a row", () => {
+  it("count up, and start over after a pause", async () => {
     const { nextEggCount, EGG_PAUSE_S } = await import("./feelings");
-    expect(nextEggCount(0, -Infinity, 5)).toEqual({ n: 1, dropped: false });
-    expect(nextEggCount(3, 5, 5.4)).toEqual({ n: 4, dropped: false });
-    // a pause after the bar had shown: back to 1, and the bar comes back empty
-    expect(nextEggCount(9, 5, 5 + EGG_PAUSE_S + 0.1)).toEqual({ n: 1, dropped: true });
-    // first click after a reload with a saved count: starts over without an empty bar
-    expect(nextEggCount(9, -Infinity, 3)).toEqual({ n: 1, dropped: false });
-    // a pause before any bar: just starts over, quietly
-    expect(nextEggCount(2, 5, 9)).toEqual({ n: 1, dropped: false });
+    expect(nextEggCount(0, -Infinity, 5)).toBe(1);
+    expect(nextEggCount(3, 5, 5.4)).toBe(4);
+    expect(nextEggCount(9, 5, 5 + EGG_PAUSE_S + 0.1)).toBe(1);
   });
 
-  it("once hatched, a pause does not take it back", async () => {
-    const { nextEggCount, EGG_GOAL } = await import("./feelings");
-    expect(nextEggCount(EGG_GOAL, 0, 100).n).toBe(EGG_GOAL + 1);
+  it("make him yelp, then ask for it to stop", async () => {
+    const { pokeSay } = await import("./feelings");
+    expect([1, 2, 3, 12, 20].map((n) => pokeSay(n, false))).toEqual(["poke", "poke", "angry", "angry", "angry"]);
+    expect(pokeSay(1, true)).toBe("angry");
+  });
+
+  it("swells with each click and lets it go after a pause", async () => {
+    const { rageAt } = await import("./feelings");
+    expect(rageAt(3, 0)).toBe(0);
+    expect(rageAt(12, 0)).toBeGreaterThan(rageAt(8, 0));
+    expect(rageAt(20, 0)).toBe(1);
+    expect(rageAt(20, 2)).toBe(0);
   });
 });

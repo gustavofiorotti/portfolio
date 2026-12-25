@@ -1,0 +1,24 @@
+import { homeward } from "./9b-homeward";
+import { corner } from "./10-corner";
+import { depot } from "./2-depot";
+import { narrow } from "./3-narrow";
+import { rollers } from "./4-rollers";
+import { well } from "./4b-well";
+import { fuses } from "./5-fuses";
+import { circuits } from "./6-circuits";
+import { sign } from "./6-sign";
+import { city } from "./6a-city";
+import { descent } from "./6b-descent";
+import { glass } from "./7-glass";
+import { hoist } from "./7b-hoist";
+import { neon } from "./7c-neon";
+import { icons } from "./6c-icons";
+import { timer } from "./3b-timer";
+import { menu } from "./5b-menu";
+import { dark } from "./8-dark";
+import { quiet } from "./9-quiet";
+import type { Stretch } from "./stretch";
+import { underPage } from "./1-under-page";
+
+/** Every stretch, in the order they are walked. */
+export const ACTS: Stretch[] = [underPage, depot, narrow, timer, rollers, well, fuses, menu, circuits, sign, city, icons, descent, glass, hoist, neon, dark, quiet, homeward, corner];

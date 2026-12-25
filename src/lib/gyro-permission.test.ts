@@ -64,6 +64,10 @@ describe("armGyroOnTap", () => {
     expect(isControl(document.getElementById("btn"))).toBe(true);
     expect(isControl(document.getElementById("body"))).toBe(false);
     expect(isControl(document.getElementById("bobby"))).toBe(true);
+    const game = document.createElement("div");
+    game.className = "game";
+    const canvas = game.appendChild(document.createElement("canvas"));
+    expect(isControl(canvas)).toBe(true);
     armGyroOnTap();
     armGyroOnTap();
     const tap = (id: string) => document.getElementById(id)!.dispatchEvent(new Event("touchend", { bubbles: true }));

@@ -1,0 +1,15 @@
+.game-sound {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgb(19 18 17 / 0.62);
+  color: inherit;
+  touch-action: manipulation;
+  transition: background 0.3s ease;
+}
+.game-sound:hover { background: rgb(19 18 17 / 0.82); }
+.game-sound path { transition: opacity 0.2s ease; }
+.game-sound[data-muted="false"] .game-sound-off,
+.game-sound[data-muted="true"] .game-sound-waves { opacity: 0; }

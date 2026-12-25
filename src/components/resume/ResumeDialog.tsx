@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
+import { play } from "@/lib/sound";
 import { resumeFor } from "@/lib/resume";
 import { ButtonLight } from "@/components/ui/ButtonLight";
 import { ResumeActions } from "./ResumeActions";
@@ -58,6 +59,7 @@ export function ResumeDialog({ open, onClose, onClosed }: { open: boolean; onClo
     if (open && dialog.hasAttribute("data-closing")) stopClosing(); // opened again mid-close
     if (open && !dialog.open) {
       dialog.showModal();
+      play("paper");
       // focus the dialog itself (its name is read out): the first link would get it otherwise and
       // look like a choice, and a ring on the X showed up on phones
       dialog.focus();

@@ -507,10 +507,6 @@ section[tabindex="-1"]:focus {
 .bobby-bubble.is-long { animation-duration: 3.6s; }
 /* Claude Code's thinking glyph, in its orange (Bobby's color) */
 .bobby-spin { display: inline-block; width: 1em; text-align: center; color: var(--bobby); }
-/* the secret filling up: one segment every few clicks */
-.egg-bar { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
-.egg-bar i { width: 9px; height: 5px; border-radius: 2px; background: var(--line); }
-.egg-bar i.is-on { background: var(--bobby); }
 html[data-bobby="behind"] .bobby-bubble { display: none; }
 /* less motion: the bubble just shows (the global rule would end it at its invisible last frame) */
 @media (prefers-reduced-motion: reduce) {

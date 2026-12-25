@@ -169,7 +169,7 @@
       },
       "frontend": {
         "k": "frontend",
-        "v": "React, Next.js, Tailwind CSS, HTML, CSS"
+        "v": "React, Next.js, Three.js, Tailwind CSS, HTML, CSS"
       },
       "backend": {
         "k": "backend e dados",

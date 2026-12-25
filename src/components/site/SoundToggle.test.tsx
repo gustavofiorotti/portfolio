@@ -41,9 +41,9 @@ describe("SoundToggle", () => {
     expect(localStorage.getItem("game-muted")).toBe("1");
   });
 
-  it("is only the speaker and one word: no tooltip", () => {
+  it("is only the speaker, named for screen readers: no word, no tooltip", () => {
     const button = open("en");
-    expect(button.textContent).toBe("Sound");
+    expect(button.textContent).toBe("");
     expect(button.title).toBe("");
   });
 });

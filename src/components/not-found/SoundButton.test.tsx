@@ -50,18 +50,32 @@ describe("the 404's sound button shows what is heard", () => {
     vi.unstubAllGlobals();
   });
 
-  it("new visitor: off, and only the button turns it on", async () => {
+  it.each(["pointerDown", "keyDown"] as const)("new visitor: on from the first %s, and nothing is stored until the button is used", async (gesture) => {
     const { shown, offers, press } = await open();
-    expect(offers()).toBe("Ligar os sons");
-    fireEvent.pointerDown(document.body);
+    expect([shown(), offers()]).toEqual(["false", "Ligar os sons"]);
+    fireEvent[gesture](document.body);
     await settle();
-    expect(shown()).toBe("false");
+    fireEvent.click(document.body);
+    await settle();
+    expect([shown(), offers()]).toEqual(["true", "Desligar os sons"]);
+    expect(localStorage.getItem("game-muted")).toBeNull();
     await press();
-    expect(shown()).toBe("true");
-    expect(offers()).toBe("Desligar os sons");
+    expect([shown(), localStorage.getItem("game-muted")]).toEqual(["false", "1"]);
+  });
+
+  it("new visitor whose first click is on the button: it turns on", async () => {
+    const { shown, press } = await open();
     await press();
-    expect(shown()).toBe("false");
-    expect(localStorage.getItem("game-muted")).toBe("1");
+    expect([shown(), localStorage.getItem("game-muted")]).toEqual(["true", "0"]);
+  });
+
+  it("who chose to mute stays muted, whatever the gesture", async () => {
+    localStorage.setItem("game-muted", "1");
+    const { shown } = await open();
+    fireEvent.pointerDown(document.body);
+    fireEvent.click(document.body);
+    await settle();
+    expect([shown(), localStorage.getItem("game-muted")]).toEqual(["false", "1"]);
   });
 
   it("sounds chosen on an earlier visit: off until the first click anywhere", async () => {

@@ -10,10 +10,9 @@ export function SoundToggle() {
   const t = useTranslations("nav");
   const on = useSound();
   return (
-    <button type="button" className="sound-toggle" aria-pressed={on} onClick={() => void toggleSound()}>
+    <button type="button" className="sound-toggle" aria-label={t("sound")} aria-pressed={on} onClick={() => void toggleSound()}>
       <ButtonLight />
       <SpeakerIcon on={on} size={16} />
-      {t("sound")}
     </button>
   );
 }

@@ -5,7 +5,7 @@ import type { Sound } from "./recipes";
 
 /**
  * The game's own key and values ("1" muted, "0" with sound), so it is one choice for both. Only the
- * default differs, when nothing is stored: the site is silent, the game is not.
+ * default differs, when nothing is stored: the site is silent, the game and the 404 are not.
  */
 const KEY = "game-muted";
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const;
@@ -30,7 +30,8 @@ const GAME = ".game, .game-ask";
 
 type Wanted = { name: Sound; amount: number; at: number };
 
-let memory = false; // storage blocked: only this visit remembers
+let memory: boolean | null = null; // storage blocked: only this visit remembers
+let byDefault = false; // for who never chose, on the page that is open. Never stored: the key is the game's too
 const listeners = new Set<() => void>();
 let ctx: AudioContext | null = null;
 let engine: Engine | null = null;
@@ -57,9 +58,10 @@ export function soundChosen(): boolean {
 export function soundOn(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return localStorage.getItem(KEY) === "0";
+    const stored = localStorage.getItem(KEY);
+    return stored === null ? byDefault : stored === "0";
   } catch {
-    return memory;
+    return memory ?? byDefault;
   }
 }
 
@@ -91,7 +93,7 @@ function build() {
   flush();
 }
 
-/** The sounds themselves are downloaded only by who turned them on. */
+/** The sounds themselves are downloaded only by who has them on. */
 function load() {
   loading ??= import("./engine").then(
     (m) => {
@@ -200,8 +202,13 @@ export function toggleSound(): boolean {
   return on;
 }
 
-/** Follows the visitor's gestures, for who comes back with the sounds on. Returns the cleanup. */
-export function armSound(): () => void {
+/**
+ * Follows the visitor's gestures, for who comes back with the sounds on. With `on`, this page also has
+ * them on for who never chose. Returns the cleanup.
+ */
+export function armSound(on = false): () => void {
+  byDefault = on;
+  changed();
   if (soundOn()) load();
   const options = { capture: true, passive: true };
   const hidden = () => {
@@ -214,6 +221,7 @@ export function armSound(): () => void {
   CLICKS.forEach((c) => window.addEventListener(c, click, options));
   document.addEventListener("visibilitychange", hidden);
   return () => {
+    byDefault = false;
     PRESSES.forEach((p) => window.removeEventListener(p, pressed, options));
     GESTURES.forEach((g) => window.removeEventListener(g, gesture, options));
     MOVES.forEach((m) => window.removeEventListener(m, moved, options));

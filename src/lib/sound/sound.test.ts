@@ -71,6 +71,30 @@ describe("site sounds", () => {
     stop();
   });
 
+  it("on by default only while the page that asks for it is open", async () => {
+    const s = await open();
+    s.armSound(true)();
+    const stop = s.armSound();
+    press();
+    s.play("poke");
+    await settle();
+    expect([s.soundOn(), made, localStorage.getItem("game-muted")]).toEqual([false, 0, null]);
+    stop();
+  });
+
+  it("with the storage blocked, the default gives way to the choice of this visit", async () => {
+    const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const s = await open();
+    const stop = s.armSound(true);
+    expect(s.soundOn()).toBe(true);
+    s.setSound(false);
+    expect(s.soundOn()).toBe(false);
+    stop();
+    blocked.mockRestore();
+  });
+
   it("obeys a mute made by the game on the same page", async () => {
     const s = await open();
     s.setSound(true);

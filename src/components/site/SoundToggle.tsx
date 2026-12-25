@@ -12,7 +12,7 @@ export function SoundToggle() {
   return (
     <button type="button" className="sound-toggle" aria-label={t("sound")} aria-pressed={on} onClick={() => void toggleSound()}>
       <ButtonLight />
-      <SpeakerIcon on={on} size={16} />
+      <SpeakerIcon on={on} />
     </button>
   );
 }

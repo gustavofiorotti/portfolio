@@ -1,13 +1,13 @@
-/* No box and no color of its own: only the speaker, in the empty strip between the
-   header and the name. It stays there, at the top of the page, or it would pass over the content */
+/* No outline, no word and no color: only the speaker, in a circle the size of the header's ⌘K that
+   shows just under the mouse. It sits in the empty strip between the header and the name and stays
+   there, at the top of the page, or it would pass over the content */
 .sound-toggle {
   position: absolute;
   z-index: 18; /* over Bobby's canvas (16) and his hearts (17), under his bubble (21) and the header (20) */
   top: 90px;
   right: calc(16px + env(safe-area-inset-right));
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
   border-radius: 999px;
@@ -20,9 +20,14 @@
   .sound-toggle:hover { transform: translateY(-1px); color: var(--fg); }
 }
 .sound-toggle:active { transform: scale(0.98); }
+/* like ⌘K, smaller from here on; the finger still gets 44 px */
+@media (min-width: 640px) {
+  .sound-toggle { top: 94px; width: 36px; height: 36px; }
+  .sound-toggle::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
+}
 /* room beside the header and the content (1120 px): it lines up with the header and stays on screen */
-@media (min-width: 1280px) {
-  .sound-toggle { position: fixed; top: 29px; right: 20px; }
+@media (min-width: 1360px) {
+  .sound-toggle { position: fixed; top: 32px; right: 20px; }
 }
 html[data-intro="wait"] .sound-toggle { opacity: 0; }
 html[data-intro="play"] .sound-toggle { animation: intro-focus-flat 0.75s cubic-bezier(0.25, 0.7, 0.25, 1) 1.25s backwards; }

@@ -13,8 +13,8 @@ export function SoundButton({ text }: { text: { sound: string; soundOn: string; 
   useEffect(() => armSound(true), []);
   return (
     <button type="button" className="nf-sound" aria-label={text.sound} aria-pressed={on} title={on ? text.soundOff : text.soundOn} onClick={() => void toggleSound()}>
-      <ButtonLight border />
-      <SpeakerIcon on={on} size={20} />
+      <ButtonLight />
+      <SpeakerIcon on={on} />
     </button>
   );
 }

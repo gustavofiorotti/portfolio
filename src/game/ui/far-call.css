@@ -1,0 +1,37 @@
+/* small and quiet, like Bobby's bubble on the page (globals.css), in the dark ahead of Gufi.
+   A transition, not an animation: it goes away when the game says so, whatever the motion setting */
+.game-call {
+  position: absolute;
+  top: 47%;
+  left: min(78%, 100% - 82px); /* all of it fits a narrow phone */
+  padding: 5px 10px;
+  border: 1px solid #3a3a40;
+  border-radius: 12px;
+  background: #1a1a1d;
+  color: #ececee;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: 85% 130%;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -3px;
+  filter: blur(2px);
+  transition: opacity 0.5s ease, translate 0.5s ease, filter 0.5s ease, visibility 0s 0.5s;
+}
+.game-call[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  filter: none;
+  animation: game-call 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: none;
+}
+@keyframes game-call { from { opacity: 0; translate: 0 6px; scale: 0.86; filter: blur(3px); } }
+.game-call svg { position: absolute; right: 9px; bottom: -7px; display: block; fill: #1a1a1d; }
+.game-call .is-rim { fill: none; stroke: #3a3a40; }
+@media (prefers-reduced-motion: reduce) {
+  .game-call, .game-call[data-on="true"] { animation: none; transition: none; }
+}

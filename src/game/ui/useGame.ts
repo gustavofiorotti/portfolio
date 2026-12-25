@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
+import { createCall, QUIET } from "../core/call";
 import { createLesson, type Hint } from "../core/lesson";
 import { createClock } from "../core/loop";
 import { createSim, respawn, snapshot, step, tokensTaken, type Sim } from "../core/sim";
@@ -44,7 +45,7 @@ type Options = {
 };
 
 /** `moved`: he has left the place where he started. */
-export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hints: Hint[]; paused: boolean; checkpoint: number; leaving: Leaving; /** The dark has opened all the way. */ lit: boolean };
+export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hints: Hint[]; paused: boolean; checkpoint: number; leaving: Leaving; /** The dark has opened all the way. */ lit: boolean; /** Bobby calls from far away. */ calling: boolean };
 
 export type GameControls = {
   /** Back to the last checkpoint, on purpose. */
@@ -105,6 +106,8 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     const newcomer = checkpoint === 0;
     let lesson = createLesson(JOURNEY.solids);
     let hints: Hint[] = [];
+    let listen = createCall();
+    let busy = false;
     let paused = false;
     let relit = false;
     let home: { corner: Spot; since: number; swapped: boolean } | null = null;
@@ -117,6 +120,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
     const advance = createClock(() => {
       const a = keys.take(), b = fingers.take();
       const input = { left: a.left || b.left, right: a.right || b.right, jump: a.jump || b.jump };
+      busy = input.left || input.right || input.jump;
       step(sim, input);
       hints = newcomer && sim.checkpoint === 0 ? lesson(input, sim.view.gufi) : [];
       prev = next;
@@ -239,6 +243,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         replace(createSim(JOURNEY, { dark: true }));
         lesson = createLesson(JOURNEY.solids);
         hints = [];
+        listen = createCall();
         gameAudio.start(JOURNEY);
         // from the spark on; until he falls in after it he waits far out of the picture, to its right
         from = { x: el.clientWidth * 3, y: el.clientHeight + 32, size: 40 };
@@ -262,6 +267,9 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
           else live.current.onLand();
         }
       }
+      // only where it all starts, once he is down
+      const call = !dark || arriving || home ? QUIET : listen(paused ? 0 : Math.min(dt, 0.05), next, busy);
+      renderer.hear?.(call);
       renderer.draw(prev, next, alpha, dt);
       gameAudio.frame(next);
       if (prev.ending === 0 && next.ending > 0 && !relit) gameAudio.cue("relight", RELIGHT_TIME);
@@ -275,7 +283,7 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
         moved, tokens: tokensTaken(sim), ended: sim.endingFor !== null && sim.endingFor >= reunionOf(tokensTaken(sim)).end,
         // which way to walk is only said over a picture that is all there; a jump he needs, always
         hints: next.light >= LIT ? hints : hints.filter((h) => h === "jump"),
-        paused, checkpoint: sim.checkpoint, leaving: trip?.stage ?? (again ? (again.swapped ? "entering" : "closing") : null), lit: next.light >= LIT,
+        paused, checkpoint: sim.checkpoint, leaving: trip?.stage ?? (again ? (again.swapped ? "entering" : "closing") : null), lit: next.light >= LIT, calling: call.speaking,
       };
       const key = JSON.stringify(status);
       if (key !== told) {

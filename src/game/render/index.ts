@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { QUIET } from "../core/call";
 import { FED, reunionOf } from "../core/reunion";
 import { RELIGHT_TIME } from "../core/tuning";
 import type { CreateRenderer, GameView, GufiView, Spot } from "../core/types";
@@ -135,6 +136,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const lamps: Lamp[] = [];
   let respawns = -1;
   let time = 0;
+  let call = QUIET;
   let sinceLand = 0;
   const death = new Death(level, still);
   let charge = 0;
@@ -345,6 +347,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
   return {
     prepare: () => (preparing ??= prepare()),
+    hear(now) { call = now; },
     home(to, left) { arriving = { from: to, seconds: 0, left }; },
     arrive(from: Spot, seconds: number, light) {
       const over = still || seconds >= (light ? PROWL_ARRIVAL : ARRIVAL);
@@ -395,7 +398,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       // the switch over them, from when Bobby points at it until its light is gone
       const looksUp = reunion && next.bobby.since > reunion.eaten + FED.sees + 0.25 && next.bobby.since < reunion.relight;
       const interest = looksUp ? { x: level.bobby.x + POST.dx + 0.2, y: level.bobby.y + POST.y, dread: false } : ending > 0 || g.dead ? null : interestOf(level, next);
-      const gaze = (interest || g.dead || ending > 0 ? null : searching(pose.stillFor)) ?? gazeAt(interest, next, pose.yaw, pose.stillFor > 0.25);
+      const gaze = call.gaze ?? (interest || g.dead || ending > 0 ? null : searching(pose.stillFor)) ?? gazeAt(interest, next, pose.yaw, pose.stillFor > 0.25);
       pose.look = gaze.turn;
       movePose(pose, g, landed, dt, still);
       const last = death.draw(next, g.vy, dt);
@@ -405,8 +408,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       const glad = ending > 0 && !still ? Math.abs(Math.sin(time * (4 + joy * 2) + 1)) * cheer(joy) * 0.8 * (1 - THREE.MathUtils.smoothstep(calm, -0.5, 0.4)) : 0;
       const leans = calm > -0.5 ? 0.11 * THREE.MathUtils.smoothstep(calm, 0, 1) * (still ? 1 : 1 + Math.sin(time * 1.15) * 0.2) : 0;
       const scare = frightened(pose, g.facing, still);
+      const answer = still ? QUIET.body : call.body;
       if (last) gufi.pose(g.x + last.x, g.y + last.y, 0, last.tall, pose.yaw * 0.7, last.lean, 0, g.fate === "fall" && !still ? 1.5 : 0);
-      else gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift + glad, (pose.tall.value + breath) * scare.tall, pose.yaw, pose.lean.value + scare.lean + leans, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
+      else gufi.pose(g.x + pose.back + scare.x, g.y, pose.lift + glad + answer.lift, (pose.tall.value + breath + answer.tall) * scare.tall, pose.yaw, pose.lean.value + scare.lean + leans + answer.lean, still ? 0 : pose.furX.value * 1.7, still ? 0 : pose.furY.value * 1.7);
       if (last?.sheet) gufi.flatten(last.sheet);
       if (last?.leaf) gufi.hover(g.x + last.leaf.x, g.y + last.leaf.y, last.leaf.z, last.leaf.lean, last.leaf.pitch, last.leaf.turn);
       gufi.bristle(last?.bristle ?? 0, charge, last?.burn ?? 0);

@@ -312,6 +312,7 @@
     }
   },
   "game": {
+    "call": "Gufi…?",
     "begin": "Clique para ver a abertura com som",
     "title": "Jogo do Gufi",
     "exit": "Sair",

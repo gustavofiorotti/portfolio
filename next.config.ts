@@ -6,7 +6,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   output: "export",
   images: { unoptimized: true },
-  // the frame meter (?debug=1, components/mascot/meter.ts) stays out of the production site
+  // the frame meter (?debug=1, components/mascot/meter.ts) and the ways into the game by address
+  // (?jogo, game/ui/game-open.ts) stay out of the production site
   env: { BOBBY_METER: process.env.VERCEL_ENV === "production" ? "" : "1" },
   // one 404 page for both root layouts (app/global-not-found.tsx)
   experimental: { globalNotFound: true },

@@ -2,8 +2,8 @@
    Gufi (the header logo's character) peeking from the page's bottom edge, cut under his eyes with a
    little of his body (layout B, Gustavo 20/11; more body on 10/12, below). Nothing sits on his fur but the floating wall switch, on his flank on
    phones. On desktop with 3D (1024 px and up) he is drawn live in Bobby's canvas (FooterGufi), which
-   sits over the page (z-index 16): the dock and the credits stay above it (17). Below 1024 px there
-   is no canvas, and they drop to 14, under the floating wall switch (15). */
+   sits over the page (z-index 16): the dock stays above it (17), the credits go under it (14), so
+   Bobby always passes in front of them. Below 1024 px the dock drops to 14 too. */
 .contact-stage,
 .site-credits {
   /* the ball's width on screen (the stage is 10% wider). On short screens (laptops at 600 px,
@@ -43,7 +43,8 @@
 }
 .site-credits {
   position: relative;
-  z-index: 17;
+  /* under Bobby (16, in his canvas or his phone box) and the floating wall switch (15) */
+  z-index: 14;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -144,11 +145,10 @@
     height: calc(var(--ball) * 0.394);
   }
 }
-/* the floating switch (globals.css, z-index 15) stays above the dock and the credits while they
-   scroll past it: it is a button, they are not. Up to 1023 px there is no 3D Gufi to clear */
+/* phones and tablets: Bobby's box (phone.css, z-index 16) passes in front of the dock as well. There
+   is no 3D Gufi to clear up to 1023 px */
 @media (max-width: 1023px) {
-  .contact-dock,
-  .site-credits {
+  .contact-dock {
     z-index: 14;
   }
 }

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { filterProjects, projects, techs, toggleTech } from "@/lib/projects";
+import { play } from "@/lib/sound";
 import { ButtonLight } from "@/components/ui/ButtonLight";
 import { ClearFiltersButton } from "./ClearFiltersButton";
 import { ProjectCard } from "./ProjectCard";
@@ -28,6 +29,8 @@ export function Projects() {
   const filtering = selected.length > 0;
 
   function update(next: string[]) {
+    // one notch per project in or out; one alone when the counter does not roll
+    play("tick", reduce ? 1 : Math.abs(filterProjects(projects, next).length - shown.length));
     setSelected(next);
     setVersion((v) => v + 1);
   }

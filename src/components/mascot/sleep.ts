@@ -25,6 +25,12 @@ export function idleLineFits(idleFor: number): boolean {
   return idleFor < SLEEPY_AFTER - IDLE_LINE_CLEAR;
 }
 
+/** His first line comes by this many seconds of stillness: who only reads hears it too, before he naps. */
+export const FIRST_LINE_AFTER = 12;
+
+/** Whether his first line is due now, without waiting for its turn on the clock. */
+export const firstLineDue = (said: number, idleFor: number) => said === 0 && idleFor > FIRST_LINE_AFTER;
+
 export type SleepStage = "yawn" | "nod" | "jolt" | "drop" | "asleep";
 
 export type SleepPose = {
@@ -68,9 +74,14 @@ export function sleepPose(s: number): SleepPose | null {
     const u = easeIn((s - DROP_START) / (ASLEEP_AT - DROP_START));
     return { stage: "drop", open: 0.55 * (1 - u), nod: 0.3 * u, yawn: 0, drool: 0 };
   }
-  const breath = Math.sin((s - ASLEEP_AT) * 1.4);
+  const breath = Math.sin((s - ASLEEP_AT) * BREATH_RATE);
   return { stage: "asleep", open: 0, nod: 0.3 + BREATH_NOD * breath, yawn: 0, drool: clamp01((s - ASLEEP_AT) / 2) * (0.85 + 0.15 * breath) };
 }
+
+const BREATH_RATE = 1.4; // rad/s
+
+/** Which breath of his nap he is in after `idleFor` s alone: a new number is a new breath in, and a snore. */
+export const breathOf = (idleFor: number) => Math.floor(((idleFor - ZZZ_AFTER) * BREATH_RATE) / (2 * Math.PI) + 0.25);
 
 /** Breathing while asleep, a touch deeper than awake so it reads: head nod (rad) and body swell. */
 export const BREATH_NOD = 0.045;

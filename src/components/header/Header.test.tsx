@@ -48,6 +48,24 @@ describe("the header's gus.poke.site button", () => {
   });
 });
 
+describe("the header's sound button", () => {
+  it("is inside the pill, right before the menu", () => {
+    Element.prototype.scrollTo = () => {};
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    render(
+      <NextIntlClientProvider locale="pt" messages={pt} timeZone="America/Sao_Paulo">
+        <Header />
+      </NextIntlClientProvider>,
+    );
+    const sound = document.querySelector("header .sound-toggle")!; // the class Bobby's words look for
+    expect(sound.getAttribute("aria-label")).toBe(pt.nav.sound);
+    expect(sound.nextElementSibling?.getAttribute("aria-label")).toContain(pt.cmd.open);
+    cleanup();
+    vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).scrollTo;
+  });
+});
+
 describe("the header's topics", () => {
   const TOPS = { projetos: 100, experiencia: 1100, sobre: 2100, contato: 3100 };
   let y = 0;

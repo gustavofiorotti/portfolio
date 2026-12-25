@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { isWebKitEngine } from "./browser";
+import { play } from "./sound";
 import { THEME_COLOR, THEME_KEY, type Theme } from "./theme";
 
 const THEME_EVENT = "themechange";
@@ -81,7 +82,9 @@ export function setTheme(theme: Theme) {
 
 /** Flips from the theme last asked for, so two quick toggles do not collapse into one. */
 export function toggleTheme() {
-  setTheme((intended ?? currentTheme()) === "dark" ? "light" : "dark");
+  const theme = (intended ?? currentTheme()) === "dark" ? "light" : "dark";
+  play("switch", theme === "light" ? 1 : 0);
+  setTheme(theme);
 }
 
 /** Current theme as React state; follows every change to html[data-theme], from anywhere. */

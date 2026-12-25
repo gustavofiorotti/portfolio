@@ -134,7 +134,7 @@ export function MobileNav({ label, active, names, onGo }: Props) {
           data-nav={id}
           onClick={go(id)}
           aria-current={active === id ? "location" : undefined}
-          className={`flex h-11 shrink-0 snap-start items-center rounded-full border px-3 whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fg ${
+          className={`flex h-11 shrink-0 snap-start items-center rounded-full border px-3 whitespace-nowrap sm:max-[800px]:px-2.5 transition-colors duration-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fg ${
             active === id ? "border-[var(--pill-border)] bg-[var(--pill)] font-semibold text-fg" : "border-transparent font-medium text-muted"
           }`}
         >

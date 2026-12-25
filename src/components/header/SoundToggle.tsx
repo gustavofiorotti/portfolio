@@ -19,7 +19,7 @@ export function SoundToggle() {
       aria-label={t("sound")}
       aria-pressed={on}
       onClick={() => void toggleSound()}
-      className={`sound-toggle btn btn-ghost flex size-9 shrink-0 items-center justify-center rounded-full transition-[color,transform,box-shadow] duration-300 after:absolute after:-inset-1 after:rounded-full max-sm:-mx-1 ${on ? "text-fg" : "text-muted hover:text-fg"}`}
+      className={`sound-toggle btn btn-ghost flex size-9 shrink-0 items-center justify-center rounded-full transition-[color,transform,box-shadow] duration-300 after:absolute after:-inset-1 after:rounded-full max-[800px]:-mx-1 max-[360px]:mr-0 max-[360px]:-ml-2 ${on ? "text-fg" : "text-muted hover:text-fg"}`}
     >
       <ButtonLight />
       <SpeakerIcon on={on} />

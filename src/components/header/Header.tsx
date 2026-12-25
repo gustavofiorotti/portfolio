@@ -114,7 +114,7 @@ export function Header() {
   return (
     <div className={`site-header pointer-events-none sticky z-20 flex justify-center px-4 transition-[top] duration-300 sm:px-6 ${scrolled ? "top-2.5" : "top-5"}`}>
       <header
-        className={`glass pointer-events-auto grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 rounded-full max-[359px]:gap-1 lg:gap-0 transition-[max-width,padding,margin] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] lg:grid-cols-[1fr_auto_1fr] ${headerBox(scrolled)}`}
+        className={`glass pointer-events-auto grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 rounded-full max-[360px]:gap-1 lg:gap-0 transition-[max-width,padding,margin] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] lg:grid-cols-[1fr_auto_1fr] ${headerBox(scrolled)}`}
       >
         <div className="flex items-center gap-1.5 justify-self-start">
           <a
@@ -148,7 +148,8 @@ export function Header() {
               <path d={lerpPath(ARROW_HIDDEN, ARROW_UP, arrowK)} />
             </svg>
           </a>
-          <span className="hidden md:inline">
+          {/* below 900 px its room goes to the topics, so all four fit on a phone lying down */}
+          <span className="hidden min-[900px]:inline">
             <BrtClock label={t("brasiliaTime")} />
           </span>
         </div>
@@ -179,7 +180,7 @@ export function Header() {
         </nav>
 
         {/* the narrowest phones: tighter, and no globe (LocaleSwitch), so "Projetos" still fits whole (longer topics scroll) */}
-        <div className="flex items-center gap-1.5 justify-self-end max-[359px]:gap-1 sm:gap-2">
+        <div className="flex items-center gap-1.5 justify-self-end max-[360px]:gap-1 sm:gap-2">
           <SoundToggle />
           <CommandMenu />
           <LocaleSwitch locale={locale} label={t("switchLanguage")} />

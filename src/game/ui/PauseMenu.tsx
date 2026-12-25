@@ -18,12 +18,20 @@ export function PauseMenu({ onContinue, onBack, onExit }: Props) {
   // before it is seen: a key pressed right away must find the button; back from the controls, the one that led there
   useLayoutEffect(() => root.current?.querySelector<HTMLElement>(controls === false ? "[data-controls]" : "button")?.focus({ preventScroll: true }), [controls]);
 
+  // one step back, not out of the pause, wherever the focus is: the sound button is outside this menu
+  useLayoutEffect(() => {
+    if (!controls) return;
+    const onEsc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      if (!e.repeat) setControls(false);
+    };
+    window.addEventListener("keydown", onEsc, true);
+    return () => window.removeEventListener("keydown", onEsc, true);
+  }, [controls]);
+
   const onKeyDown = (e: KeyboardEvent) => {
     keepKeys(e);
-    if (controls && e.key === "Escape") {
-      e.stopPropagation(); // one step back, not out of the pause
-      return setControls(false);
-    }
     const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (!by) return;
     e.preventDefault();
@@ -31,11 +39,10 @@ export function PauseMenu({ onContinue, onBack, onExit }: Props) {
     if (controls) return root.current!.querySelector(".game-controls")!.scrollBy?.({ top: by * 60 });
     const all = [...root.current!.querySelectorAll("button")];
     const at = all.indexOf(document.activeElement as HTMLButtonElement);
-    all[(at + by + all.length) % all.length].focus();
+    all[at < 0 && by < 0 ? all.length - 1 : (at + by + all.length) % all.length].focus();
   };
   if (controls) {
     return (
-      // it takes the focus of a click beside the button, so that Esc still finds its way here
       <div ref={root} className="game-screen" role="dialog" aria-modal="true" aria-label={t("controls")} tabIndex={-1} onKeyDown={onKeyDown}>
         <h2>{t("controls")}</h2>
         <Controls />
@@ -44,7 +51,7 @@ export function PauseMenu({ onContinue, onBack, onExit }: Props) {
     );
   }
   return (
-    <div ref={root} className="game-screen" role="dialog" aria-modal="true" aria-label={t("paused")} onKeyDown={onKeyDown}>
+    <div ref={root} className="game-screen" role="dialog" aria-modal="true" aria-label={t("paused")} tabIndex={-1} onKeyDown={onKeyDown}>
       <button type="button" className="game-button is-main" onClick={onContinue}>{t("continue")}</button>
       <button type="button" className="game-button" onClick={onBack}>{t("back")}</button>
       <button type="button" className="game-button" data-controls onClick={() => setControls(true)}>{t("controls")}</button>

@@ -85,6 +85,23 @@ describe("GameOverlay", () => {
     await waitFor(() => expect(button(pt.game.controls)).toBeNull());
   });
 
+  it("a click on the sound leaves the focus in the pause, and Esc still goes back one step", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: pt.game.pause }));
+    fireEvent.click(await screen.findByRole("button", { name: pt.game.controls }));
+    const sound = () => document.querySelector<HTMLElement>(".game-sound")!;
+    const click = () => { sound().focus(); fireEvent.click(sound(), { detail: 1 }); };
+    click();
+    expect(document.activeElement).toBe(screen.getByRole("dialog", { name: pt.game.controls }));
+    // from the sound itself too, for whoever got there with Tab
+    sound().focus();
+    fireEvent.keyDown(sound(), { key: "Escape" });
+    expect(document.activeElement).toBe(button(pt.game.controls));
+    click();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(button(pt.game.leave));
+  });
+
   it("lists what fingers do on a touch screen", async () => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(pointer: coarse)", addEventListener() {}, removeEventListener() {} }));
     open();

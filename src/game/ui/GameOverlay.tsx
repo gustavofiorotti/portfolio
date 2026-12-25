@@ -135,8 +135,8 @@ export default function GameOverlay({ dark, checkpoint, from, light, running, re
       {status.ended && !status.leaving && (
         <EndScreen tokens={status.tokens} total={JOURNEY.tokens.length} onAgain={then(() => controls.current?.again())} onExit={leave} />
       )}
-      {/* a click leaves the focus with the game, or the next Space would press the button again */}
-      <div className="game-corner" onKeyDown={keepKeys} onClick={(e) => e.detail > 0 && root.current?.focus()}>
+      {/* a click leaves the focus with the game, or with its menu, or the next Space would press the button again */}
+      <div className="game-corner" onKeyDown={keepKeys} onClick={(e) => e.detail > 0 && (root.current?.querySelector<HTMLElement>(".game-screen") ?? root.current)?.focus()}>
         {playing && (
           <button type="button" className="game-button is-icon" aria-label={t("pause")} title={t("pause")} onClick={() => pause(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">

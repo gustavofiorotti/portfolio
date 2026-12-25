@@ -59,7 +59,10 @@ export function MascotStage() {
   const waitForHim = useCallback(() => setPlain(false), []); // he is coming back, bulb and all
   const bringBack = useCallback(() => setReady(true), []);
   const comeback = useComeback({ onPhone: phone, leave: disable3d, wait: waitForHim, enter: bringBack });
-  const onFirstFrame = useCallback(() => setShown(true), []);
+  const onFirstFrame = useCallback(() => {
+    pointer.current.lastMove = performance.now(); // he arrives awake, however long the page took to bring him
+    setShown(true);
+  }, []);
   const { line, say } = useSpeech();
   const { bursts, add: addHearts } = useHearts();
   const greet = useRef(0); // the scene waves until this time (performance.now ms)

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { RESUME_URLS, resumeDownload } from "@/lib/resume";
+import { play } from "@/lib/sound";
 import { MorphIcon } from "@/components/ui/MorphIcon";
 import { ResumeDialog } from "./ResumeDialog";
 import { CHECK, DOC, DOWNLOAD } from "./resume-icons";
@@ -53,6 +54,12 @@ export function ResumeButton() {
     const id = requestAnimationFrame(() => setArrow(split));
     return () => cancelAnimationFrame(id);
   }, [split]);
+
+  // the download button coming off the pill, by the side (mouse) or out of the middle (touch)
+  const out = hover || split;
+  useEffect(() => {
+    if (out) play("detach");
+  }, [out]);
 
   // how the preview was opened (a pointer or a key), read when it opens: the focus goes back the
   // same way when it closes (quiet-focus.ts), however it was closed (Esc, X, the back button)

@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ANGRY_MS, offDelay } from "./bobby-slam";
 import { CATCH_MS } from "./light-catch";
 import { useBobbySlam } from "./useBobbySlam";
+import { play } from "@/lib/sound";
+
+vi.mock("@/lib/sound", () => ({ play: vi.fn() }));
 
 const none = { current: null };
 const setup = (catchMs: number) =>
@@ -54,5 +57,36 @@ describe("Bobby waits for the bulb to catch", () => {
     wait(6000);
     expect(bobby.current.lit).toBe(false);
     expect(bobby.current.mood).toBe("calm");
+  });
+});
+
+describe("Bobby complains about the light", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(play).mockClear();
+  });
+  afterEach(() => void vi.useRealTimers());
+  const complaints = () => vi.mocked(play).mock.calls.filter(([name]) => name === "complain").map(([, level]) => level);
+
+  it("when he turns angry, louder the second time", () => {
+    const bobby = setup(0);
+    act(() => bobby.current.press());
+    wait(ANGRY_MS - 10);
+    expect(complaints()).toEqual([]);
+    wait(20);
+    expect(complaints()).toEqual([1]);
+    wait(8000);
+    act(() => bobby.current.press());
+    wait(ANGRY_MS + 10);
+    expect(complaints()).toEqual([1, 2]);
+  });
+
+  it("not if the visitor turns it off first", () => {
+    const bobby = setup(0);
+    act(() => bobby.current.press());
+    wait(ANGRY_MS / 2);
+    act(() => bobby.current.press());
+    wait(5000);
+    expect(complaints()).toEqual([]);
   });
 });

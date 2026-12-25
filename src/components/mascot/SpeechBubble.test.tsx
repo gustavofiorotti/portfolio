@@ -50,6 +50,50 @@ describe("useSpeech", () => {
     vi.restoreAllMocks();
   });
 
+  it.each([
+    [null, true],
+    ["0", false],
+    ["1", false],
+  ])("invites to the sounds once, and only who never chose about them (stored: %s)", (stored, invites) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    if (stored) localStorage.setItem("game-muted", stored);
+    const now = vi.spyOn(performance, "now").mockReturnValue(50_000);
+    const { result } = renderHook(() => useSpeech(), { wrapper });
+    const heard = [];
+    for (let i = 0; i < 9; i++) {
+      now.mockReturnValue(50_000 + i * 30_000);
+      act(() => result.current.say("idle"));
+      heard.push(result.current.line?.text);
+    }
+    expect(heard.indexOf(pt.bobby.sound[0])).toBe(invites ? 0 : -1);
+    expect(heard.filter((text) => text === pt.bobby.sound[0])).toHaveLength(invites ? 1 : 0);
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("does not invite again after a reload or in the other language", () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    const now = vi.spyOn(performance, "now").mockReturnValue(50_000);
+    const first = renderHook(() => useSpeech(), { wrapper });
+    act(() => first.result.current.say("idle"));
+    expect(first.result.current.line?.text).toBe(pt.bobby.sound[0]);
+    first.unmount();
+
+    now.mockReturnValue(90_000);
+    const english = ({ children }: { children: ReactNode }) => (
+      <NextIntlClientProvider locale="en" messages={en}>
+        {children}
+      </NextIntlClientProvider>
+    );
+    const second = renderHook(() => useSpeech(), { wrapper: english });
+    act(() => second.result.current.say("idle"));
+    expect(second.result.current.line?.text).toBe(en.bobby.idle[0]);
+    sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
+
   it("while held he complains with a new line each time", () => {
     vi.spyOn(performance, "now").mockReturnValue(40_000);
     const { result } = renderHook(() => useSpeech(), { wrapper });

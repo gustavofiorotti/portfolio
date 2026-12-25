@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { Say, SayExtra } from "./MascotScene";
 import type { Layout } from "./ViewRig";
 import { placeBubble } from "./bubble-place";
+import { soundChosen } from "@/lib/sound";
 
 const SHOW_MS = 2400;
 const CALM_GAP_MS = 6000; // between chatty lines (idle, switch)
@@ -14,6 +15,7 @@ const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "held", "y
 // "thrown" replaces the "held" complaint at once, however quick the throw (the hand let go)
 const URGENT: Say[] = ["hello", "angry", "egg", "eggStep", "wake", "soothed", "held", "thrown"]; // always replace what he was saying
 const BULB_LEFT = 2; // px from his middle to the light bulb he holds on phones: the words stay on its left
+const INVITE_KEY = "bobby-sound"; // the invitation to the sounds was already made on this visit
 const SPIN = "✻ "; // lines starting with it get Claude Code's spinner in front
 const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry face
 
@@ -21,7 +23,19 @@ const CROSS: Say[] = ["poke", "angry", "egg"]; // lines that belong to the angry
  * Small, quiet speech bubble above Bobby. It follows his head (the scene writes the screen
  * point into layout every frame) and fades out by itself. Decorative: screen readers skip it.
  */
-type Line = { text: string; id: number; egg?: SayExtra; kind?: Say };
+/** Once per visit, across reloads and languages, and only to who never chose about the sounds. */
+function takeInvite(): boolean {
+  if (soundChosen()) return false;
+  try {
+    if (sessionStorage.getItem(INVITE_KEY)) return false;
+    sessionStorage.setItem(INVITE_KEY, "1");
+    return true;
+  } catch {
+    return false; // storage blocked: better never than at every page
+  }
+}
+
+type Line = { text: string; id: number; egg?: SayExtra; kind?: Say; long?: boolean };
 
 export function useSpeech() {
   const t = useTranslations("bobby");
@@ -44,6 +58,11 @@ export function useSpeech() {
         setLine(extra.done ? { text: (t.raw("eggDone") as string[])[0], id: now } : { text: "🥚", id: now, egg: extra });
         return;
       }
+      // his first idle line may be an invitation to turn the sounds on
+      if (what === "idle" && takeInvite()) {
+        setLine({ text: (t.raw("sound") as string[])[0], id: now, kind: what, long: true });
+        return;
+      }
       const key = what === "soothed" ? "pet" : what; // same words, only the timing differs
       const options = t.raw(key) as string[];
       // angry lines escalate in order (starting over once he has calmed down); the rest rotate
@@ -59,7 +78,7 @@ export function useSpeech() {
 
   useEffect(() => {
     if (!line) return;
-    const timer = setTimeout(() => setLine(null), line.text.startsWith(SPIN) ? SHOW_MS + 1200 : SHOW_MS);
+    const timer = setTimeout(() => setLine(null), line.long || line.text.startsWith(SPIN) ? SHOW_MS + 1200 : SHOW_MS);
     return () => clearTimeout(timer);
   }, [line]);
 
@@ -85,13 +104,14 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
   useLayoutEffect(() => {
     if (!line) return;
     let raf = 0;
+    const sound = document.querySelector(".sound-toggle"); // in the same corner as he is
     const follow = () => {
       const { headX, headY, phone } = layout.current;
       const b = el.current;
       if (b) {
         // kept on screen: along the edges, and under him at the top (bubble-place.ts)
         const vw = document.documentElement; // without the scrollbar, unlike innerWidth
-        const { x, y } = placeBubble(phone ? headX + BULB_LEFT - b.offsetWidth / 2 : headX, headY, b.offsetWidth, b.offsetHeight, vw.clientWidth, vw.clientHeight);
+        const { x, y } = placeBubble(phone ? headX + BULB_LEFT - b.offsetWidth / 2 : headX, headY, b.offsetWidth, b.offsetHeight, vw.clientWidth, vw.clientHeight, sound?.getBoundingClientRect());
         b.style.transform = `translate(${x}px, ${y}px)`;
       }
       raf = requestAnimationFrame(follow);
@@ -102,7 +122,7 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
   if (!line) return null;
   const spin = line.text.startsWith(SPIN);
   return (
-    <div ref={el} className={`bobby-bubble ${spin ? "is-long" : ""}`} aria-hidden="true" key={line.id}>
+    <div ref={el} className={`bobby-bubble ${spin || line.long ? "is-long" : ""}`} aria-hidden="true" key={line.id}>
       {line.egg ? (
         <>
           {line.text}

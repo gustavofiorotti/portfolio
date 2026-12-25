@@ -83,6 +83,32 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
   transition: color var(--ink);
 }
 
+/* the sounds on or off, across from the brand */
+.nf-sound {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  right: calc(40px + env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+  cursor: pointer;
+  transition: transform 0.3s ease, color var(--ink);
+}
+@media (hover: hover) {
+  .nf-sound:hover { transform: translateY(-1px); }
+}
+.nf-sound:active { transform: scale(0.98); }
+/* the size of the site's own (header/SoundToggle.tsx) */
+@media (min-width: 640px) {
+  .nf-sound { margin: 4px; width: 36px; height: 36px; }
+  .nf-sound::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
+}
+
 /* the 404 and its text, in the middle of the page */
 .nf-content {
   position: relative;
@@ -190,7 +216,7 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 }
 .nf-home:active { transform: scale(0.98); }
 /* keyboard focus: a thick ring; on the switch the flashlight turns to it and to Bobby (NotFoundScene) */
-.nf-home:focus-visible, .nf-brand:focus-visible, .nf-switch-slot .mascot-switch:focus-visible {
+.nf-home:focus-visible, .nf-brand:focus-visible, .nf-sound:focus-visible, .nf-switch-slot .mascot-switch:focus-visible {
   outline: 3px solid var(--fg);
   outline-offset: 4px;
 }
@@ -198,11 +224,12 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
 /* the room light on: a white room, so the text turns to dark ink and the sign's tubes are off */
 .nf-root[data-lit="true"] .nf-led { color: var(--day-tube); }
 .nf-root[data-lit="true"] .nf-led-lit, .nf-root[data-lit="true"] .nf-spill { opacity: 0; }
-.nf-root[data-lit="true"] .nf-brand, .nf-root[data-lit="true"] .nf-path { color: var(--day-ink); opacity: 1; }
+.nf-root[data-lit="true"] :is(.nf-brand, .nf-sound, .nf-path) { color: var(--day-ink); opacity: 1; }
 .nf-root[data-lit="true"] .nf-host { color: var(--day-ink-host); }
 .nf-root[data-lit="true"] .nf-message { color: var(--day-ink-soft); opacity: 1; }
 .nf-root[data-lit="true"] .nf-home { background: var(--day-ink); color: var(--day-paper); box-shadow: 0 8px 22px var(--day-lift); }
-.nf-root[data-lit="true"] :is(.nf-home, .nf-brand, .mascot-switch):focus-visible { outline-color: var(--day-ink); }
+.nf-root[data-lit="true"] .nf-sound .btn-light { --light: var(--day-ink); --rim: 0; }
+.nf-root[data-lit="true"] :is(.nf-home, .nf-brand, .nf-sound, .mascot-switch):focus-visible { outline-color: var(--day-ink); }
 
 /* the address after the fallen 4 went through it: a few letters dropped and tilted */
 .nf-letter { display: inline-block; white-space: pre; transition: transform 0.55s cubic-bezier(0.3, 1.5, 0.5, 1); }
@@ -293,6 +320,8 @@ html[data-locale="en"] .nf-home[data-l="en"] { display: inline-flex; }
    upper part, clear of him */
 @media (max-width: 767px) {
   .nf-brand { top: 18px; left: 20px; }
+  /* between the brand and the lamp, which hangs at 84% of the width (room-layout.ts) */
+  .nf-sound { top: 12px; right: calc(16% + 42px); }
   .nf-led { font-size: min(179px, 20vh, calc((100vw - 48px) * 0.55)); }
   .nf-path { margin-top: 28px; font-size: clamp(13px, calc((100vw - 48px) / (var(--chars) * 0.62)), 19px); }
   .nf-message { font-size: 15px; }

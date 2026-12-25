@@ -2,6 +2,8 @@
 // like a blink, open as ^^, and he hops twice. The live Gufi (FooterGufi) plays it from the
 // functions here; the still one (gufi-still.css) plays the same poses and times in CSS.
 
+import { play } from "@/lib/sound";
+
 const EVENT = "gufi-happy";
 
 /** How long he stays happy, and how long the notice above him stays (ms). */
@@ -15,7 +17,11 @@ export const HOP_MS = 950;
 const SHUT = 0.07;
 
 /** Tells whichever Gufi is on screen that the e-mail was copied. */
-export const celebrate = () => window.dispatchEvent(new Event(EVENT));
+export function celebrate() {
+  // with reduced motion he does not hop, so only the notes play
+  play("happy", window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 1);
+  window.dispatchEvent(new Event(EVENT));
+}
 
 /**
  * Calls `onChange(true)` when he should cheer up and `onChange(false)` HAPPY_MS later. Copying

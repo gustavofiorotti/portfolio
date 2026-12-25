@@ -5,6 +5,7 @@
     "shareTitle": "Gustavo Fiorotti"
   },
   "nav": {
+    "sound": "Sound",
     "skipToContent": "Skip to content",
     "switchLanguage": "Português",
     "backToTop": "gus.poke.site, back to top",
@@ -43,6 +44,10 @@
     "downloadResume": "Download résumé (PDF)",
     "lightOn": "Turn the light on (light theme)",
     "lightOff": "Turn the light off (dark theme)",
+    "soundOn": "Turn sounds on",
+    "soundOff": "Turn sounds off",
+    "soundIsOn": "Sounds on",
+    "soundIsOff": "Sounds off",
     "openGithub": "Open GitHub",
     "openLinkedin": "Open LinkedIn",
     "openX": "Open X",
@@ -203,6 +208,9 @@
     "madeWith": "Made with Next.js some time past midnight"
   },
   "bobby": {
+    "sound": [
+      "Hey, turn the sound on!"
+    ],
     "hello": [
       "hi, I'm Bobby 👋"
     ],
@@ -295,6 +303,9 @@
     "message": "This address is wrong or doesn’t exist anymore.",
     "home": "Back to home",
     "lightSwitch": "Light switch",
+    "sound": "Sounds",
+    "soundOn": "Turn sounds on",
+    "soundOff": "Turn sounds off",
     "brand": "gus.poke.site, go to the home page",
     "bag": {
       "top": "DRY FOOD",

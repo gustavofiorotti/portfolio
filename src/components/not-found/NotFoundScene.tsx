@@ -8,6 +8,7 @@ import { AddressLine, KEYS } from "./AddressLine";
 import { BobbyCorner, switchBand } from "./BobbyCorner";
 import { lying } from "./bobby-slam";
 import { KnockLine } from "./KnockLine";
+import { SoundButton } from "./SoundButton";
 import type { Box } from "./landing";
 import { localeFromPath, notFoundTitle } from "./locale";
 import { PHONE_MAX, useRoom } from "./room/useRoom";
@@ -15,6 +16,8 @@ import { useBobbySlam } from "./useBobbySlam";
 import { boxIn, noSubscribe, onTheFloor, useMedia } from "./scene-utils";
 import { useDarkRoom } from "./useDarkRoom";
 import { useLedFlicker } from "./useLedFlicker";
+import { useSnore } from "./useSnore";
+import { play } from "@/lib/sound";
 import { useSwitchDrag } from "./useSwitchDrag";
 import "@/components/mascot/switch.css";
 import { ButtonLight } from "@/components/ui/ButtonLight";
@@ -89,14 +92,24 @@ export function NotFoundScene() {
       return onTheFloor(root.current, [bobbyBox.current, switchBox.current], roomRef.current?.boxes());
     };
   }, [lit, wake, layAgain, roomRef]);
-  const blink = useLedFlicker(root, { lit, reduce, fallen });
-
   // the flashlight: on while a button or a finger is held down (not on a link or the switch), or
   // while the switch has keyboard focus. Each pointer holding it counts: lifting a second finger
   // keeps it on for the first
   const held = useRef(new Set<number>());
   const focusLight = useRef(false);
-  const beam = () => setBeam(held.current.size > 0 || focusLight.current);
+  const beamOn = useCallback(() => held.current.size > 0 || focusLight.current, []);
+  const wasOn = useRef(false);
+  const stir = useSnore(lit, beamOn);
+  const beam = () => {
+    const on = beamOn();
+    setBeam(on);
+    if (on === wasOn.current) return;
+    wasOn.current = on;
+    // with the room lit there is no beam to see, nor to hear
+    if (on && !litRef.current) play("flash");
+    stir();
+  };
+  const blink = useLedFlicker(root, { lit, reduce, fallen });
   const onMove = (e: PointerEvent) => aim(e.clientX, e.clientY, held.current.size === 0);
   const onDown = (e: PointerEvent) => {
     aim(e.clientX, e.clientY, true);
@@ -154,6 +167,7 @@ export function NotFoundScene() {
         <BrandLogo />
         <span>gus.poke.site</span>
       </a>
+      <SoundButton text={TEXT[locale]} />
 
       <main ref={content} className="nf-content">
         <div ref={led} className="nf-led" role="img" aria-label="404">

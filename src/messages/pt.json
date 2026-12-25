@@ -5,6 +5,7 @@
     "shareTitle": "Gustavo Fiorotti"
   },
   "nav": {
+    "sound": "Som",
     "skipToContent": "Pular para o conteúdo",
     "switchLanguage": "English",
     "backToTop": "gus.poke.site, voltar ao início",
@@ -43,6 +44,10 @@
     "downloadResume": "Baixar currículo (PDF)",
     "lightOn": "Acender a luz (tema claro)",
     "lightOff": "Apagar a luz (tema escuro)",
+    "soundOn": "Ligar os sons",
+    "soundOff": "Desligar os sons",
+    "soundIsOn": "Sons ligados",
+    "soundIsOff": "Sons desligados",
     "openGithub": "Abrir GitHub",
     "openLinkedin": "Abrir LinkedIn",
     "openX": "Abrir X",
@@ -203,6 +208,9 @@
     "madeWith": "Feito com Next.js em alguma madrugada aí"
   },
   "bobby": {
+    "sound": [
+      "Ei, liga o som!"
+    ],
     "hello": [
       "oi, eu sou o Bobby 👋"
     ],
@@ -295,6 +303,9 @@
     "message": "Este endereço está errado ou não existe mais.",
     "home": "Voltar ao início",
     "lightSwitch": "Interruptor de luz",
+    "sound": "Sons",
+    "soundOn": "Ligar os sons",
+    "soundOff": "Desligar os sons",
     "brand": "gus.poke.site, ir para o início",
     "bag": {
       "top": "RAÇÃO DE",

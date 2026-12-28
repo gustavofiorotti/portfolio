@@ -165,7 +165,26 @@ export function keyIsForPage(e: KeyboardEvent): boolean {
  */
 const scrollsToEnd = (el: Element | null) => !!el?.hasAttribute("data-scroll-end");
 
-/** A page opened at a closing section's anchor (/#contato) lands at the bottom, like a jump to it. */
+/** Room a closing section's title keeps from the top of the screen: the header and a little air. */
+const TITLE_CLEARANCE = 84;
+
+/** Where `el` starts in the page. Unlike its rect, it ignores the rise of its entrance (.reveal). */
+function pageTop(el: HTMLElement) {
+  let top = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) top += e.offsetTop;
+  return top;
+}
+
+/**
+ * Where a jump to a closing section lands: the bottom of the page, unless the screen is too short
+ * for the whole scene (a phone lying down). There its title stops under the header, not behind it.
+ */
+function endScroll(el: Element) {
+  const title = el.querySelector<HTMLElement>("h2");
+  return title ? Math.min(maxScroll(), Math.max(0, pageTop(title) - TITLE_CLEARANCE)) : maxScroll();
+}
+
+/** A page opened at a closing section's anchor (/#contato) lands where a jump to it does. */
 export function settleHashAtEnd() {
   let id = location.hash.slice(1);
   try {
@@ -173,13 +192,20 @@ export function settleHashAtEnd() {
   } catch {
     // a malformed escape (/#%E0%A4%A): look it up as written
   }
-  if (!id || !scrollsToEnd(document.getElementById(id))) return;
+  const target = id ? document.getElementById(id) : null;
+  if (!target || !scrollsToEnd(target)) return;
   // once the visitor scrolls on their own, a late settle never pulls the page back
   let touched = false;
   const touch = () => (touched = true);
   for (const type of INTERRUPTS) addEventListener(type, touch, { once: true, passive: true });
+  const land = () => {
+    if (!touched && !isSmoothScrolling()) window.scrollTo({ top: endScroll(target), behavior: "instant" });
+  };
+  // and again on the next frame: Chrome adds what was left of its own smooth jump to the anchor to
+  // this one, and the page stopped a few px past the title
   const settle = () => {
-    if (!touched && !isSmoothScrolling()) window.scrollTo({ top: maxScroll(), behavior: "instant" });
+    land();
+    requestAnimationFrame(land);
   };
   settle();
   // late fonts and images grow the page after the browser's own jump
@@ -193,7 +219,7 @@ export function smoothScrollTo(id: string | null, offset = 0) {
   const toEnd = scrollsToEnd(target);
   // near the bottom the page stops short of the target, at the end of the scroll range
   const destination = () => {
-    if (toEnd) return maxScroll();
+    if (target && toEnd) return endScroll(target);
     const top = Math.max(0, target ? target.getBoundingClientRect().top + window.scrollY - offset : 0);
     const max = maxScroll();
     return max > 0 ? Math.min(top, max) : top;

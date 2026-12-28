@@ -80,6 +80,33 @@ describe("smoothScrollTo", () => {
     expect(window.scrollY).toBe(3000);
   });
 
+  it("on a screen too short for the closing scene, its title stops under the header", () => {
+    page(800 + 3000);
+    const end = section("contato", 2500);
+    end.setAttribute("data-scroll-end", "");
+    const title = document.createElement("h2");
+    end.append(title);
+    Object.defineProperty(title, "offsetTop", { configurable: true, value: 2900 });
+    smoothScrollTo("contato", 72);
+    vi.advanceTimersByTime(1500);
+    expect(window.scrollY).toBe(2900 - 84);
+    // the same place when the page opens there
+    window.scrollTo({ top: 0, behavior: "instant" });
+    history.replaceState(null, "", "#contato");
+    settleHashAtEnd();
+    expect(window.scrollY).toBe(2900 - 84);
+    // what was left of the browser's own smooth jump pushes the page further: the next frame undoes it
+    window.scrollTo({ top: 2850, behavior: "instant" });
+    vi.advanceTimersByTime(20);
+    expect(window.scrollY).toBe(2900 - 84);
+    history.replaceState(null, "", location.pathname);
+    // room for it all: the bottom, as always
+    Object.defineProperty(title, "offsetTop", { configurable: true, value: 3200 });
+    smoothScrollTo("contato", 72);
+    vi.advanceTimersByTime(1500);
+    expect(window.scrollY).toBe(3000);
+  });
+
   it("a page opened at the closing section's anchor lands at the bottom", () => {
     page(800 + 3000, 2428);
     section("contato", 2500).setAttribute("data-scroll-end", "");

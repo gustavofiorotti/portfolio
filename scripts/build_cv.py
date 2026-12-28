@@ -94,7 +94,7 @@ story = [
     Paragraph(T["role"], role),
     Spacer(1, 3),
     Paragraph(T["location"] + " &nbsp;·&nbsp; " + link("gus.poke.site") + " &nbsp;·&nbsp; "
-              + f'<link href="mailto:zgustavof@gmail.com" color="{LINK_HEX}">zgustavof@gmail.com</link>'
+              + f'<link href="mailto:gustavo.fiorotti8@hotmail.com" color="{LINK_HEX}">gustavo.fiorotti8@hotmail.com</link>'
               + " &nbsp;·&nbsp; " + link("linkedin.com/in/fiorotti")
               + " &nbsp;·&nbsp; " + link("github.com/gustavofiorotti"), contact),
 ]

@@ -198,14 +198,21 @@ export function settleHashAtEnd() {
   let touched = false;
   const touch = () => (touched = true);
   for (const type of INTERRUPTS) addEventListener(type, touch, { once: true, passive: true });
-  const land = () => {
-    if (!touched && !isSmoothScrolling()) window.scrollTo({ top: endScroll(target), behavior: "instant" });
+  // held for a second, not set once: the browser's own smooth jump to the anchor keeps running after
+  // this one and pushed the page past the title, all the way to the bottom in Safari on the iPhone
+  let until = 0;
+  let raf = 0;
+  const hold = () => {
+    raf = 0;
+    if (touched || isSmoothScrolling()) return;
+    const top = endScroll(target);
+    if (Math.abs(window.scrollY - top) > 1) window.scrollTo({ top, behavior: "instant" });
+    if (performance.now() < until) raf = requestAnimationFrame(hold);
   };
-  // and again on the next frame: Chrome adds what was left of its own smooth jump to the anchor to
-  // this one, and the page stopped a few px past the title
   const settle = () => {
-    land();
-    requestAnimationFrame(land);
+    until = performance.now() + 1000;
+    cancelAnimationFrame(raf);
+    hold();
   };
   settle();
   // late fonts and images grow the page after the browser's own jump

@@ -95,10 +95,16 @@ describe("smoothScrollTo", () => {
     history.replaceState(null, "", "#contato");
     settleHashAtEnd();
     expect(window.scrollY).toBe(2900 - 84);
-    // what was left of the browser's own smooth jump pushes the page further: the next frame undoes it
-    window.scrollTo({ top: 2850, behavior: "instant" });
-    vi.advanceTimersByTime(20);
+    // what is left of the browser's own smooth jump pushes the page on, even a while later
+    vi.advanceTimersByTime(300);
+    window.scrollTo({ top: 3000, behavior: "instant" });
+    vi.advanceTimersByTime(40);
     expect(window.scrollY).toBe(2900 - 84);
+    // a visitor who scrolls takes over at once
+    window.dispatchEvent(new Event("touchstart"));
+    window.scrollTo({ top: 1000, behavior: "instant" });
+    vi.advanceTimersByTime(1500);
+    expect(window.scrollY).toBe(1000);
     history.replaceState(null, "", location.pathname);
     // room for it all: the bottom, as always
     Object.defineProperty(title, "offsetTop", { configurable: true, value: 3200 });

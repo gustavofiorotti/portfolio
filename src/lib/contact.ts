@@ -1,6 +1,8 @@
 /** Public contact points, in the order the dock shows them (by importance). */
 export const CONTACT = {
   email: "gustavo.fiorotti8@hotmail.com",
+  /** Gustavo's professional number, public on purpose (28/12). His personal one never goes on the site. */
+  whatsapp: "https://wa.me/5511981068630",
   linkedin: "https://www.linkedin.com/in/fiorotti",
   x: "https://x.com/gufiorotti",
   github: "https://github.com/gustavofiorotti",

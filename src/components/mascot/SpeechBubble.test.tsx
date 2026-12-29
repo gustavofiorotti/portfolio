@@ -6,6 +6,7 @@ import en from "@/messages/en.json";
 import pt from "@/messages/pt.json";
 import { MenuIcon } from "@/components/header/MenuIcon";
 import { SpeechBubble, useSpeech } from "./SpeechBubble";
+import type { Say } from "./MascotScene";
 import type { Layout } from "./ViewRig";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -92,44 +93,89 @@ describe("useSpeech", () => {
     sessionStorage.clear();
   });
 
-  it("a poke during the hello does not spend the invitation, which comes after a calm line", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
-    localStorage.clear();
-    sessionStorage.clear();
-    const { result } = renderHook(() => useSpeech(), { wrapper });
-    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
-    act(() => result.current.say("hello"));
-    wait(1000);
-    act(() => result.current.say("poke"));
-    expect(result.current.line?.text).toBe(pt.bobby.poke[0]);
-    wait(2450);
-    wait(1000);
-    expect(result.current.line).toBeNull();
-    act(() => result.current.say("pet"));
-    wait(2450);
-    wait(350);
-    expect(result.current.line?.text).toBe(pt.bobby.sound[0]);
-    vi.useRealTimers();
-    sessionStorage.clear();
-  });
+  describe("poked before the invitation", () => {
+    const start = () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+      localStorage.clear();
+      sessionStorage.clear();
+      const { result } = renderHook(() => useSpeech(), { wrapper });
+      act(() => result.current.say("hello"));
+      return {
+        say: (what: Say) => act(() => result.current.say(what)),
+        wait: (ms: number) => act(() => void vi.advanceTimersByTime(ms)),
+        text: () => result.current.line?.text,
+      };
+    };
+    const invitation = pt.bobby.sound[0];
+    afterEach(() => {
+      cleanup();
+      vi.useRealTimers();
+      sessionStorage.clear();
+    });
 
-  it("interrupted, the invitation waits for the next calm line to end", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
-    localStorage.clear();
-    sessionStorage.clear();
-    const { result } = renderHook(() => useSpeech(), { wrapper });
-    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
-    act(() => result.current.say("hello"));
-    wait(1000);
-    act(() => result.current.say("angry"));
-    wait(3500);
-    expect(result.current.line).toBeNull(); // cross: not the moment
-    act(() => result.current.say("pet"));
-    wait(2450);
-    wait(350);
-    expect(result.current.line?.text).toBe(pt.bobby.sound[0]);
-    vi.useRealTimers();
-    sessionStorage.clear();
+    it("it comes as soon as he is over it and his yelp has faded", () => {
+      const { say, wait, text } = start();
+      wait(1000);
+      say("poke");
+      expect(text()).toBe(pt.bobby.poke[0]);
+      wait(1550);
+      say("calm"); // the yelp is still there: it is not cut
+      wait(800);
+      expect(text()).toBe(pt.bobby.poke[0]);
+      wait(100);
+      wait(350);
+      expect(text()).toBe(invitation);
+    });
+
+    it("never while he is cross, not even after a calm line", () => {
+      const { say, wait, text } = start();
+      wait(1000);
+      say("angry");
+      wait(2450);
+      wait(1000);
+      expect(text()).toBeUndefined();
+      say("switchOn");
+      wait(2450);
+      wait(1000);
+      expect(text()).toBeUndefined();
+      say("calm");
+      wait(350);
+      expect(text()).toBe(invitation);
+    });
+
+    it("a poke too soon for a yelp also holds it", () => {
+      const { say, wait, text } = start();
+      wait(300);
+      say("poke");
+      expect(text()).toBe(pt.bobby.hello[0]);
+      wait(2450);
+      wait(1000);
+      expect(text()).toBeUndefined();
+      say("calm");
+      wait(350);
+      expect(text()).toBe(invitation);
+    });
+
+    it("wiped out by a click, it is made again; seen to the end, it is not", () => {
+      const { say, wait, text } = start();
+      wait(2450);
+      wait(350);
+      expect(text()).toBe(invitation);
+      wait(1000);
+      say("poke");
+      expect(text()).toBe(pt.bobby.poke[0]);
+      wait(2450);
+      say("calm");
+      wait(350);
+      expect(text()).toBe(invitation);
+      wait(3650);
+      expect(text()).toBeUndefined();
+      say("poke");
+      wait(2450);
+      say("calm");
+      wait(1000);
+      expect(text()).toBeUndefined();
+    });
   });
 
   it("does not invite again after a reload or in the other language", () => {

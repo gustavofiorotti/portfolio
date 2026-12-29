@@ -148,6 +148,18 @@ html.theme-switching *::before,
 html.theme-switching *::after {
   transition: none !important;
 }
+/* what Safari reads to color its bars after a theme switch (retintEdges, theme-client.ts): above the menu */
+.edge-tint {
+  position: fixed;
+  right: 0;
+  left: 0;
+  z-index: 99;
+  height: 12px;
+  background: var(--bg);
+  pointer-events: none;
+}
+.edge-tint-top { top: 0; }
+.edge-tint-bottom { bottom: 0; }
 /* View Transition snapshots have no backdrop-filter: keep the glass readable while they show
    (only during the snapshot; when the crossfade ends the live glass, with its blur, takes over).
    theme-snapshot is set only on the View Transition path: the dry switch keeps the glass as is */

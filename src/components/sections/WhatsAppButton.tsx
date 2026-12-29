@@ -24,7 +24,8 @@ export function WhatsAppButton() {
 
   return (
     <a
-      href={CONTACT.whatsapp}
+      // opens the chat with the greeting already typed; the visitor is the one who sends it
+      href={`${CONTACT.whatsapp}?text=${encodeURIComponent(t("whatsappMessage"))}`}
       target="_blank"
       rel="noopener"
       aria-label={t("newTab", { name: t("whatsapp") })}

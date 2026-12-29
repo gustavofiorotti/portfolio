@@ -23,12 +23,14 @@ describe("WhatsAppButton", () => {
   });
 
   it.each([
-    ["pt", "WhatsApp (abre em nova aba)"],
-    ["en", "WhatsApp (opens in a new tab)"],
-  ] as const)("opens the professional number in a new tab (%s)", (locale, name) => {
+    ["pt", "WhatsApp (abre em nova aba)", "Olá, Gustavo! Vi seu portfólio e queria conversar com você."],
+    ["en", "WhatsApp (opens in a new tab)", "Hi Gustavo! I saw your portfolio and would like to talk with you."],
+  ] as const)("opens the professional number in a new tab, with the greeting typed (%s)", (locale, name, greeting) => {
     show(locale);
     const link = screen.getByRole("link", { name });
-    expect(link.getAttribute("href")).toBe("https://wa.me/5511981068630");
+    const href = link.getAttribute("href")!;
+    expect(href).toMatch(/^https:\/\/wa\.me\/5511981068630\?text=[\w%.!'()*~-]+$/); // encoded: no raw space or accent
+    expect(new URL(href).searchParams.get("text")).toBe(greeting);
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
     expect(link.textContent).toBe("WhatsApp");

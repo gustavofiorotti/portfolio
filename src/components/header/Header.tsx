@@ -34,6 +34,7 @@ export function Header() {
   const movedAt = useRef(-Infinity); // when the page last scrolled
   const mouse = useRef(""); // where the mouse was last seen
   const navRef = useRef<HTMLElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
   const arrowK = useTween(active === "topo" ? 0 : 1);
 
   useEffect(() => {
@@ -91,6 +92,10 @@ export function Header() {
   }, [at, active, scrolled, clicks]);
 
   const onTopicMove = (id: SectionId) => (e: React.MouseEvent) => {
+    // the light is inside the pill and rides with it: its spot is where the mouse is on the topic
+    const topic = e.currentTarget.getBoundingClientRect();
+    pillRef.current?.style.setProperty("--light-x", `${e.clientX - topic.left}px`);
+    pillRef.current?.style.setProperty("--light-y", `${e.clientY - topic.top}px`);
     // the header changes size on the way and slides topics under a mouse that did not move
     const spot = `${e.screenX},${e.screenY}`;
     if (spot === mouse.current) return;
@@ -158,11 +163,17 @@ export function Header() {
 
         <nav ref={navRef} aria-label={t("sections")} onMouseLeave={() => setHover(null)} className="relative hidden gap-0.5 text-sm lg:flex">
           <span
+            ref={pillRef}
             aria-hidden="true"
             className="nav-pill absolute inset-y-0 rounded-full"
             data-snap={pill.snap || undefined}
             style={{ left: pill.left, width: pill.width, opacity: pill.shown ? 1 : 0 }}
-          />
+          >
+            {/* the hover light of the topics (button-light.css); each topic keeps only its click wave */}
+            <span className="btn-light" data-border>
+              <span className="btn-light-spot" />
+            </span>
+          </span>
           {SECTION_IDS.map((id) => (
             <a
               key={id}

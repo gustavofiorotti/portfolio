@@ -89,6 +89,7 @@
 }
 /* WhatsApp in the dock's glass, as wide as it (prototype 9, Gustavo 28/12) */
 .whatsapp-button {
+  --pulse: var(--whatsapp); /* its click is green, every other button's is red */
   display: flex;
   align-items: center;
   justify-content: center;

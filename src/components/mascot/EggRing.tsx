@@ -16,17 +16,28 @@ const filled = (n: number) => (n - RING_FROM + 1) / (EGG_GOAL - RING_FROM + 1);
 
 type Ring = { n: number; leaving?: boolean };
 
-/** The clicks in a row so far. The first ones are only pokes; a pause and the ring goes away. */
+/**
+ * The clicks in a row so far. The first ones are only pokes; a pause and the ring goes away.
+ * `clicking`: from the first click until the count is lost (and the ring is gone).
+ */
 export function useEggRing() {
   const [ring, setRing] = useState<Ring | null>(null);
-  const count = useCallback((n: number) => setRing((now) => (n >= RING_FROM ? { n: Math.min(n, EGG_GOAL) } : now && { ...now, leaving: true })), []);
+  const [clicking, setClicking] = useState(false);
+  const calm = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const count = useCallback((n: number) => {
+    setRing((now) => (n >= RING_FROM ? { n: Math.min(n, EGG_GOAL) } : now && { ...now, leaving: true }));
+    setClicking(true);
+    clearTimeout(calm.current);
+    calm.current = setTimeout(() => setClicking(false), EGG_PAUSE_S * 1000 + LEAVE_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(calm.current), []);
   useEffect(() => {
     if (!ring) return;
     const over = ring.leaving || ring.n >= EGG_GOAL;
     const timer = setTimeout(() => setRing(over ? null : { ...ring, leaving: true }), over ? LEAVE_MS : EGG_PAUSE_S * 1000);
     return () => clearTimeout(timer);
   }, [ring]);
-  return { ring, count };
+  return { ring, count, clicking };
 }
 
 /** Something is loading: a ring around him that fills with each click, apart from what he says. */

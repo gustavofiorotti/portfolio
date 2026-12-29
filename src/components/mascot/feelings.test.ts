@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angerAt, createFeel, endStroke, GRUDGE_S, levelOf, pettable, poke, stroke, STROKE_PX } from "./feelings";
+import { angerAt, calmedDown, createFeel, endStroke, GRUDGE_S, levelOf, pettable, poke, stroke, STROKE_PX } from "./feelings";
 
 describe("anger", () => {
   it("climbs one level after another with quick pokes", () => {
@@ -102,5 +102,27 @@ describe("clicks in a row", () => {
     expect(rageAt(12, 0)).toBeGreaterThan(rageAt(8, 0));
     expect(rageAt(20, 0)).toBe(1);
     expect(rageAt(20, 2)).toBe(0);
+  });
+});
+
+describe("calmedDown", () => {
+  // when he is over it, in seconds after the last of n quick clicks
+  const over = (n: number) => {
+    const f = createFeel();
+    for (let i = 0; i < n; i++) poke(f, i * 0.2);
+    const last = (n - 1) * 0.2;
+    for (let s = 0; s < 20; s += 0.1) if (calmedDown(f, last + s, s)) return s;
+    return Infinity;
+  };
+
+  it("waits for the clicks to stop, and for the cross face to go", () => {
+    expect(over(1)).toBeGreaterThanOrEqual(1.5);
+    expect(over(1)).toBeLessThan(1.8);
+    expect(over(3)).toBeGreaterThan(2.5);
+    expect(over(3)).toBeLessThan(3);
+    const furious = createFeel();
+    for (let i = 0; i < 12; i++) poke(furious, i * 0.2);
+    expect(calmedDown(furious, 2.2 + 3, 3)).toBe(false);
+    expect(over(12)).toBeLessThan(8);
   });
 });

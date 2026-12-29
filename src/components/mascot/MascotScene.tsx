@@ -29,7 +29,7 @@ import { bulbHand, handPose, punch } from "./hands";
 import { BREAK_S, bulbSmash, drawnBack, FIST_S, RIP, ripSeconds } from "@/game/ui/rip";
 import type { Mood } from "./moods";
 import { COAT } from "./phone";
-import { angerAt, calm, createFeel, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, pokeSay, rageAt, stroke } from "./feelings";
+import { angerAt, calm, calmedDown, createFeel, endStroke, levelOf, nextEggCount, pettable, poke as addPoke, pokeSay, rageAt, stroke } from "./feelings";
 import { heartsDue } from "./heart-burst";
 import { BREATH_SWELL, breathOf, firstLineDue, idleLineFits, SLEEPY_AFTER, sleepLine, sleepPose, zzzNow, type SleepStage, type Zzz } from "./sleep";
 
@@ -45,6 +45,8 @@ const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 export type Say =
   | "hello" | "poke" | "angry" | "eggDone" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
   | "yawn" | "doze" | "jolt" | "asleep" | "wake"
+  | "invite" // to turn the sounds on: at most once per visit
+  | "calm" // not a line either: poked, he is over it (feelings.ts), so the invitation can come
   | "hush"; // not a line: the happy face came, so an angry bubble goes away with the angry face
 const HAND_Z = 0.13; // the pressing hand, in front of the switch plane (units)
 const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway
@@ -52,7 +54,7 @@ const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway
 type State = {
   squash: number; vel: number; hurtT: number; pet: number; surpriseT: number;
   glanceT: number; glance: [number, number]; mood: Mood; shake: number; rage: number;
-  pressT0: number; pressed: boolean; happyT: number; pokeAt: boolean; behind: boolean; shade: number;
+  pressT0: number; pressed: boolean; happyT: number; pokeAt: boolean; poked: boolean; behind: boolean; shade: number;
   holdUntil: number; framed: boolean; walking: number; talk: ThrowTalk; nextIdle: number; petSaid: number;
   /** poked since the last time a stroke made him happy: that first happy stroke speaks at once */
   needsSoothe: boolean; petFace: boolean; heartsAt: number; pressDark: boolean;
@@ -102,7 +104,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
   const expr = useRef<EyeShape>({ ...MOODS.normal });
   const st = useRef<State>({
     squash: 1, vel: 0, hurtT: 0, pet: 0, surpriseT: 0, glanceT: 0,
-    glance: [0, 0], mood: "normal", shake: 0, rage: 0, pressT0: -10, pressed: false, happyT: 0, pokeAt: false, behind: false, shade: 1, holdUntil: 0, framed: false, walking: 0, talk: createThrowTalk(), nextIdle: 18, petSaid: -100, needsSoothe: false, petFace: false, heartsAt: -100, pressDark: false, sleep: null, idleSaid: 0, breath: -1,
+    glance: [0, 0], mood: "normal", shake: 0, rage: 0, pressT0: -10, pressed: false, happyT: 0, pokeAt: false, poked: false, behind: false, shade: 1, holdUntil: 0, framed: false, walking: 0, talk: createThrowTalk(), nextIdle: 18, petSaid: -100, needsSoothe: false, petFace: false, heartsAt: -100, pressDark: false, sleep: null, idleSaid: 0, breath: -1,
   });
 
   useFrame((state, delta) => {
@@ -159,6 +161,10 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     // bubbles for what just happened (the stage rate-limits and picks the words)
     const thrownSay = throwTalk(s.talk, f.mode, t); // "ei, me solta!" while held (throw-talk.ts)
     if (thrownSay) onSay?.(thrownSay);
+    if (s.poked && !away && !breaking && calmedDown(feel.current, t, wallS() - clickAt.current)) {
+      s.poked = false;
+      onSay?.("calm");
+    }
     // he chats now and then by himself; the third line teases the secret (🥚?), never the first
     const quietFor = (performance.now() - p.lastMove) / 1000;
     if (t > s.nextIdle || firstLineDue(s.idleSaid, quietFor)) {
@@ -357,6 +363,7 @@ function Plush({ dark, onToggle, press, pointer, still, th, layout, onBehind, on
     s.vel -= 3 + lvl * 0.6;
     s.shake = Math.min(1.6, 0.8 + lvl * 0.2);
     s.pokeAt = true;
+    s.poked = true;
     s.needsSoothe = true;
     // wall clock, not the scene clock: that one runs at ~1 fps while he is still
     clicks.current = nextEggCount(clicks.current, clickAt.current, wallS());

@@ -59,6 +59,9 @@ describe("the header's sound button", () => {
     );
     const sound = document.querySelector("header .sound-toggle")!; // the class Bobby's words look for
     expect(sound.getAttribute("aria-label")).toBe(pt.nav.sound);
+    // on phones it and the language leave the header, which keeps the menu alone
+    expect(sound.className).toContain("max-lg:hidden");
+    expect(document.querySelector("header a[hreflang]")!.className).toContain("max-lg:hidden");
     expect(sound.nextElementSibling?.getAttribute("aria-label")).toContain(pt.cmd.open);
     cleanup();
     vi.unstubAllGlobals();

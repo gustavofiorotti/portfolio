@@ -41,6 +41,17 @@ describe("SoundToggle", () => {
     expect(localStorage.getItem("game-muted")).toBe("1");
   });
 
+  it("as a tile of the phone's menu it says its name and state", () => {
+    render(
+      <NextIntlClientProvider locale="pt" messages={pt}>
+        <SoundToggle tile />
+      </NextIntlClientProvider>,
+    );
+    const tile = screen.getByRole("button", { name: "Sons" });
+    expect(tile.textContent).toBe("SonsDesligados");
+    expect(tile.classList.contains("sound-toggle")).toBe(false); // Bobby's words look for the header's
+  });
+
   it("is only the speaker, named for screen readers: no word, no tooltip", () => {
     const button = open("en");
     expect(button.textContent).toBe("");

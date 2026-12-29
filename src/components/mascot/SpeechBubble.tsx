@@ -105,7 +105,9 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
   useLayoutEffect(() => {
     if (!line) return;
     let raf = 0;
-    const sound = document.querySelector(".sound-toggle"); // in the same corner as he is
+    // in the same corner as he is; not on phones, where it is inside the menu
+    const found = document.querySelector(".sound-toggle");
+    const sound = found?.getClientRects().length ? found : null;
     const follow = () => {
       const { headX, headY, phone } = layout.current;
       const b = el.current;

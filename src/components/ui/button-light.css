@@ -66,8 +66,6 @@
 .btn-light { transition: opacity 0.2s ease; }
 .btn-light[data-off] { opacity: 0; transition: opacity 0.6s ease-in; }
 .btn-light[data-away] { opacity: 0; transition-duration: 0.3s; }
-/* the header's pill glides to the topic under the mouse: the light waits for it, or both edges showed */
-[data-nav][data-lit] > .btn-light:not([data-away]) { transition-delay: 0.14s; }
 /* data-lit comes from the pointer itself (button-light.ts), not from :hover and its media queries:
    those answer for the main pointer of the device, and say "no hover" to a mouse on a touch one */
 [data-lit] > .btn-light:not([data-off])::before { opacity: 0.06; }
@@ -75,6 +73,22 @@
 [data-lit] > .btn-light:not([data-off])::after { opacity: var(--rim); }
 /* the spot steps back while the red is there: on a light button both together would swallow the text */
 [data-pulse] > .btn-light:not([data-off]) > .btn-light-spot { opacity: 0; }
+/* the header's topics: the light is painted inside the glass pill, so both arrive as one piece. The
+   topic under the mouse, once the pill is on it, lights the pill and not itself (Header.tsx) */
+.nav-pill:has(> .btn-light) { position: absolute; }
+nav:has(> .nav-pill) > [data-nav] > .btn-light:not([data-off])::before,
+nav:has(> .nav-pill) > [data-nav] > .btn-light:not([data-off])::after,
+nav:has(> .nav-pill) > [data-nav] > .btn-light:not([data-off]) > .btn-light-spot { opacity: 0; }
+.nav-pill > .btn-light::before,
+.nav-pill > .btn-light::after,
+.nav-pill > .btn-light > .btn-light-spot { transition-duration: 0.12s; }
+/* out of hiding the pill's own fade is the light's too: two fades in a row and the light came later */
+.nav-pill[data-snap] > .btn-light::before,
+.nav-pill[data-snap] > .btn-light::after,
+.nav-pill[data-snap] > .btn-light > .btn-light-spot { transition-duration: 0s; }
+nav:has(> [data-lit] > .btn-light:not([data-away])) > .nav-pill > .btn-light::before { opacity: 0.06; }
+nav:has(> [data-lit] > .btn-light:not([data-away])) > .nav-pill > .btn-light::after { opacity: var(--rim); }
+nav:has(> [data-lit]:not([data-pulse]) > .btn-light:not([data-away])) > .nav-pill > .btn-light > .btn-light-spot { opacity: var(--spot); }
 /* gray text and icons would sink into the red of the click, on the button itself or inside it;
    data-pulse is there while the wave is (a finger has no hover) */
 :is([data-lit], [data-pulse]):has(> .btn-light:not([data-away])) { --lit-text: var(--fg); }

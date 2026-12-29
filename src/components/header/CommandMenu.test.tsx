@@ -9,9 +9,9 @@ import { CommandMenu } from "./CommandMenu";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/sound/engine", () => ({ createEngine: () => ({ play() {}, mute() {}, hush() {} }) }));
 
-function setup(platform: string, finePointer: boolean, locale: "pt" | "en" = "pt") {
+function setup(platform: string, finePointer: boolean, locale: "pt" | "en" = "pt", narrow = false) {
   vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("any-pointer: fine") ? finePointer : false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("any-pointer: fine") ? finePointer : q.includes("max-width: 1023") ? narrow : false, addEventListener() {}, removeEventListener() {} }));
   // jsdom has no ResizeObserver or scrollIntoView, which cmdk uses
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = () => {};
@@ -138,6 +138,65 @@ describe("CommandMenu", () => {
     await act(async () => fireEvent.click(screen.getByRole("option", { name: "Desligar os sons" })));
     expect(localStorage.getItem("game-muted")).toBe("1");
     localStorage.removeItem("game-muted");
+  });
+
+  describe("on a phone", () => {
+    const openMenu = async (locale: "pt" | "en") => {
+      setup("iPhone", false, locale, true);
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: pickName(locale) })));
+    };
+    const pickName = (locale: "pt" | "en") => (locale === "pt" ? pt : en).cmd.open;
+
+    it.each([
+      ["pt", "Sons", "English", "/en", "Ligar os sons", "English version"],
+      ["en", "Sounds", "Português", "/", "Turn sounds on", "Versão em português"],
+    ] as const)("sounds and language are buttons above the list, not items of it (%s)", async (locale, sounds, language, href, soundItem, languageItem) => {
+      await openMenu(locale);
+      const sound = screen.getByRole("button", { name: sounds });
+      const link = screen.getByRole("link", { name: new RegExp(`^${language}`) });
+      expect(link.getAttribute("href")).toBe(href);
+      expect(sound.compareDocumentPosition(screen.getByRole("listbox")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const items = screen.getAllByRole("option").map((o) => o.textContent);
+      expect(items).not.toContain(soundItem);
+      expect(items).not.toContain(languageItem);
+      for (const button of [sound, link]) expect(button.querySelector(":scope > .btn-light")).toBeTruthy();
+    });
+
+    it("the sounds button turns them on with the menu still open", async () => {
+      localStorage.removeItem("game-muted");
+      await openMenu("pt");
+      vi.stubGlobal("AudioContext", class { state = "running"; async resume() {} async suspend() {} });
+      const sound = screen.getByRole("button", { name: "Sons" });
+      await act(async () => fireEvent.click(sound));
+      await act(() => new Promise<void>((r) => setTimeout(r, 30)));
+      expect(sound.textContent).toContain("Ligados");
+      expect(sound.getAttribute("aria-pressed")).toBe("true");
+      await act(async () => fireEvent.click(sound));
+      expect(sound.textContent).toContain("Desligados");
+      localStorage.removeItem("game-muted");
+    });
+
+    it("Enter on one of them does not pick the highlighted item", async () => {
+      await openMenu("pt");
+      // cmdk prevents the default of an Enter it takes for itself, and the button would not be pressed
+      const passed = fireEvent.keyDown(screen.getByRole("button", { name: "Sons" }), { key: "Enter" });
+      expect(passed).toBe(true);
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+
+    it("comes back closed when the browser returns to the page", async () => {
+      await openMenu("pt");
+      await act(async () => void window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true })));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("on a computer sounds and language stay in the list, with no buttons above it", async () => {
+    setup("MacIntel", true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Abrir menu de comandos/ })));
+    expect(document.querySelector(".cmd-tools")).toBeNull();
+    const items = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(items).toEqual(expect.arrayContaining(["Ligar os sons", "English version"]));
   });
 
   it("names the portfolio without the accent on the English site", async () => {

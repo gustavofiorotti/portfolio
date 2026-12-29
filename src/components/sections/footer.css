@@ -1,25 +1,61 @@
-/* Closing scene (Contact.tsx): the question, the dock under it, the credits in quiet text and a giant
+/* Closing scene (Contact.tsx): the question, the WhatsApp button, "or" the dock, the credits in quiet text and a giant
    Gufi (the header logo's character) peeking from the page's bottom edge, cut under his eyes with a
    little of his body (layout B, Gustavo 20/11; more body on 10/12, below). Nothing sits on his fur but the floating wall switch, on his flank on
    phones. On desktop with 3D (1024 px and up) he is drawn live in Bobby's canvas (FooterGufi), which
-   sits over the page (z-index 16): the dock stays above it (17), the credits go under it (14), so
-   Bobby always passes in front of them. Below 1024 px the dock drops to 14 too. */
+   sits over the page (z-index 16): the dock stays above it (17), the WhatsApp button, the "or" and the
+   credits go under it (14), so Bobby always passes in front of them. Below 1024 px the dock drops to 14 too. */
 .contact-stage,
 .site-credits {
   /* the ball's width on screen (the stage is 10% wider). On short screens (laptops at 600 px,
      phones lying down) it also follows the height, so the page's end still shows the whole title
-     under the header: the scene from the title to the end is about 380 px + 0.3 of a ball, and the
-     header with some room takes 78 px */
-  --ball: max(240px, min(760px, 96vw, calc(330vh - 1515px)));
+     under the header: --scene is what is not the ball, from the title to the end (500 px, plus the
+     78 px of the header with some room), and 0.3 of a ball comes on top. Where even the smallest
+     ball does not fit, a jump to Contato stops at the title (endScroll, motion-utils.ts) */
+  --scene: 578px;
+  --title-gap: clamp(48px, 4.5vw, 64px);
+  --or-gap: 20px;
+  --credits-gap: clamp(32px, 3vw, 40px);
+  --ball: max(240px, min(760px, 96vw, calc((100vh - var(--scene)) * 3.3)));
   /* svh where supported (the line above stays for older browsers): a phone's toolbar coming and
      going never resizes him */
-  --ball: max(240px, min(760px, 96vw, calc(330svh - 1515px)));
+  --ball: max(240px, min(760px, 96vw, calc((100svh - var(--scene)) * 3.3)));
+}
+/* short windows (laptops): less air between the pieces, so the Gufi shrinks less */
+@media (max-height: 810px) {
+  .contact-stage,
+  .site-credits {
+    --scene: 526px;
+    --title-gap: 40px;
+    --or-gap: 12px;
+    --credits-gap: 28px;
+  }
+}
+/* phones: a smaller title, credits in two lines */
+@media (max-width: 720px) {
+  .contact-stage,
+  .site-credits {
+    --scene: 502px;
+    --title-gap: 48px;
+    --or-gap: 20px;
+    --credits-gap: 32px;
+  }
+}
+@media (max-width: 720px) and (max-height: 640px) {
+  .contact-stage,
+  .site-credits {
+    --scene: 458px;
+    --title-gap: 32px;
+    --or-gap: 12px;
+    --credits-gap: 20px;
+  }
 }
 .contact-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 72px 24px 0;
+  /* the browser's own jump to /#contato leaves the title 84 px from the top too (endScroll) */
+  scroll-margin-top: calc(84px - 72px);
   text-align: center;
 }
 /* phones: the gap from Sobre to the title keeps the desktop's proportion to the title (168 px for
@@ -27,6 +63,7 @@
 @media (max-width: 720px) {
   .contact-stage {
     padding-top: 24px;
+    scroll-margin-top: calc(84px - 24px);
   }
 }
 /* narrow phones (360 px): a step smaller so the question stays on one line */
@@ -35,11 +72,60 @@
     font-size: 40px;
   }
 }
+.contact-whatsapp {
+  position: relative;
+  /* the button, the lines and the "or" go under Bobby (16) on every screen (Gustavo, 28/12) */
+  z-index: 14;
+  /* the dock's width at rest: 300 px, less on phones under 375 px, where it shrinks to its room
+     (fitDock: 91.1% of the room plus its border) */
+  width: min(300px, calc((100vw - 48px) * 0.911 + 2px));
+  /* room between the title and the button: 48 px on phones, 64 px on desktop */
+  margin-top: var(--title-gap);
+}
 .contact-dock {
   position: relative;
   z-index: 17;
-  /* room between the title and the dock: 48 px on phones, 64 px on desktop */
-  margin-top: clamp(48px, 4.5vw, 64px);
+  margin-top: var(--or-gap);
+}
+/* WhatsApp in the dock's glass, as wide as it (prototype 9, Gustavo 28/12) */
+.whatsapp-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 60px;
+  border-color: var(--dock-border);
+  border-radius: 24px;
+  color: var(--fg);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  -webkit-tap-highlight-color: transparent;
+  /* translate and scale, not transform: the entrance (.reveal) holds that one */
+  transition: translate 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), scale 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+@media (hover: hover) {
+  .whatsapp-button:hover { translate: 0 -1px; }
+}
+.whatsapp-button:active { translate: none; scale: 0.98; transition-duration: 0.1s; }
+.whatsapp-button:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+.whatsapp-glyph { flex: none; width: 26px; height: 26px; }
+/* line, "or", line */
+.contact-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: var(--or-gap) 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.contact-or::before,
+.contact-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }
 .site-credits {
   position: relative;
@@ -48,7 +134,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: clamp(32px, 3vw, 40px);
+  margin-top: var(--credits-gap);
   padding: 0 16px;
   /* the stage is wider than the screen: cut it sideways, never scroll */
   overflow-x: clip;

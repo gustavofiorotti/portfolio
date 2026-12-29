@@ -148,6 +148,18 @@ html.theme-switching *::before,
 html.theme-switching *::after {
   transition: none !important;
 }
+/* what Safari reads to color its bars after a theme switch (retintEdges, theme-client.ts): above the menu */
+.edge-tint {
+  position: fixed;
+  right: 0;
+  left: 0;
+  z-index: 99;
+  height: 12px;
+  background: var(--bg);
+  pointer-events: none;
+}
+.edge-tint-top { top: 0; }
+.edge-tint-bottom { bottom: 0; }
 /* View Transition snapshots have no backdrop-filter: keep the glass readable while they show
    (only during the snapshot; when the crossfade ends the live glass, with its blur, takes over).
    theme-snapshot is set only on the View Transition path: the dry switch keeps the glass as is */
@@ -310,10 +322,13 @@ html { scroll-behavior: smooth; }
   .cmd-close { display: grid; }
 }
 /* the list always ends inside the screen, so every item can be reached on a short phone */
-.cmd-list { max-height: min(360px, calc(100dvh - 16vh - 120px)); }
+.cmd-list { max-height: min(360px, calc(100dvh - var(--cmd-top) - var(--cmd-rest) - var(--cmd-tools))); }
 .cmd-content {
+  --cmd-top: 16vh;
+  --cmd-rest: 120px; /* the search row and the room under the panel */
+  --cmd-tools: 0px; /* the two buttons above the list, on phones (header/menu-tile.css) */
   position: fixed;
-  top: 16vh;
+  top: var(--cmd-top);
   left: 50%;
   z-index: 51;
   width: min(560px, calc(100% - 32px));
@@ -327,6 +342,7 @@ html { scroll-behavior: smooth; }
 }
 /* open and close both animate: Radix keeps the dialog mounted until a closing animation ends
    (it waits only when [data-state="closed"] has an animation of its own) */
+.cmd-content:has(.cmd-tools) { --cmd-tools: 80px; }
 .cmd-content[data-state="open"] { animation: cmd-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .cmd-content[data-state="closed"] { animation: cmd-out 0.15s cubic-bezier(0.4, 0, 1, 1) forwards; }
 .cmd-overlay[data-state="open"] { animation: cmd-fade-in 0.18s ease-out; }

@@ -218,6 +218,7 @@
     "sound": [
       "Hey, turn the sound on!"
     ],
+    "soundInMenu": "Hey, turn the sound on <menu>in the menu</menu>!",
     "hello": [
       "hi, I'm Bobby 👋"
     ],

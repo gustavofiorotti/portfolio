@@ -218,6 +218,7 @@
     "sound": [
       "Ei, liga o som!"
     ],
+    "soundInMenu": "Ei, liga o som <menu>no menu</menu>!",
     "hello": [
       "oi, eu sou o Bobby 👋"
     ],

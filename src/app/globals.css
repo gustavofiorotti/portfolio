@@ -523,6 +523,8 @@ section[tabindex="-1"]:focus {
 .bobby-bubble.is-long { animation-duration: 3.6s; }
 /* Claude Code's thinking glyph, in its orange (Bobby's color) */
 .bobby-spin { display: inline-block; width: 1em; text-align: center; color: var(--bobby); }
+/* the menu icon as a word of the line */
+.bobby-menu-icon { display: inline-block; vertical-align: -0.27em; }
 html[data-bobby="behind"] .bobby-bubble { display: none; }
 /* less motion: the bubble just shows (the global rule would end it at its invisible last frame) */
 @media (prefers-reduced-motion: reduce) {

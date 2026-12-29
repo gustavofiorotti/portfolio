@@ -33,6 +33,10 @@
 .menu-tile-note { font-size: 13px; font-weight: 400; line-height: 18px; opacity: 0.72; }
 /* the small text comes forward while there is light or wave under it, like the site's gray text */
 :is([data-lit], [data-pulse]) > .menu-tile-text > .menu-tile-note { opacity: 1; }
+/* a finger leaves the hover behind, and the button stayed 1 px above its neighbor */
+@media (hover: none) {
+  .menu-tile:hover:not(:active) { transform: none; box-shadow: none; }
+}
 @media (max-width: 360px) {
   .cmd-tools { grid-template-columns: 1fr 1.15fr; }
   .menu-tile { gap: 8px; padding: 0 10px; }
@@ -42,4 +46,5 @@
 @media (max-height: 480px) {
   .cmd-content:has(.cmd-tools) { --cmd-top: 12px; --cmd-rest: 73px; --cmd-tools: 64px; }
   .menu-tile { height: 48px; }
+  .cmd-content:has(.cmd-tools) .cmd-keys { display: none; } /* a low window with a mouse: no room for the hints */
 }

@@ -85,7 +85,9 @@ export function useSpeech() {
 }
 
 // Claude Code's "thinking" glyphs, back and forth
-const FRAMES = ["✻", "✽", "✻", "✶", "✳", "✢", "·", "✢", "✳", "✶"]; // starts on ✻: with less motion it stays there
+// ✳ alone is a green emoji on phones, wider than its place: \uFE0E asks for the plain glyph
+const STAR = "✳\uFE0E";
+const FRAMES = ["✻", "✽", "✻", "✶", STAR, "✢", "·", "✢", STAR, "✶"]; // starts on ✻: with less motion it stays there
 
 function Spinner() {
   const [i, setI] = useState(0);

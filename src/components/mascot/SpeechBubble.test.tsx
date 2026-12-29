@@ -92,6 +92,27 @@ describe("useSpeech", () => {
     sessionStorage.clear();
   });
 
+  it("a poke during the hello does not spend the invitation, which comes after a calm line", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    localStorage.clear();
+    sessionStorage.clear();
+    const { result } = renderHook(() => useSpeech(), { wrapper });
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    act(() => result.current.say("hello"));
+    wait(1000);
+    act(() => result.current.say("poke"));
+    expect(result.current.line?.text).toBe(pt.bobby.poke[0]);
+    wait(2450);
+    wait(1000);
+    expect(result.current.line).toBeNull();
+    act(() => result.current.say("pet"));
+    wait(2450);
+    wait(350);
+    expect(result.current.line?.text).toBe(pt.bobby.sound[0]);
+    vi.useRealTimers();
+    sessionStorage.clear();
+  });
+
   it("interrupted, the invitation waits for the next calm line to end", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     localStorage.clear();

@@ -20,8 +20,9 @@ const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "held", "y
 const URGENT: Say[] = ["hello", "angry", "eggDone", "wake", "soothed", "held", "thrown"]; // always replace what he was saying
 const BULB_LEFT = 2; // px from his middle to the light bulb he holds on phones: the words stay on its left
 const INVITE_KEY = "bobby-sound"; // the invitation to the sounds was already made on this visit
-// lines an invitation can follow, a beat after they fade: he is home and in a good mood
-const BEFORE_INVITE: Say[] = ["hello", "poke", "pet", "soothed", "landed", "switchOn", "switchOff"];
+// lines an invitation can follow, a beat after they fade: he is home and in a good mood. Not a poke:
+// more clicks may come, and the next one would wipe out the only invitation of the visit
+const BEFORE_INVITE: Say[] = ["hello", "pet", "soothed", "landed", "switchOn", "switchOff"];
 const INVITE_GAP_MS = 300;
 const SPIN = "✻ "; // lines starting with it get Claude Code's spinner in front
 const CROSS: Say[] = ["poke", "angry"]; // lines that belong to the angry face

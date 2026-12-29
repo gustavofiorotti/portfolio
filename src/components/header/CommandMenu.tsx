@@ -14,6 +14,7 @@ import { celebrate } from "@/components/mascot/gufi-happy";
 import { showToast } from "@/components/ui/Toast";
 import { RESUME_URLS, resumeDownload } from "@/lib/resume";
 import { openResume } from "@/components/resume/use-resume-dialog";
+import { useNarrow } from "@/lib/narrow";
 import { projectLinks } from "@/lib/command-items";
 import { projectName, projects } from "@/lib/projects";
 import { siteUrl } from "@/lib/site";
@@ -23,6 +24,7 @@ import { ButtonLight } from "@/components/ui/ButtonLight";
 import { SECTION_IDS } from "./sections";
 import { LocaleSwitch } from "./LocaleSwitch";
 import { MenuCloseButton } from "./MenuCloseButton";
+import { MenuIcon } from "./MenuIcon";
 import { SoundToggle } from "./SoundToggle";
 import "./menu-tile.css";
 
@@ -33,9 +35,6 @@ const SOCIAL_LABEL = { linkedin: "openLinkedin", x: "openX", github: "openGithub
 /** Other names the sounds are searched by, in both languages. */
 const SOUND_WORDS = ["som", "audio", "mudo", "sound", "mute"];
 const openTab = (href: string) => window.open(href, "_blank", "noopener");
-
-/** Where the header keeps only the menu button (Tailwind's `max-lg`). */
-const NARROW = "(max-width: 1023.98px)";
 
 /**
  * ⌘K / Ctrl+K menu: sections, project links, e-mail and site link, résumé, theme, sounds, socials and
@@ -78,7 +77,7 @@ export function CommandMenu() {
   // into it blinked on Windows before turning into "Ctrl K"
   const key = useSyncExternalStore<string | null | undefined>(noSubscribe, clientShortcutLabel, () => undefined);
 
-  const narrow = useSyncExternalStore(onNarrowChange, isNarrow, () => false);
+  const narrow = useNarrow();
 
   // back from the other language with the browser's button: the page returns as it was, menu open
   useEffect(() => {
@@ -130,9 +129,7 @@ export function CommandMenu() {
       >
         <ButtonLight border />
         {/* phones get a menu icon (sections live here on small screens); desktops see the shortcut */}
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="lg:hidden">
-          <path d="M4 7h16M4 12h16M4 17h10" />
-        </svg>
+        <MenuIcon className="lg:hidden" />
         {/* the space is kept while hidden, so the button does not change width on hydration */}
         <span className={`hidden lg:inline ${key === undefined ? "invisible" : ""}`}>{key ?? "⌘K"}</span>
       </button>
@@ -226,12 +223,6 @@ export function CommandMenu() {
 }
 
 const noSubscribe = () => () => {};
-const isNarrow = () => window.matchMedia(NARROW).matches;
-function onNarrowChange(changed: () => void) {
-  const query = window.matchMedia(NARROW);
-  query.addEventListener("change", changed);
-  return () => query.removeEventListener("change", changed);
-}
 
 /** Saves the file instead of opening it (download attribute, and the attachment header for iOS). */
 function downloadFile(href: string) {

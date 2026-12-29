@@ -74,6 +74,43 @@ describe("useSpeech", () => {
     vi.restoreAllMocks();
   });
 
+  it("invites to the sounds right after the hello, and never cuts a line for it", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    localStorage.clear();
+    sessionStorage.clear();
+    const { result } = renderHook(() => useSpeech(), { wrapper });
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    act(() => result.current.say("hello"));
+    wait(2300);
+    expect(result.current.line?.kind).toBe("hello");
+    wait(150); // it fades
+    wait(350);
+    expect(result.current.line?.text).toBe(pt.bobby.sound[0]);
+    wait(4000);
+    expect(result.current.line).toBeNull(); // once
+    vi.useRealTimers();
+    sessionStorage.clear();
+  });
+
+  it("interrupted, the invitation waits for the next calm line to end", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    localStorage.clear();
+    sessionStorage.clear();
+    const { result } = renderHook(() => useSpeech(), { wrapper });
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    act(() => result.current.say("hello"));
+    wait(1000);
+    act(() => result.current.say("angry"));
+    wait(3500);
+    expect(result.current.line).toBeNull(); // cross: not the moment
+    act(() => result.current.say("pet"));
+    wait(2450);
+    wait(350);
+    expect(result.current.line?.text).toBe(pt.bobby.sound[0]);
+    vi.useRealTimers();
+    sessionStorage.clear();
+  });
+
   it("does not invite again after a reload or in the other language", () => {
     localStorage.clear();
     sessionStorage.clear();

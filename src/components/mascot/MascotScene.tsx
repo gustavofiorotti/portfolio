@@ -45,6 +45,7 @@ const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 export type Say =
   | "hello" | "poke" | "angry" | "eggDone" | "pet" | "soothed" | ThrowSay | "switchOn" | "switchOff" | "idle"
   | "yawn" | "doze" | "jolt" | "asleep" | "wake"
+  | "invite" // to turn the sounds on: at most once per visit
   | "hush"; // not a line: the happy face came, so an angry bubble goes away with the angry face
 const HAND_Z = 0.13; // the pressing hand, in front of the switch plane (units)
 const PRESS_S = 0.6; // the whole reach-press-return; the theme flips halfway

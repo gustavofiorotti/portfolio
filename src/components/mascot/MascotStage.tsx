@@ -89,8 +89,9 @@ export function MascotStage() {
   // hello, once per visit, as soon as he shows up after the opening (sessionStorage)
   useEffect(() => {
     if (!shown) return;
+    let greeted = false;
     try {
-      if (sessionStorage.getItem(HELLO_KEY)) return;
+      greeted = sessionStorage.getItem(HELLO_KEY) !== null;
     } catch {
       // private mode: he may greet again on the next visit, that is fine
     }
@@ -100,6 +101,9 @@ export function MascotStage() {
       if (document.visibilityState !== "visible") return;
       document.removeEventListener("visibilitychange", schedule);
       timer = setTimeout(() => {
+        // the invitation to the sounds follows the hello by itself (useSpeech); said on an earlier
+        // page, it is all that may be left to say
+        if (greeted) return say("invite");
         // marked only once it really shows (a cancelled timer must not use up the hello)
         try {
           sessionStorage.setItem(HELLO_KEY, "1");

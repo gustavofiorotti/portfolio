@@ -20,6 +20,9 @@ const REACTIONS: Say[] = ["poke", "angry", "pet", "thrown", "landed", "held", "y
 const URGENT: Say[] = ["hello", "angry", "eggDone", "wake", "soothed", "held", "thrown"]; // always replace what he was saying
 const BULB_LEFT = 2; // px from his middle to the light bulb he holds on phones: the words stay on its left
 const INVITE_KEY = "bobby-sound"; // the invitation to the sounds was already made on this visit
+// lines an invitation can follow, a beat after they fade: he is home and in a good mood
+const BEFORE_INVITE: Say[] = ["hello", "poke", "pet", "soothed", "landed", "switchOn", "switchOff"];
+const INVITE_GAP_MS = 300;
 const SPIN = "✻ "; // lines starting with it get Claude Code's spinner in front
 const CROSS: Say[] = ["poke", "angry"]; // lines that belong to the angry face
 
@@ -55,13 +58,16 @@ export function useSpeech() {
       if (what !== "eggDone" && now < (turn.current.done ?? 0)) return;
       if (what === "eggDone") turn.current.done = now + SHOW_MS;
       if (what === "angry" && now - (turn.current.angryAt ?? -Infinity) < CROSS_GAP_MS) return;
-      if (!URGENT.includes(what) && now - last.current < (REACTIONS.includes(what) ? REACT_GAP_MS : CALM_GAP_MS)) return;
-      last.current = now;
-      // his first idle line may be an invitation to turn the sounds on
-      if (what === "idle" && takeInvite()) {
+      if (what !== "invite" && !URGENT.includes(what) && now - last.current < (REACTIONS.includes(what) ? REACT_GAP_MS : CALM_GAP_MS)) return;
+      // to turn the sounds on, right after his first words; interrupted, or with the tab hidden (it
+      // would be wasted), it comes in place of his next idle line
+      if ((what === "invite" || what === "idle") && document.visibilityState === "visible" && takeInvite()) {
+        last.current = now;
         setLine({ text: (t.raw("sound") as string[])[0], id: now, kind: what, long: true, invite: true });
         return;
       }
+      if (what === "invite") return;
+      last.current = now;
       const key = what === "soothed" ? "pet" : what; // same words, only the timing differs
       const options = t.raw(key) as string[];
       // angry lines escalate in order (starting over once he has calmed down); the rest rotate
@@ -80,6 +86,15 @@ export function useSpeech() {
     const timer = setTimeout(() => setLine(null), line.long || line.text.startsWith(SPIN) ? SHOW_MS + 1200 : SHOW_MS);
     return () => clearTimeout(timer);
   }, [line]);
+
+  const before = useRef<Say | undefined>(undefined);
+  useEffect(() => {
+    const kind = before.current;
+    before.current = line?.kind;
+    if (line || !kind || !BEFORE_INVITE.includes(kind)) return;
+    const timer = setTimeout(() => say("invite"), INVITE_GAP_MS);
+    return () => clearTimeout(timer);
+  }, [line, say]);
 
   return { line, say };
 }

@@ -20,7 +20,7 @@ import { PhoneStage } from "./PhoneStage";
 import { DESKTOP_PPU, setPPU } from "./ppu";
 import { afterIntro, savesData, SceneBoundary } from "./stage-support";
 import { useComeback } from "./use-comeback";
-import { asksOpening, breakLight, preloadGame, whenTouched, setGamePhase } from "@/game/ui/game-open";
+import { asksOpening, breakLight, preloadGame, whenTouched, setGamePhase, useGamePhase } from "@/game/ui/game-open";
 
 const HELLO_KEY = "bobby-hello";
 const WAVE_MS = 1600;
@@ -74,7 +74,15 @@ export function MascotStage() {
     setShown(true);
   }, []);
   const { line, say } = useSpeech();
-  const { ring, count } = useEggRing();
+  const { ring, count, clicking } = useEggRing();
+  // click after click on him, the ones that land beside him would select the page's text (globals.css)
+  const secret = useGamePhase() !== "idle" || clicking;
+  useEffect(() => {
+    if (!secret) return;
+    const html = document.documentElement;
+    html.dataset.bobbyEgg = "";
+    return () => void delete html.dataset.bobbyEgg;
+  }, [secret]);
   const { bursts, add: addHearts } = useHearts();
   const greet = useRef(0); // the scene waves until this time (performance.now ms)
 

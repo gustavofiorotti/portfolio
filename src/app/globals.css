@@ -534,7 +534,9 @@ html[data-bobby="behind"] .bobby-bubble { display: none; }
    outside main (HomePage), so its dock (17) never depends on this layer */
 main { position: relative; z-index: 1; }
 html[data-bobby-hover="1"] body { cursor: grab; }
-html[data-bobby-drag] body { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+html[data-bobby-drag] body { cursor: grabbing; }
+html[data-bobby-drag] body,
+html[data-bobby-egg] body { user-select: none; -webkit-user-select: none; }
 /* running home, he passes behind the page's blocks: the canvas stays on top and draws him as
    seen through frosted glass over each block (DepthShade), so the cards keep their own look */
 html[data-intro="wait"] .mascot-stage { opacity: 0; }

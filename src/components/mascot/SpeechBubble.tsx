@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import type { Say } from "./MascotScene";
 import type { Layout } from "./ViewRig";
 import { placeBubble } from "./bubble-place";
+import { MenuIcon } from "@/components/header/MenuIcon";
+import { useNarrow } from "@/lib/narrow";
 import { soundChosen } from "@/lib/sound";
 
 const SHOW_MS = 2400;
@@ -33,7 +35,7 @@ function takeInvite(): boolean {
   }
 }
 
-type Line = { text: string; id: number; kind?: Say; long?: boolean };
+type Line = { text: string; id: number; kind?: Say; long?: boolean; invite?: boolean };
 
 export function useSpeech() {
   const t = useTranslations("bobby");
@@ -57,7 +59,7 @@ export function useSpeech() {
       last.current = now;
       // his first idle line may be an invitation to turn the sounds on
       if (what === "idle" && takeInvite()) {
-        setLine({ text: (t.raw("sound") as string[])[0], id: now, kind: what, long: true });
+        setLine({ text: (t.raw("sound") as string[])[0], id: now, kind: what, long: true, invite: true });
         return;
       }
       const key = what === "soothed" ? "pet" : what; // same words, only the timing differs
@@ -97,10 +99,13 @@ function Spinner() {
 
 /**
  * Small, quiet speech bubble above Bobby. It follows his head (the scene writes the screen
- * point into layout every frame) and fades out by itself. Decorative: screen readers skip it.
+ * point into layout every frame) and fades out by itself. Decorative: screen readers skip it, except
+ * for the invitation to the sounds where they are inside the menu: it shows the menu's icon, and says it.
  */
 export function SpeechBubble({ line, layout }: { line: Line | null; layout: MutableRefObject<Layout> }) {
   const el = useRef<HTMLDivElement>(null);
+  const t = useTranslations("bobby");
+  const narrow = useNarrow();
   // before the first paint: on a busy phone a later effect left it in the top left corner for a while
   useLayoutEffect(() => {
     if (!line) return;
@@ -124,12 +129,22 @@ export function SpeechBubble({ line, layout }: { line: Line | null; layout: Muta
   }, [line, layout]);
   if (!line) return null;
   const spin = line.text.startsWith(SPIN);
+  const inMenu = line.invite && narrow;
   return (
-    <div ref={el} className={`bobby-bubble ${spin || line.long ? "is-long" : ""}`} aria-hidden="true" key={line.id}>
+    <div ref={el} className={`bobby-bubble ${spin || line.long ? "is-long" : ""}`} {...(inMenu ? { role: "status" } : { "aria-hidden": true })} key={line.id}>
       {spin ? (
         <>
           <Spinner /> {line.text.slice(SPIN.length)}
         </>
+      ) : inMenu ? (
+        t.rich("soundInMenu", {
+          menu: (words) => (
+            <>
+              <MenuIcon size="1.3em" className="bobby-menu-icon" />
+              <span className="sr-only">{words}</span>
+            </>
+          ),
+        })
       ) : (
         line.text
       )}

@@ -1,10 +1,12 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "@/messages/en.json";
 import pt from "@/messages/pt.json";
-import { useSpeech } from "./SpeechBubble";
+import { MenuIcon } from "@/components/header/MenuIcon";
+import { SpeechBubble, useSpeech } from "./SpeechBubble";
+import type { Layout } from "./ViewRig";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <NextIntlClientProvider locale="pt" messages={pt}>
@@ -140,5 +142,44 @@ describe("useSpeech", () => {
       expect(lines.length).toBeGreaterThan(2);
       expect(lines.join(" ")).not.toMatch(/gufi/i);
     }
+  });
+});
+
+describe("the invitation to the sounds", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+  const show = (locale: "pt" | "en", narrow: boolean) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: narrow, addEventListener() {}, removeEventListener() {} }));
+    const messages = locale === "pt" ? pt : en;
+    const layout = { current: { headX: 200, headY: 300, phone: narrow } as unknown as Layout };
+    const { container } = render(
+      <NextIntlClientProvider locale={locale} messages={messages}>
+        <SpeechBubble line={{ text: messages.bobby.sound[0], id: 1, kind: "idle", long: true, invite: true }} layout={layout} />
+      </NextIntlClientProvider>,
+    );
+    return container.querySelector<HTMLElement>(".bobby-bubble")!;
+  };
+
+  it.each([
+    ["pt", "Ei, liga o som no menu!", "Ei, liga o som !"],
+    ["en", "Hey, turn the sound on in the menu!", "Hey, turn the sound on !"],
+  ] as const)("where the sounds are in the menu it shows the menu's icon and reads its words (%s)", (locale, heard, seen) => {
+    const bubble = show(locale, true);
+    expect(bubble.getAttribute("aria-hidden")).toBeNull();
+    expect(bubble.getAttribute("role")).toBe("status");
+    expect(bubble.textContent).toBe(heard);
+    const icon = render(<MenuIcon />).container.querySelector("path")!.getAttribute("d");
+    expect(bubble.querySelector("svg path")!.getAttribute("d")).toBe(icon);
+    bubble.querySelector(".sr-only")!.remove();
+    expect(bubble.textContent).toBe(seen);
+  });
+
+  it("on desktop it stays as it was: words only, skipped by screen readers", () => {
+    const bubble = show("pt", false);
+    expect(bubble.textContent).toBe(pt.bobby.sound[0]);
+    expect(bubble.querySelector("svg")).toBeNull();
+    expect(bubble.getAttribute("aria-hidden")).toBe("true");
   });
 });

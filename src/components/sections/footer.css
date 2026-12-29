@@ -2,8 +2,8 @@
    Gufi (the header logo's character) peeking from the page's bottom edge, cut under his eyes with a
    little of his body (layout B, Gustavo 20/11; more body on 10/12, below). Nothing sits on his fur but the floating wall switch, on his flank on
    phones. On desktop with 3D (1024 px and up) he is drawn live in Bobby's canvas (FooterGufi), which
-   sits over the page (z-index 16): the dock stays above it (17), the credits go under it (14), so
-   Bobby always passes in front of them. Below 1024 px the dock drops to 14 too. */
+   sits over the page (z-index 16): the dock stays above it (17), the WhatsApp button, the "or" and the
+   credits go under it (14), so Bobby always passes in front of them. Below 1024 px the dock drops to 14 too. */
 .contact-stage,
 .site-credits {
   /* the ball's width on screen (the stage is 10% wider). On short screens (laptops at 600 px,
@@ -72,12 +72,10 @@
     font-size: 40px;
   }
 }
-.contact-whatsapp,
-.contact-dock {
-  position: relative;
-  z-index: 17;
-}
 .contact-whatsapp {
+  position: relative;
+  /* the button, the lines and the "or" go under Bobby (16) on every screen (Gustavo, 28/12) */
+  z-index: 14;
   /* the dock's width at rest: 300 px, less on phones under 375 px, where it shrinks to its room
      (fitDock: 91.1% of the room plus its border) */
   width: min(300px, calc((100vw - 48px) * 0.911 + 2px));
@@ -85,6 +83,8 @@
   margin-top: var(--title-gap);
 }
 .contact-dock {
+  position: relative;
+  z-index: 17;
   margin-top: var(--or-gap);
 }
 /* WhatsApp in the dock's glass, as wide as it (prototype 9, Gustavo 28/12) */
@@ -234,7 +234,6 @@
 /* phones and tablets: Bobby's box (phone.css, z-index 16) passes in front of the dock as well. There
    is no 3D Gufi to clear up to 1023 px */
 @media (max-width: 1023px) {
-  .contact-whatsapp,
   .contact-dock {
     z-index: 14;
   }

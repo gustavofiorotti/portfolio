@@ -105,6 +105,9 @@ export const EGG_PAUSE_S = 1.5; // only clicks in a row count: a longer pause st
 /** The count after a click at time now (s), given the count so far and the last click's time. A longer pause starts it over. */
 export const nextEggCount = (n: number, lastAt: number, now: number) => (now - lastAt > EGG_PAUSE_S ? 1 : n + 1);
 
+/** The clicks stopped (the count is lost) and the cross face is gone: he can talk about something else. */
+export const calmedDown = (f: Feel, t: number, sinceClick: number) => sinceClick > EGG_PAUSE_S && levelOf(angerAt(f, t)) < 2;
+
 /** What he says to the n-th click in a row: a yelp, then he asks for it to stop, more and more cross. */
 export const pokeSay = (n: number, petting: boolean) => (petting || n > 2 ? "angry" : "poke");
 

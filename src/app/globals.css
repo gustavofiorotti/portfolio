@@ -11,6 +11,7 @@
   --accent: #c41e1a;
   --accent-dark: #7a0e0a;
   --pulse: var(--accent); /* the wave of a click (button-light.css) */
+  --whatsapp: #25d366; /* the same wave on the WhatsApp button, in its brand green */
   --bobby: #d97757; /* Bobby, in Claude Code orange */
   /* content sections */
   --card: #f2f2f1;
@@ -84,6 +85,7 @@
 }
 
 :root[data-theme="dark"] {
+  --whatsapp: #1daa61; /* its green for dark screens: the light text stays readable over it */
   --bg: #131211;
   --surface: #1b1a18;
   --fg: #ececee;

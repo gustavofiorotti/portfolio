@@ -6,6 +6,10 @@
   },
   "nav": {
     "sound": "Sound",
+    "sounds": "Sounds",
+    "soundsOn": "On",
+    "soundsOff": "Off",
+    "changeLanguage": "Language",
     "skipToContent": "Skip to content",
     "switchLanguage": "Português",
     "backToTop": "gus.poke.site, back to top",

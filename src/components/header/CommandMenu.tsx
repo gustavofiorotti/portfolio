@@ -21,7 +21,10 @@ import { clientShortcutLabel } from "@/lib/shortcut";
 import { giveFocusBack, lastModality, type Modality } from "@/lib/quiet-focus";
 import { ButtonLight } from "@/components/ui/ButtonLight";
 import { SECTION_IDS } from "./sections";
+import { LocaleSwitch } from "./LocaleSwitch";
 import { MenuCloseButton } from "./MenuCloseButton";
+import { SoundToggle } from "./SoundToggle";
+import "./menu-tile.css";
 
 // the portfolio's "live" link (gufi.vercel.app) is this very site, so only its code is listed
 const PROJECT_LINKS = projectLinks(projects).filter((l) => l.key !== "portfolio-online");
@@ -31,7 +34,14 @@ const SOCIAL_LABEL = { linkedin: "openLinkedin", x: "openX", github: "openGithub
 const SOUND_WORDS = ["som", "audio", "mudo", "sound", "mute"];
 const openTab = (href: string) => window.open(href, "_blank", "noopener");
 
-/** ⌘K / Ctrl+K menu: sections, project links, e-mail and site link, résumé, theme, sounds, socials and language. */
+/** Where the header keeps only the menu button (Tailwind's `max-lg`). */
+const NARROW = "(max-width: 1023.98px)";
+
+/**
+ * ⌘K / Ctrl+K menu: sections, project links, e-mail and site link, résumé, theme, sounds, socials and
+ * language. Below 1024 px the last two of the header, sounds and language, are its first two buttons
+ * and not items of the list.
+ */
 export function CommandMenu() {
   const t = useTranslations("cmd");
   const nav = useTranslations("nav");
@@ -67,6 +77,17 @@ export function CommandMenu() {
   // undefined until hydrated: the static HTML cannot know the visitor's OS, and a "⌘K" baked
   // into it blinked on Windows before turning into "Ctrl K"
   const key = useSyncExternalStore<string | null | undefined>(noSubscribe, clientShortcutLabel, () => undefined);
+
+  const narrow = useSyncExternalStore(onNarrowChange, isNarrow, () => false);
+
+  // back from the other language with the browser's button: the page returns as it was, menu open
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setOpen(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [setOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -131,6 +152,13 @@ export function CommandMenu() {
           </svg>
           <Command.Input placeholder={t("placeholder")} className="flex-1 bg-transparent text-base outline-none placeholder:text-muted" />
         </div>
+        {narrow && (
+          // Enter here presses the button; left to bubble, cmdk took it for the highlighted item
+          <div className="cmd-tools" onKeyDown={(e) => e.key === "Enter" && e.stopPropagation()}>
+            <SoundToggle tile />
+            <LocaleSwitch tile locale={locale} label={nav("switchLanguage")} note={nav("changeLanguage")} />
+          </div>
+        )}
         <Command.List className="cmd-list overflow-y-auto overscroll-contain p-2">
           <Command.Empty className="px-3 py-5 text-sm text-muted">{t("empty")}</Command.Empty>
           <Group id="navigate">
@@ -166,22 +194,26 @@ export function CommandMenu() {
             <Item label={t("viewResume")} onSelect={() => runAfterClose(openResume)} />
             <Item label={t("downloadResume")} onSelect={run(() => downloadFile(resumeDownload(RESUME_URLS[locale])))} />
             <Item label={dark ? t("lightOn") : t("lightOff")} onSelect={run(toggleTheme)} />
-            <Item
-              label={sound ? t("soundOff") : t("soundOn")}
-              keywords={SOUND_WORDS}
-              onSelect={run(() => {
-                showToast(toggleSound() ? t("soundIsOn") : t("soundIsOff"));
-              })}
-            />
+            {!narrow && (
+              <Item
+                label={sound ? t("soundOff") : t("soundOn")}
+                keywords={SOUND_WORDS}
+                onSelect={run(() => {
+                  showToast(toggleSound() ? t("soundIsOn") : t("soundIsOff"));
+                })}
+              />
+            )}
           </Group>
           <Group id="link">
             {SOCIAL_LINKS.map(({ id, href }) => (
               <Item key={id} label={t(SOCIAL_LABEL[id])} onSelect={run(() => openTab(href))} />
             ))}
           </Group>
-          <Group id="language">
-            <Item label={t("otherLanguage")} onSelect={run(() => router.push(homePath(other)))} />
-          </Group>
+          {!narrow && (
+            <Group id="language">
+              <Item label={t("otherLanguage")} onSelect={run(() => router.push(homePath(other)))} />
+            </Group>
+          )}
         </Command.List>
         <div className="cmd-keys flex gap-4 border-t border-line px-4 py-2.5 font-mono text-xs text-muted">
           <span>↑↓ {t("hintNavigate")}</span>
@@ -194,6 +226,12 @@ export function CommandMenu() {
 }
 
 const noSubscribe = () => () => {};
+const isNarrow = () => window.matchMedia(NARROW).matches;
+function onNarrowChange(changed: () => void) {
+  const query = window.matchMedia(NARROW);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
 
 /** Saves the file instead of opening it (download attribute, and the attachment header for iOS). */
 function downloadFile(href: string) {

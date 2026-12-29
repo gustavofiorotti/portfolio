@@ -1,0 +1,45 @@
+/* Sounds and language on phones: two raised buttons at the top of the command menu (prototype
+   approved by Gustavo, 28/12). The same buttons as the header's, so the light, the wave and the
+   morphing icons are theirs (ButtonLight, SpeakerIcon, MorphIcon). */
+.cmd-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 12px 4px;
+}
+.menu-tile {
+  --tile-fill: 6%;
+  /* the text turns at the one moment its two colors read the same on the background, which takes
+     0.3 s to change: fading along with it, the word was gone halfway */
+  --turn: 75ms;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 64px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent);
+  border-radius: 16px;
+  color: var(--fg);
+  text-align: left;
+  white-space: nowrap;
+  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.3s ease, background-color 0.3s ease, color 0s linear var(--turn);
+}
+.menu-tile.bg-fg { --turn: 100ms; color: var(--bg); }
+[data-theme="dark"] .menu-tile { --tile-fill: 10%; --turn: 110ms; }
+[data-theme="dark"] .menu-tile.bg-fg { --turn: 70ms; }
+.menu-tile:not(.bg-fg) { background-color: color-mix(in srgb, var(--fg) var(--tile-fill), transparent); }
+.menu-tile-text { display: grid; min-width: 0; font-size: 15px; font-weight: 600; line-height: 20px; }
+.menu-tile-note { font-size: 13px; font-weight: 400; line-height: 18px; opacity: 0.72; }
+/* the small text comes forward while there is light or wave under it, like the site's gray text */
+:is([data-lit], [data-pulse]) > .menu-tile-text > .menu-tile-note { opacity: 1; }
+@media (max-width: 360px) {
+  .cmd-tools { grid-template-columns: 1fr 1.15fr; }
+  .menu-tile { gap: 8px; padding: 0 10px; }
+  .menu-tile-note { font-size: 12px; }
+}
+/* a phone lying down: the panel goes up and the buttons get lower, so the list still has room */
+@media (max-height: 480px) {
+  .cmd-content:has(.cmd-tools) { --cmd-top: 12px; --cmd-rest: 73px; --cmd-tools: 64px; }
+  .menu-tile { height: 48px; }
+}

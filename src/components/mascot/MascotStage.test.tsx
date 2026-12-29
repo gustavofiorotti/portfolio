@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pt from "@/messages/pt.json";
@@ -14,6 +14,7 @@ vi.mock("next/dynamic", () => ({
 }));
 vi.mock("./webgl", () => ({ hasWebGL: () => true }));
 
+import { setGamePhase } from "@/game/ui/game-open";
 import { MascotStage } from "./MascotStage";
 
 function setVisibility(state: "visible" | "hidden") {
@@ -51,6 +52,86 @@ describe("MascotStage", () => {
     act(() => setVisibility("visible"));
 
     for (const props of sceneProps) expect(props).not.toHaveProperty("running");
+  });
+
+  describe("once he is on the screen", () => {
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    const egg = () => "bobbyEgg" in document.documentElement.dataset;
+    const bubble = () => document.querySelector(".bobby-bubble")?.textContent;
+    const click = (n: number) => act(() => (sceneProps.at(-1)!.onClicks as (n: number) => void)(n));
+    const arrive = async () => {
+      const page = render(
+        <NextIntlClientProvider locale="pt" messages={pt}>
+          <MascotStage />
+        </NextIntlClientProvider>,
+      );
+      await act(async () => {});
+      act(() => (sceneProps.at(-1)!.onFirstFrame as () => void)());
+      return page;
+    };
+
+    beforeEach(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    });
+    afterEach(() => {
+      cleanup();
+      act(() => setGamePhase("idle"));
+      vi.useRealTimers();
+      sessionStorage.clear();
+    });
+
+    it("the page's text cannot be selected from the first click on him until the count is lost", async () => {
+      await arrive();
+      expect(egg()).toBe(false);
+      click(1);
+      expect(egg()).toBe(true);
+      wait(1400);
+      click(2);
+      wait(1400);
+      expect(egg()).toBe(true); // counted from the last click
+      wait(600);
+      expect(egg()).toBe(false);
+    });
+
+    it("nor while he goes for the light, however long after the last click", async () => {
+      await arrive();
+      click(1);
+      act(() => setGamePhase("armed"));
+      wait(3000);
+      expect(egg()).toBe(true);
+      act(() => setGamePhase("idle"));
+      expect(egg()).toBe(false);
+    });
+
+    it("leaving the page in the middle of the clicks gives the selection back", async () => {
+      const page = await arrive();
+      click(1);
+      expect(egg()).toBe(true);
+      page.unmount();
+      expect(egg()).toBe(false);
+    });
+
+    it("says hello first, and the invitation to the sounds after it", async () => {
+      await arrive();
+      wait(500);
+      expect(bubble()).toBe(pt.bobby.hello[0]);
+      wait(2450);
+      wait(350);
+      expect(bubble()).toBe(pt.bobby.sound[0]);
+    });
+
+    it("goes straight to the invitation with who was already greeted, once", async () => {
+      sessionStorage.setItem("bobby-hello", "1");
+      const page = await arrive();
+      wait(500);
+      expect(bubble()).toBe(pt.bobby.sound[0]);
+      page.unmount();
+      await arrive();
+      wait(500);
+      expect(bubble()).toBeUndefined();
+    });
   });
 
   describe("when the window shrinks below 1024 px before the 3D is up", () => {

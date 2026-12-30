@@ -54,6 +54,19 @@ describe("arriving in the middle of the page", () => {
     expect(b().dataset.here).toBeUndefined();
   });
 
+  it("is over a moment after the page has loaded, even if nothing says the visitor took over", () => {
+    vi.useFakeTimers();
+    const look = vi.fn();
+    stop = whileArriving(look);
+    vi.advanceTimersByTime(2000);
+    dispatchEvent(new Event("scroll"));
+    expect(look).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(600);
+    dispatchEvent(new Event("scroll"));
+    expect(look).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it("stops when told to", () => {
     const look = vi.fn();
     whileArriving(look)();

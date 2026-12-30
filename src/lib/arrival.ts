@@ -1,10 +1,13 @@
 /** What a visitor does to move the page: from the first of these on, the scroll is theirs. */
 const TAKES_OVER = ["wheel", "touchstart", "keydown", "mousedown", "pointerdown"] as const;
+/** By then the page has made its own jumps. Dragging the scrollbar says nothing in some browsers: without
+ * an end, all that comes into view would count as already there. ms after the page has loaded. */
+const SETTLED = 2500;
 
 /**
  * The visitor may arrive in the middle of the page: a link to a section, a reload, the browser's Back.
  * Calls `look` now and every time the page moves by itself (the jump to the anchor, the scroll put
- * back), until the visitor touches it. Returns how to stop.
+ * back), until the visitor touches it or it has settled. Returns how to stop.
  */
 export function whileArriving(look: () => void): () => void {
   const stop = new AbortController();
@@ -12,6 +15,11 @@ export function whileArriving(look: () => void): () => void {
   look();
   for (const type of ["scroll", "resize", "load"]) addEventListener(type, look, { signal, passive: true });
   for (const type of TAKES_OVER) addEventListener(type, () => stop.abort(), { signal, passive: true, capture: true });
+  let timer = 0;
+  const settle = () => void (timer = window.setTimeout(() => stop.abort(), SETTLED));
+  if (document.readyState === "complete") settle();
+  else addEventListener("load", settle, { signal, once: true });
+  signal.addEventListener("abort", () => clearTimeout(timer));
   return () => stop.abort();
 }
 

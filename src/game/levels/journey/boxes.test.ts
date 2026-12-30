@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { NO_INPUT, step, type Sim } from "../../core/sim";
+import { NO_INPUT, respawn, step, type Sim } from "../../core/sim";
 import type { LevelData } from "../../core/types";
 import { JOURNEY } from "../journey";
 import { ACTS } from "./acts";
@@ -29,6 +29,7 @@ const insist = (sim: Sim, seconds: number) => {
 
 describe("what needs a box cannot be passed without it", () => {
   it.each([
+    ["under-page", "past-low-roof", 103.6], // its zero is 20 m in
     ["card-depot", "depot", 17],
     ["card-depot", "shelf-box", 45],
     ["card-depot", "pair", 71.5],
@@ -63,6 +64,7 @@ describe("nor what needs the page's own things, without them", () => {
 
 describe("a box pushed the wrong way can always be brought back", () => {
   it.each([
+    ["under-page", "past-low-roof", "box-first"],
     ["card-depot", "depot", "box-step"],
     ["card-depot", "pair", "box-crosser"],
     ["card-depot", "weight", "box-weight"],
@@ -128,6 +130,24 @@ it("the box dropped from the shelf leaves room behind it, even pushed back under
   p.jump(p.x, 36.4).stand(35.4).push("box-shelf", 43.8);
 });
 
+it("whoever goes down without the box from the shelf is offered the way back, and only then", () => {
+  const p = at(alone("card-depot"), "shelf-box");
+  const over = () => p.jump(29.9, 31.2).jump(31.9, 33).jump(33.4, 35).jump(35.9, 38.6).run(42).until(() => p.y === 0);
+  over().wait(6);
+  expect(p.sim.view.stranded).toBe(false);
+  p.wait(1.5);
+  expect(p.sim.view.stranded).toBe(true);
+  // looking for a way out does not take it away, and there is none, not even back
+  p.jump(36.6, 35.7).jump(35.7, 34.6);
+  for (let i = 0; i < 600; i++) p.tick({ left: true, jump: i % 50 < 26 });
+  expect(p.x).toBeGreaterThan(34);
+  expect(p.sim.view.stranded).toBe(true);
+  respawn(p.sim);
+  expect(p.sim.view.stranded).toBe(false);
+  p.jump(29.9, 31.2).jump(31.9, 33).jump(33.4, 35).push("box-shelf", 40).run(42.1).until(() => p.y === 0).wait(9);
+  expect(p.sim.view.stranded).toBe(false);
+});
+
 /** The same, measured from the act's own floor. */
 const inside = (id: string, checkpoint: string) => {
   const act = ACTS.find((a) => a.section.id === id)!;
@@ -154,4 +174,34 @@ it("the two boxes of the depot, pushed together by mistake, still open the way",
   expect(box("box-filler").y).toBeLessThan(0);
   p.push("box-crosser", 70.3).jump(p.x, 70.9).climb(73).run(76);
   expect(p.sim.view.respawns).toBe(0);
+});
+
+describe("the climb of the porcelain switch", () => {
+  const cards = (p: Pilot) => p.sim.view.phantoms.filter((c) => c.id.startsWith("ph-climb")).map((c) => c.solid);
+  const FIRST = [true, false, true, false];
+  it("on the floor with the first card gone, the button under the switch brings it back", () => {
+    for (const x of [99.4, 100.35, 101.2]) {
+      const p = inside("circuits", "climb");
+      p.stand(x);
+      p.sim.machines.circuits.add("climb");
+      p.wait(0.1);
+      expect(cards(p)).toEqual(FIRST.map((c) => !c));
+      p.stand(100.35).bump();
+      expect(cards(p)).toEqual(FIRST);
+      // again changes nothing: it only knows how to bring it back
+      p.bump();
+      expect(cards(p)).toEqual(FIRST);
+      p.run(96).jump(96.4, 98.6).jump(99.3, 102).stand(102.8).jump(101.3, 98.8).jump(99.3, 102).climb(105);
+    }
+  });
+});
+
+it("a lift that comes back down on him, by the key of the well, is the end of him", () => {
+  const p = inside("well", "well-lift");
+  // the key, and then under it instead of on it
+  p.stand(8).wait(1.5).stand(3.8);
+  expect(() => p.wait(9)).toThrow(/died/);
+  expect(p.sim.view.gufi.fate).toBe("box");
+  for (let i = 0; i < 60; i++) step(p.sim, NO_INPUT);
+  expect(p.at("lift-well").y).toBeCloseTo(11.9, 1);
 });

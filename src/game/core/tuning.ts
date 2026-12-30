@@ -88,8 +88,8 @@ export const HELP_TIME = 1.5;
 export const PLATE_BITE = 0.25;
 export const FUR = 0.1;
 export const ROLLER_GRACE = 0.08;
-/** Back in the middle of a chase, it leaves him alone until he is this far from the checkpoint. */
-export const SET_OFF = 1;
+/** Sent back in the middle of a chase, it is this far behind him, in meters, and already on its way: time to see it and run, not to stand there. */
+export const DARK_RETURNS = 10;
 /** The dark never falls much further behind than this, in meters: past it, it runs this much faster for each one. */
 export const DARK_LEASH = 5.5;
 export const DARK_HURRY = 0.55;
@@ -106,6 +106,11 @@ export const FAN_BOX_RISE = 2.8;
 /** This share of the box in the wind is enough: it draws in the rest, this fast. */
 export const FAN_BOX_IN = 0.7;
 export const FAN_BOX_DRAW = 1.5;
+/** What comes down with only its edge over him, up to this much of him, shoves him aside at this speed (m/s) instead. */
+export const SHOVES_UP_TO = GUFI.w / 2;
+export const SHOVE_SPEED = 6;
+/** Without the box he needs, and nowhere to go but back: seconds until the game offers to take him there. */
+export const STRANDED_TIME = 7;
 /** A box coming down on him at this speed, over this much of him, is the end of him. */
 export const CRUSH_SPEED = 2.4;
 export const CRUSH_OVER = 0.22;

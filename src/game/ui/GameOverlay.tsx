@@ -38,7 +38,7 @@ export default function GameOverlay({ dark, checkpoint, from, light, running, re
   const t = useTranslations("game");
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hints: [], paused: false, checkpoint, leaving: null, lit: !dark, calling: false });
+  const [status, setStatus] = useState<GameStatus>({ moved: false, tokens: 0, ended: false, hints: [], paused: false, stranded: false, checkpoint, leaving: null, lit: !dark, calling: false });
   const [saved] = useState(() => dark && (readProgress()?.checkpoint ?? JOURNEY.checkpoints[0].id) !== JOURNEY.checkpoints[0].id);
   // on a slow machine the picture takes a while: no controls over plain black
   const [drawn, setDrawn] = useState(false);
@@ -124,6 +124,12 @@ export default function GameOverlay({ dark, checkpoint, from, light, running, re
       {playing && saved && !status.moved && (
         <div className="game-words" onKeyDown={keepKeys}>
           <button type="button" className="game-button" onClick={then(() => controls.current?.resume())}>{t("resume")}</button>
+        </div>
+      )}
+      {/* the box he needed stayed behind, up where he cannot see it from */}
+      {playing && status.stranded && (
+        <div className="game-words" role="status" onKeyDown={keepKeys}>
+          <button type="button" className="game-button is-back" onClick={then(() => controls.current?.back())}>{t("back")} <kbd aria-hidden="true">R</kbd></button>
         </div>
       )}
       {turning && <TurnNotice onStay={then(() => setStay(true))} />}

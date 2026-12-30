@@ -56,13 +56,13 @@ function pits(solids: Solid[]) {
   });
 }
 
-const LISTS = ["solids", "hazards", "boxes", "crumbles", "doors", "plates", "fans", "switches", "phantoms", "veils", "tokens", "checkpoints", "docks", "tubes"] as const;
+const LISTS = ["solids", "hazards", "boxes", "crumbles", "doors", "plates", "fans", "switches", "phantoms", "veils", "tokens", "checkpoints", "docks", "tubes", "strands"] as const;
 
 /** `base`: the height the first of them starts at. */
 export function join(stretches: Stretch[], ends: { start: LevelData["start"]; bobby: LevelData["bobby"] }, base = 0): LevelData {
   const level: LevelData = {
     width: 0, ...ends, sections: [], solids: [], hazards: [], boxes: [], crumbles: [], doors: [], plates: [], rollers: [], chases: [],
-    fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [], checkpoints: [], docks: [], tubes: [], morphs: [],
+    fans: [], lifts: [], switches: [], phantoms: [], veils: [], tokens: [], checkpoints: [], docks: [], tubes: [], morphs: [], strands: [],
   };
   const origins = originsOf(stretches, base);
   for (const [i, s] of stretches.entries()) {

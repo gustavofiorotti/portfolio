@@ -18,8 +18,14 @@ export function liftRect(l: Lift, s: LiftState): Rect {
 export const isOn = (r: Rect, floor: Rect) =>
   Math.abs(r.y - (floor.y + floor.h)) < 0.02 && r.x + r.w > floor.x && r.x < floor.x + floor.w;
 
-/** Moves every lift one step and tells how far each one went, for whoever is on top. */
-export function stepLifts(level: LevelData, lifts: LiftState[], isDown: (plate: string) => boolean, movers: readonly Rect[]): Ride[] {
+/**
+ * Something heavy, now at `by`, came down on Gufi by `dy` (< 0). It moves him out of its way, or it
+ * is the end of him; false: it has to wait one more step.
+ */
+export type ComeDown = (by: Rect, dy: number) => boolean;
+
+/** Moves every lift one step and tells how far each one went, for whoever is on top. `movers`: Gufi first, then the boxes. */
+export function stepLifts(level: LevelData, lifts: LiftState[], isDown: (plate: string) => boolean, movers: readonly Rect[], onHim: ComeDown): Ride[] {
   return level.lifts.map((l, i) => {
     const s = lifts[i];
     const before = liftRect(l, s);
@@ -35,9 +41,11 @@ export function stepLifts(level: LevelData, lifts: LiftState[], isDown: (plate: 
     s.to = to;
     const next = { ...s, k: Math.max(0, Math.min(1, s.k + ((to ? 1 : -1) * T.STEP) / l.seconds)) };
     const after = liftRect(l, next);
-    // it waits for whoever is in its way, instead of crushing
-    if (movers.some((r) => !isOn(r, before) && overlaps(r, after))) return still;
+    // it waits for a box in its way; Gufi it only spares on its way up
+    const dy = after.y - before.y;
+    const met = movers.map((r) => !isOn(r, before) && overlaps(r, after));
+    if (met.some((m, k) => m && k > 0) || (met[0] && !(dy < 0 && onHim(after, dy)))) return still;
     s.k = next.k;
-    return { rect: before, dx: after.x - before.x, dy: after.y - before.y };
+    return { rect: before, dx: after.x - before.x, dy };
   });
 }

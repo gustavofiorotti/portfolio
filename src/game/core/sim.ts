@@ -1,4 +1,4 @@
-import { createMachines, inFan, machineSolids, publishMachines, rollerHits, rollOn, shatter, startFrom, stepChase, stepMachines, wholeCrumbles, windUnder, type Machines } from "./machines";
+import { createMachines, inFan, machineSolids, pressOn, publishMachines, rollerHits, rollOn, shatter, startFrom, stepChase, stepMachines, wholeCrumbles, windUnder, type Machines } from "./machines";
 import { isOn, type Ride } from "./lifts";
 import { overlaps, sweep } from "./physics";
 import { buttShapes, stepShapes } from "./shapes";
@@ -28,6 +28,8 @@ export type Sim = {
   rising: boolean;
   risingFor: number;
   happyFor: number;
+  /** Seconds he has been without a box he left behind (`LevelData.strands`). */
+  strandedFor: number;
   /** Seconds since Gufi reached Bobby; null while he is on his way. */
   endingFor: number | null;
 };
@@ -58,6 +60,7 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
     rising: false,
     risingFor: 0,
     happyFor: 0,
+    strandedFor: 0,
     endingFor: null,
     view: {
       time: 0,
@@ -85,6 +88,7 @@ export function createSim(level: LevelData, { dark = false } = {}): Sim {
       bobby: { mood: "sad", joy: 0, since: -1 },
       ending: 0,
       light: dark ? 0 : 1,
+      stranded: false,
       respawns: 0,
     },
   };
@@ -103,10 +107,10 @@ export const tokensTaken = (sim: Sim) => sim.view.tokens.filter((t) => t.taken).
 export function respawn(sim: Sim) {
   const at = sim.level.checkpoints[sim.checkpoint] ?? sim.level.start;
   sim.boxes = spawnBoxes(sim.level);
-  sim.machines = createMachines(sim.level, sim.circuits, sim.machines.shattered);
+  sim.machines = createMachines(sim.level, sim.circuits, sim.machines.shattered, sim.machines.woken);
   startFrom(sim.level, sim.machines, at);
-  sim.coyote = sim.buffer = 0;
-  sim.rising = false;
+  sim.coyote = sim.buffer = sim.strandedFor = 0;
+  sim.rising = sim.view.stranded = false;
   Object.assign(sim.view.gufi, {
     x: at.x, y: at.y, vx: 0, vy: 0, facing: ("facing" in at && at.facing) || 1, grounded: true, pushing: false, dead: false, deadFor: 0, mood: "calm",
   });
@@ -140,19 +144,28 @@ export function step(sim: Sim, input: Input) {
     // seen before, and in a hurry
     if (pressed && g.deadFor > T.DEAD_LEAST) g.deadFor = Math.max(g.deadFor, last - T.DEAD_REST);
     rollOn(sim.machines);
-    // so does the box over him, down to the floor
-    if (g.fate === "box") moveBoxes(sim, false);
+    // so does what came down on him, to the floor
+    if (g.fate === "box") {
+      ride(sim, pressOn(level, sim.machines, sim.boxes));
+      moveBoxes(sim, false);
+    }
     if (g.deadFor >= last) respawn(sim);
     publish(sim);
     return;
   }
 
   const ending = sim.endingFor !== null;
-  const rides = stepMachines(level, sim.machines, [bodyOf(sim), ...sim.boxes]);
-  ride(sim, rides);
+  let squashed = false;
+  const onHim = (by: Rect, dy: number) => {
+    const met = comeDown(sim, by, dy);
+    squashed ||= met === "crushed";
+    return met !== "waits";
+  };
+  const rides = stepMachines(level, sim.machines, [bodyOf(sim), ...sim.boxes], onHim);
+  squashed = ride(sim, rides) || squashed;
   const others = [...level.solids, ...sim.boxes];
   g.y += stepShapes(level, sim.machines.shapes, view.time, bodyOf(sim), g.vx, g.vy, others);
-  const struck = moveBoxes(sim) && !ending;
+  const struck = (moveBoxes(sim) || squashed) && !ending;
   if (!struck) moveGufi(sim, ending ? NO_INPUT : input, pressed && !ending);
 
   const body = bodyOf(sim);
@@ -184,6 +197,10 @@ export function step(sim: Sim, input: Input) {
     sim.circuits = [...sim.machines.circuits];
   });
 
+  const lost = level.strands?.some((s) => overlaps(body, s) && sim.boxes.some((b, i) => b.id === s.box && b.y > level.boxes[i].y - 0.1));
+  sim.strandedFor = lost ? sim.strandedFor + T.STEP : 0;
+  view.stranded = sim.strandedFor >= T.STRANDED_TIME;
+
   finish(sim);
   sim.happyFor = Math.max(0, sim.happyFor - T.STEP);
   const { chase } = sim.machines;
@@ -194,8 +211,40 @@ export function step(sim: Sim, input: Input) {
   publish(sim);
 }
 
-/** Lifts carry whoever stands on them, Gufi and boxes alike, and whoever stands on those. */
-function ride(sim: Sim, rides: Ride[]) {
+/**
+ * A door or a lift, now at `by`, has come down on him by `dy`. In the air it takes him down with it;
+ * only its edge over him, it shoves him aside; with the floor under him, that is the end of him.
+ */
+function comeDown(sim: Sim, by: Rect, dy: number): "clear" | "waits" | "crushed" {
+  const g = sim.view.gufi;
+  const obstacles = [...solidsOf(sim), ...sim.boxes];
+  const down = by.y - g.y - T.GUFI.h;
+  if (sweep(bodyOf(sim), "y", down, obstacles) - down < 1e-6) {
+    g.y += down;
+    g.vy = Math.min(g.vy, dy / T.STEP);
+    sim.rising = false;
+    return "clear";
+  }
+  return shoveAside(sim, by, obstacles) ? "waits" : "crushed";
+}
+
+/** Out from between `by` and what is on the other side of him, a little each step; false: too much of him is in there, or he cannot get out. */
+function shoveAside(sim: Sim, by: Rect, obstacles: readonly Rect[]): boolean {
+  const body = bodyOf(sim);
+  const [left, right] = [body.x + body.w - by.x, by.x + by.w - body.x];
+  const lap = Math.min(left, right);
+  if (lap > T.SHOVES_UP_TO) return false;
+  const dir = left < right ? -1 : 1;
+  const wanted = Math.min(lap, T.SHOVE_SPEED * T.STEP) * dir;
+  const moved = sweep(body, "x", wanted, obstacles);
+  sim.view.gufi.x += moved;
+  if (sim.view.gufi.vx * dir < 0) sim.view.gufi.vx = 0;
+  return Math.abs(moved - wanted) < 1e-6;
+}
+
+/** Lifts carry whoever stands on them, Gufi and boxes alike, and whoever stands on those. True when one took him up against something. */
+function ride(sim: Sim, rides: Ride[]): boolean {
+  let squashed = false;
   const solids = solidsOf(sim);
   for (const { rect, dx, dy } of rides) {
     if (!dx && !dy) continue;
@@ -207,9 +256,12 @@ function ride(sim: Sim, rides: Ride[]) {
       box.x += sweep(box, "x", dx, [...solids, ...sim.boxes.filter((b) => b !== box)]);
     }
     if (!onIt) continue;
+    const roof = dy > 0 ? solids.find((s) => overlaps({ ...bodyOf(sim), y: g.y + dy }, s) && s.y >= g.y + T.GUFI.h / 2) : undefined;
+    if (roof && !shoveAside(sim, roof, [...solids, ...sim.boxes])) squashed = true;
     g.y += dy;
     g.x += sweep(bodyOf(sim), "x", dx, [...solids, ...sim.boxes]);
   }
+  return squashed;
 }
 
 /** Only what is around Gufi: the way is a kilometer long, and nothing beyond this can touch him or his boxes. */

@@ -51,6 +51,8 @@ export const depot: Stretch = {
   ],
   plates: [{ id: "plate-depot", x: 90.4, y: 0, w: 1.4, door: "door-depot" }],
   doors: [{ id: "door-depot", x: 97, y: 0, w: 0.6, h: 3 }],
+  // down here with the box still up on its shelf: the wall ahead is too tall, and what is left is to go back
+  strands: [{ id: "strand-shelf", x: 34, y: 0, w: 11, h: 2.4, box: "box-shelf" }],
   veils: [
     { id: "veil-box-back", x: 1, y: 2.1, w: 4.6, h: 9.8 },
     { id: "veil-over-way", x: 23.8, y: 4, w: 5, h: 8.6 },

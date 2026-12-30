@@ -81,18 +81,30 @@ describe("door and plate", () => {
     run(sim, RIGHT, 2);
     expect(sim.view.gufi.x).toBeGreaterThan(9);
   });
-  it("closes when he steps off, and never on top of him", () => {
+  it("closes when he steps off, on top of him too", () => {
     const sim = createSim({ ...level, boxes: [] });
     Object.assign(sim.view.gufi, { x: 3.7 });
     run(sim, NO_INPUT, 1);
     expect(sim.view.doors[0].open).toBe(1);
     Object.assign(sim.view.gufi, { x: 8.2 });
     run(sim, NO_INPUT, 1);
-    expect(sim.view.doors[0].open).toBeGreaterThan(0.2);
-    expect(sim.view.gufi.y).toBe(0);
-    Object.assign(sim.view.gufi, { x: 11 });
-    run(sim, NO_INPUT, 1);
+    expect(sim.view.gufi).toMatchObject({ dead: true, fate: "box" });
     expect(sim.view.doors[0].open).toBe(0);
+    run(sim, NO_INPUT, 3);
+    expect(sim.view).toMatchObject({ respawns: 1, gufi: { dead: false, x: 0 } });
+  });
+  it("shoves aside whoever has only an edge under it, and waits for a box", () => {
+    const sim = createSim({ ...level, boxes: [] });
+    sim.machines.doors[0] = 1;
+    Object.assign(sim.view.gufi, { x: 7.7 });
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.gufi.dead).toBe(false);
+    expect(sim.view.gufi.x).toBeCloseTo(7.6);
+    expect(sim.view.doors[0].open).toBe(0);
+    const held = createSim({ ...level, boxes: [{ id: "b", x: 7.6, y: 0, w: 1.2, h: 1.2 }] });
+    held.machines.doors[0] = 1;
+    run(held, NO_INPUT, 1);
+    expect(held.view.doors[0].open).toBeGreaterThan(0.35);
   });
 });
 
@@ -131,7 +143,8 @@ describe("the dark", () => {
     run(sim, NO_INPUT, 2.5);
     run(sim, NO_INPUT, 1.5);
     expect(sim.view.respawns).toBe(1);
-    expect(sim.view.dark).toBeNull();
+    // it knows him now: back before the trigger, it does not wait for him to cross it again
+    expect(sim.view.dark).not.toBeNull();
   });
   it("is outrun by whoever keeps running, and does not come back", () => {
     const sim = createSim(level);
@@ -142,14 +155,18 @@ describe("the dark", () => {
     run(sim, NO_INPUT, 1);
     expect(sim.view.dark).toBeNull();
   });
-  it("keeps its first distance when he starts again halfway", () => {
+  it("is on its way when he starts again halfway, also if he stands still", () => {
     const sim = createSim(level);
     sim.checkpoint = 1;
     respawn(sim);
-    for (let i = 0; i < 120; i++) step(sim, NO_INPUT);
-    expect(sim.view.dark!.x).toBe(11); // there, and still while he looks around
-    run(sim, RIGHT, 1);
-    expect(sim.view.dark!.x).toBeGreaterThan(11);
+    const { x } = sim.view.gufi;
+    step(sim, NO_INPUT);
+    expect(x - sim.view.dark!.x).toBeGreaterThan(9.5);
+    run(sim, NO_INPUT, 1);
+    expect(sim.view.gufi.dead).toBe(false);
+    expect(x - sim.view.dark!.x).toBeLessThan(5.5);
+    run(sim, NO_INPUT, 1.5);
+    expect(sim.view.gufi).toMatchObject({ dead: true, fate: "dark" });
   });
 });
 

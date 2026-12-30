@@ -62,7 +62,7 @@ export type Fan = Rect & { id: string; period?: number; onFor?: number; phase?: 
  */
 export type Lift = Rect & { id: string; toX: number; toY: number; seconds: number; rest?: number; plate?: string };
 /** A wall switch: flips its circuit each time Gufi bumps into it (never again until he leaves it). */
-export type Switch = Rect & { id: string; circuit: string; /** Only how it is drawn: the porcelain one, that the page used to have. */ look?: "china" };
+export type Switch = Rect & { id: string; circuit: string; /** Only how it is drawn: the porcelain one, that the page used to have, and the button that hangs `under` another switch. */ look?: "china" | "under"; /** It does not flip its circuit: it always leaves it like this. */ sets?: boolean };
 /** A platform that is there only while its circuit is `when` (every circuit starts off, false). */
 export type Phantom = Rect & { id: string; circuit: string; when: boolean; /** Only how it is drawn: a stroke that folds into an ×, like the icons of the page. */ look?: "stroke" };
 /**
@@ -79,6 +79,8 @@ export type Tube = Rect & { id: string; period?: number; onFor?: number; phase?:
  * from his touch until it turns.
  */
 export type Morph = { id: string; look: "menu" | "plus"; by: "head" | "feet"; holds: number; delay?: number; stays?: boolean; parts: { off: Rect | null; on: Rect | null }[] };
+/** Where he ends up when he leaves `box` behind, up on the place it waits: stay there long enough and the game offers the way back. */
+export type Strand = Rect & { id: string; box: string };
 /** Something in front that hides a side way and fades while Gufi is behind it. It never blocks. */
 export type Veil = Rect & { id: string };
 
@@ -136,6 +138,7 @@ export type LevelData = {
   docks?: Dock[];
   tubes?: Tube[];
   morphs?: Morph[];
+  strands?: Strand[];
   extras?: Extra[];
   tokens: TokenSpawn[];
   checkpoints: Checkpoint[];
@@ -149,7 +152,7 @@ export type GufiMood = "calm" | "scared" | "happy" | "strain";
 /** `amazed`: he has seen Gufi coming, still some way off. */
 export type BobbyMood = "sad" | "amazed" | "eating" | "happy";
 
-/** What got him. */
+/** What got him. `box`: anything heavy that came down on him, a lift or a door too. */
 export type Fate = "fall" | "shock" | "crush" | "box" | "dark";
 
 export type GufiView = {
@@ -219,6 +222,8 @@ export type GameView = {
   ending: number;
   /** 0 = dark (he has just landed), 1 = lit: it comes up by itself, over many seconds, never all at once. */
   light: number;
+  /** He has been a while where nothing can be done without a box he left behind. */
+  stranded: boolean;
   /** Goes up by one on every respawn: the camera cuts instead of travelling back. */
   respawns: number;
 };

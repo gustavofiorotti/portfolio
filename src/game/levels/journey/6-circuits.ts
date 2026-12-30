@@ -46,7 +46,11 @@ export const circuits: Stretch = {
     above("switch-halves-rest", "halves", 31.2),
     { id: "switch-air", circuit: "air", x: 52.9, y: 0.4, w: 0.4, h: 2.6 },
     above("switch-box", "box", 69.5),
-    { id: "switch-climb", circuit: "climb", x: 100.2, y: 2.1, w: 0.3, h: 5, look: "china" },
+    // hung from the switch, for his head: whoever ends up on the floor with the first card gone brings it
+    // back. It only ever sets it that way, so brushing it on the way up or down does no harm
+    { id: "switch-climb-back", circuit: "climb", x: 100.05, y: 1.9, w: 0.6, h: 0.45, look: "under", sets: false },
+    // from the floor he does not reach this one: one jump, one of the two
+    { id: "switch-climb", circuit: "climb", x: 100.2, y: 2.65, w: 0.3, h: 4.45, look: "china" },
   ],
   phantoms: [
     card("ph-bridge", "bridge", true, 10.4, 4.8),

@@ -54,7 +54,9 @@ export function checkAct(id: string) {
 
   it("has every checkpoint on safe ground", () => {
     level.checkpoints.forEach((c, i) => {
-      const p = new Pilot(level, i).wait(6);
+      const p = new Pilot(level, i);
+      // where the dark is already after him no ground is safe for long
+      p.wait(p.sim.machines.chase ? 0.5 : 6);
       expect([p.x, p.y], c.id).toEqual([c.x, c.y]);
     });
   });

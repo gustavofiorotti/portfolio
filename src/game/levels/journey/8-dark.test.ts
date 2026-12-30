@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { respawn } from "../../core/sim";
 import { dark } from "./8-dark";
 import { checkAct } from "./check-act";
 import { Pilot } from "./pilot";
@@ -51,13 +52,29 @@ describe("the dark behind him", () => {
     expect(() => p.run(Math.max(p.x + 1.5, 9.5)).wait(4)).toThrow(/died/);
   });
 
-  it("waits, already there, for who comes back halfway to set off", () => {
-    const p = new Pilot(level, 1);
-    p.wait(3);
-    const { x } = p.sim.view.dark!;
-    expect(p.x - x).toBeLessThan(8);
-    p.run(57).wait(0.5);
-    expect(p.sim.view.dark!.x).toBeGreaterThan(x);
+  it.each([1, 2])("does not wait for who comes back halfway (%i): standing still, it gets him", (i) => {
+    expect(() => new Pilot(level, i).wait(3)).toThrow(/died/);
+  });
+
+  it("nor for who comes back to right before it, once he has met it", () => {
+    const p = new Pilot(level);
+    p.wait(5);
+    expect(p.sim.view.dark).toBeNull();
+    p.run(9.5);
+    respawn(p.sim);
+    expect(p.x).toBe(5);
+    expect(() => p.wait(3)).toThrow(/died/);
+  });
+
+  it("but leaves him the time to see it and run, all the way to the shutter", () => {
+    const reacts = 0.8;
+    const again = new Pilot(level);
+    again.run(9.5);
+    respawn(again.sim);
+    ROUTES.dark(again.wait(reacts));
+    expect(again.sim.view.doors[0].open).toBe(0);
+    new Pilot(level, 1).wait(reacts).run(60).jump(65.2, 67).jump(68.2, 70).jump(71.6, 75.4).run(78).jump(78.95, 81.8).run(85).drift(95).run(103);
+    new Pilot(level, 2).wait(reacts).jump(116.2, 119).jump(119.5, 122).jump(122.4, 125).jump(125.4, 128).jump(128.7, 132).run(145);
   });
 
   it("slams a steel door too tall to be jumped, and shut before the dark gets there", () => {

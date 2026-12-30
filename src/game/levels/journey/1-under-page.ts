@@ -1,6 +1,6 @@
 import { ground, shelf, step, wall, type Stretch } from "./stretch";
 
-/** Walk, climb, fall somewhere harmless, and only then a hole that counts. */
+/** Walk, climb, fall somewhere harmless, only then a hole that counts, and at the end a box that makes a step. */
 export const underPage: Stretch = {
   width: 88,
   lead: 20,
@@ -35,9 +35,11 @@ export const underPage: Stretch = {
     shelf(32, 35.8, 10.4),
     // a passage so low that only a short jump fits, with a hole in it
     { x: 65.5, y: 1.6, w: 6, h: 2.4, kind: "wall" },
-    // his first box: nothing needs it yet, but it makes a fine filling for a dip
-    ground(80, 83, -1.2),
-    ground(83, 88),
+    // his first box: down in the dip it is the step without which nobody gets up the pile beyond. The pile
+    // ends well before the depot, so a box from there that ends up against it is still sent back
+    ground(80, 83.6, -1.2),
+    ground(83.6, 88),
+    step(83.6, 85.4, 1),
   ],
   boxes: [{ id: "box-first", x: 76.5, y: 0, w: 1.2, h: 1.2 }],
   lifts: [{ id: "lift-pile", x: 47.9, y: 4.4, w: 2.4, h: 0.3, toX: 47.9, toY: 10.1, seconds: 4, rest: 1.6 }],

@@ -8,8 +8,9 @@
   z-index: 16;
   overflow-x: clip;
   pointer-events: none;
+  visibility: hidden; /* it only places him: seen, it would keep Safari's bars opaque (.site-header, globals.css) */
 }
-.bobby-home { position: absolute; width: 0; height: 0; }
+.bobby-home { position: absolute; width: 0; height: 0; visibility: visible; }
 /* moved by a throw (PhoneRig.tsx); everything of his goes along */
 .bobby-box { position: absolute; will-change: transform; }
 .bobby-canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s ease, scale 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }

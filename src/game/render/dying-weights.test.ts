@@ -22,3 +22,18 @@ it("a lift that comes down on him flattens him as it goes, and lets go of him on
   for (let i = 0; i < 40; i++) pressBox(p, snapshot(sim), level, 1 / 60);
   expect(p.free).toBeGreaterThan(0);
 });
+
+it.each([0, 0.2])("the lift he stands on is no weight over him, also if it goes up (%d m)", (up) => {
+  const level = { ...FIRST_LEVEL, start: { x: 0, y: 0 }, boxes: [{ id: "b", x: -0.6, y: 3, w: 1.2, h: 1.2 }], doors: [], lifts: [{ id: "l", x: -2, y: -0.3, w: 4, h: 0.3, toX: -2, toY: 5, seconds: 2 }] };
+  const view = snapshot(createSim(level));
+  const p = newPress(0);
+  // the box has just reached his head
+  view.boxes[0].y = 0.9;
+  pressBox(p, view, level, 1 / 60);
+  view.lifts[0].y += up;
+  pressBox(p, view, level, 1 / 60);
+  expect(p.low).toBeCloseTo(0.9);
+  view.boxes[0].y = 0;
+  pressBox(p, view, level, 1 / 60);
+  expect(p.low).toBeLessThan(0.1);
+});

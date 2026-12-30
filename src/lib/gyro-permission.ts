@@ -52,7 +52,7 @@ export function requestGyro(): Promise<boolean> {
   return pending;
 }
 
-/** Runs `fn` when the permission is granted (by a tap on the page). Returns an unsubscribe. */
+/** Runs `fn` when the permission is granted (by a tap among the projects). Returns an unsubscribe. */
 export function onGyroGranted(fn: () => void): () => void {
   waiting.add(fn);
   return () => waiting.delete(fn);
@@ -64,19 +64,25 @@ export function isControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("a, button, .bobby-pad, .game, .game-blackout") !== null;
 }
 
+/** Whether a touch may bring the prompt up: only among the projects, whose cards are what follows the phone
+ * (anywhere else, as over the CV, it comes out of nowhere), and on nothing that has a use of its own. */
+export function mayAsk(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("#projetos") !== null && !isControl(target);
+}
+
 let armed = false;
 
 /**
- * iOS: ask on the first tap anywhere on the page that is not a link or button (the project cards
+ * iOS: ask on the first touch in the projects section that is not on a link or button (the cards
  * are links from edge to edge, and their tap opens a new tab: the prompt must not race it).
- * touchend is a user gesture for Safari; a touch that scrolled is not, and then nothing happens
- * until a real tap. Safe to call many times: one listener, gone once answered.
+ * touchend is a user gesture for Safari, even at the end of a scroll. Safe to call many times: one
+ * listener, gone once answered.
  */
 export function armGyroOnTap(): void {
   if (armed || gyroAccess() !== "ask") return;
   armed = true;
   const onTap = (e: Event) => {
-    if (isControl(e.target)) return;
+    if (!mayAsk(e.target)) return;
     document.removeEventListener("touchend", onTap);
     void requestGyro();
   };

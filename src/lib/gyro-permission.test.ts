@@ -55,11 +55,12 @@ describe("gyro permission", () => {
 });
 
 describe("armGyroOnTap", () => {
-  it("asks on the first tap outside links and buttons, once", async () => {
+  it("asks on the first touch among the projects outside links and buttons, once", async () => {
     const { armGyroOnTap, isControl } = await import("./gyro-permission");
     const ask = vi.fn(() => Promise.resolve("granted"));
     fakeDOE(ask);
-    document.body.innerHTML = `<a id="link" href="#"><span id="in">x</span></a><button id="btn">b</button><div id="bobby" class="bobby-pad"></div><p id="body">t</p>`;
+    document.body.innerHTML = `<section id="topo"><p id="hero">h</p><dialog open><div id="cv">cv</div></dialog></section><section id="sobre"><p id="about">s</p></section>
+      <section id="projetos"><a id="link" href="#"><span id="in">x</span></a><button id="btn">b</button><div id="bobby" class="bobby-pad"></div><p id="body">t</p></section>`;
     expect(isControl(document.getElementById("in"))).toBe(true);
     expect(isControl(document.getElementById("btn"))).toBe(true);
     expect(isControl(document.getElementById("body"))).toBe(false);
@@ -73,6 +74,7 @@ describe("armGyroOnTap", () => {
     const tap = (id: string) => document.getElementById(id)!.dispatchEvent(new Event("touchend", { bubbles: true }));
     tap("in");
     tap("btn");
+    for (const elsewhere of ["hero", "cv", "about"]) tap(elsewhere);
     expect(ask).not.toHaveBeenCalled();
     tap("body");
     tap("body");

@@ -9,6 +9,7 @@ import { categoryKeywords, plain, searchScore } from "./command-search";
 import { copyText } from "@/lib/copy";
 import { smoothScrollTo } from "@/lib/motion-utils";
 import { toggleSound, useSound } from "@/lib/sound";
+import { useCoversScreen } from "@/lib/edge-tint";
 import { toggleTheme, useTheme } from "@/lib/theme-client";
 import { celebrate } from "@/components/mascot/gufi-happy";
 import { showToast } from "@/components/ui/Toast";
@@ -47,6 +48,7 @@ export function CommandMenu() {
   const locale = useLocale() as Locale;
   const router = useRouter();
   const [open, setOpenState] = useState(false);
+  useCoversScreen(open);
   const opener = useRef<HTMLElement | null>(null);
   const openedBy = useRef<Modality>("pointer");
   // set when the chosen action takes the focus itself (a dialog): the closing menu leaves it alone

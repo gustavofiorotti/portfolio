@@ -46,15 +46,16 @@ describe("setTheme", () => {
     expect(frames).toHaveLength(0);
   });
 
-  it("in Safari a strip at each edge makes its bars read the new color, and then goes", async () => {
+  it("only Safari gets the strip that makes its bars read the new color, and then it goes", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1");
+    vi.stubGlobal("scrollY", 400);
     const strips = () => document.querySelectorAll("body > .edge-tint").length;
     const { setTheme } = await import("./theme-client");
     setTheme("dark");
-    expect(strips()).toBe(2);
+    expect(strips()).toBe(1);
     setTheme("light"); // a quick second switch does not pile them up
-    expect(strips()).toBe(2);
+    expect(strips()).toBe(1);
     vi.advanceTimersByTime(200);
     expect(strips()).toBe(0);
     agent.mockReturnValue("Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");

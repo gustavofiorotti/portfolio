@@ -150,7 +150,7 @@ html.theme-switching *::before,
 html.theme-switching *::after {
   transition: none !important;
 }
-/* what Safari reads to color its bars after a theme switch (retintEdges, theme-client.ts): above the menu */
+/* what Safari reads to color its bars after a theme switch (retintEdges, edge-tint.ts): above the menu */
 .edge-tint {
   position: fixed;
   right: 0;

@@ -180,6 +180,8 @@ html.resume-open {
   height: var(--bar);
   padding: 0 6px 0 22px;
   border-radius: 999px;
+  /* as clear as the page's, but the paper stays white in the dark theme: its light is held back, not the glass filled */
+  backdrop-filter: blur(20px) saturate(180%) brightness(var(--glass-over-paper));
 }
 .resume-title {
   flex: 1;

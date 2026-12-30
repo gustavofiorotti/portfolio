@@ -25,33 +25,11 @@ export function syncThemeColor(theme: Theme) {
   });
 }
 
-const EDGE_MS = 150; // two frames were enough on the simulator; the rest is margin for a busy phone
-
-/**
- * Safari tints its bars from what is fixed at the edges of the screen, and theme-color does not
- * overrule it. Once something covered the whole screen (the menu's backdrop) it kept that color,
- * even after it was gone, and the bars stayed on the old theme. A strip of the new background at
- * the top and at the bottom, there for a moment, makes it read the edges again. Measured on iOS 27: 1 px is ignored,
- * 4 px works only sometimes, 8 px and up always did.
- */
-function retintEdges() {
-  document.querySelectorAll(".edge-tint").forEach((e) => e.remove());
-  const strips = ["top", "bottom"].map((side) => {
-    const strip = document.createElement("div");
-    strip.className = `edge-tint edge-tint-${side}`;
-    strip.setAttribute("aria-hidden", "true");
-    return strip;
-  });
-  document.body.append(...strips);
-  requestAnimationFrame(() => setTimeout(() => strips.forEach((e) => e.remove()), EDGE_MS));
-}
-
 function applyTheme(theme: Theme) {
   const html = document.documentElement;
   html.classList.add("theme-switching");
   html.dataset.theme = theme;
   syncThemeColor(theme);
-  if (isWebKitEngine(navigator.userAgent)) retintEdges();
   void html.offsetHeight; // commit the new colors while transitions are off
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }));
 }

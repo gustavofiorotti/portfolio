@@ -150,18 +150,13 @@ html.theme-switching *::before,
 html.theme-switching *::after {
   transition: none !important;
 }
-/* what Safari reads to color its bars after a theme switch (retintEdges, theme-client.ts): above the menu */
-.edge-tint {
-  position: fixed;
-  right: 0;
-  left: 0;
-  z-index: 99;
-  height: 12px;
-  background: var(--bg);
-  pointer-events: none;
-}
-.edge-tint-top { top: 0; }
-.edge-tint-bottom { bottom: 0; }
+/* Safari's bars (iOS 26 on) show the page behind them, unless a fixed or sticky box as wide as the screen
+   sits at that edge: then the bar gets an opaque band. A see-through one counts too, and one as big as
+   the screen also takes over the band a menu left there, for good (WebKit,
+   LocalFrameView::fixedContainerEdges). A hidden box does not count: a wrapper that only places its
+   children is hidden, and they are visible. Same for .bobby-room (mascot/phone.css) */
+.site-header { visibility: hidden; }
+.site-header > * { visibility: visible; }
 /* View Transition snapshots have no backdrop-filter: keep the glass readable while they show
    (only during the snapshot; when the crossfade ends the live glass, with its blur, takes over).
    theme-snapshot is set only on the View Transition path: the dry switch keeps the glass as is */

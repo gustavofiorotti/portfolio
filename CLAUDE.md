@@ -51,6 +51,7 @@ de usar uma API.
 - Nunca escrever `-webkit-backdrop-filter` à mão junto com `backdrop-filter`: o minificador de CSS (Lightning CSS) junta os dois e deixa só o prefixado, e o Chrome fica sem desfoque. Escreva só `backdrop-filter`; o prefixo do Safari é gerado no build.
 - Caixa `fixed` ou `sticky` com 90% ou mais da largura da tela encostada no topo ou na base, mesmo transparente e sem toque, deixa uma faixa opaca nas barras do Safari do iPhone. Contêiner que só posiciona os filhos fica `visibility: hidden`, com os filhos `visible` (`.site-header`, `.bobby-room`). Só o simulador mostra.
 - Escrever o shorthand de animation completo, com o nome, em cada regra: o Lightning CSS transforma shorthand sem nome em animation: none.
+- Teste em portal ou simulador abre o endereço sempre com `?mudo=1` (ex.: `/?jogo=5&mudo=1`), de novo a cada recarga: o som é gerado, mas não sai no Mac do Gustavo. Playwright e Puppeteer já ficam mudos sozinhos (`navigator.webdriver`).
 - Conferir toda mudança visual em Chromium, WebKit e Firefox lado a lado.
 - Ao trocar de branch, apagar `.next` antes do `pnpm build` (e reiniciar o `pnpm dev`): o cache reaproveita o CSS da branch anterior e o resultado engana.
 - Layout precisa funcionar em celular (sem scroll horizontal) e respeitar `prefers-reduced-motion`.

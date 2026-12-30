@@ -9,7 +9,7 @@ const GAP = 0.05;
 export type Engine = ReturnType<typeof createEngine>;
 
 /** The mixing desk. Works on any context, so the sounds can also be rendered to a buffer and measured. */
-export function createEngine(ctx: BaseAudioContext) {
+export function createEngine(ctx: BaseAudioContext, output: AudioNode = ctx.destination) {
   const master = ctx.createGain();
   const limiter = ctx.createDynamicsCompressor();
   const room = ctx.createConvolver();
@@ -20,7 +20,7 @@ export function createEngine(ctx: BaseAudioContext) {
   master.gain.value = LEVEL;
   room.buffer = makeRoom(ctx);
   room.connect(master);
-  master.connect(limiter).connect(ctx.destination);
+  master.connect(limiter).connect(output);
   const stage: Stage = { ctx, noise: makeNoise(ctx), dry: master, wet: room };
   let mouth: { name: Sound; level: GainNode; until: number } | null = null;
   const last = new Map<Sound, number>();

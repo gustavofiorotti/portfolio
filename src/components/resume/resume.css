@@ -140,6 +140,10 @@ html.resume-open {
   /* it renders inside the centered hero */
   text-align: left;
   overflow: hidden;
+  /* the bar: how tall, where it starts, and the room beside it */
+  --bar: 58px;
+  --bar-top: max(10px, env(safe-area-inset-top));
+  --bar-side: max(24px, (100% - 1040px) / 2);
 }
 .resume-dialog:focus {
   outline: none;
@@ -164,12 +168,18 @@ html.resume-open {
   from { opacity: 0; transform: scale(0.985); }
   to { opacity: 1; transform: none; }
 }
+/* the page's header (Header.tsx) once it scrolls: the same glass pill, with the pages passing under it */
 .resume-bar {
+  position: absolute;
+  top: var(--bar-top);
+  left: var(--bar-side);
+  right: var(--bar-side);
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: max(14px, env(safe-area-inset-top)) 16px 14px;
-  border-bottom: 1px solid var(--line);
+  height: var(--bar);
+  padding: 0 6px 0 22px;
+  border-radius: 999px;
 }
 .resume-title {
   flex: 1;
@@ -177,7 +187,12 @@ html.resume-open {
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+/* on the bar, before its X */
 .resume-actions {
+  position: absolute;
+  top: calc(var(--bar-top) + (var(--bar) - 44px) / 2);
+  right: calc(var(--bar-side) + 59px);
+  z-index: 2;
   display: flex;
   gap: 8px;
 }
@@ -223,7 +238,7 @@ html.resume-open {
   flex-direction: column;
   align-items: center;
   gap: 20px;
-  padding: 24px 16px max(32px, env(safe-area-inset-bottom));
+  padding: calc(var(--bar-top) + var(--bar) + 20px) 16px max(32px, env(safe-area-inset-bottom));
 }
 /* the page is paper: it stays white in the dark theme too, like the PDF */
 .resume-page {
@@ -237,13 +252,12 @@ html.resume-open {
 }
 /* phones: the actions go to the bottom, within reach of the thumb */
 @media (max-width: 639px) {
+  .resume-dialog { --bar-side: 16px; }
   .resume-actions {
-    order: 3;
-    position: absolute;
+    top: auto;
     left: 16px;
     right: 16px;
     bottom: max(16px, env(safe-area-inset-bottom));
-    z-index: 1;
   }
   .resume-action {
     flex: 1;
@@ -252,7 +266,7 @@ html.resume-open {
     box-shadow: 0 10px 30px -14px var(--shadow-lift);
   }
   .resume-pages {
-    padding: 16px 12px 96px;
+    padding: calc(var(--bar-top) + var(--bar) + 14px) 12px 96px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

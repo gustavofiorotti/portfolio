@@ -101,9 +101,10 @@ export function ResumeDialog({ open, onClose, onClosed }: { open: boolean; onClo
         onClose();
       }}
     >
-      <div className="resume-bar">
+      {/* beside the bar, not in it: its glass would hold them, and on phones they go to the bottom */}
+      <ResumeActions url={url} download={download} />
+      <div className="resume-bar glass">
         <span className="resume-title font-display">{t("title")}</span>
-        <ResumeActions url={url} download={download} />
         <button type="button" onClick={onClose} aria-label={t("close")} title={t("close")} className="btn btn-ghost resume-close">
           <ButtonLight border />
           <Icon d={CLOSE} />

@@ -80,7 +80,7 @@ export type Tube = Rect & { id: string; period?: number; onFor?: number; phase?:
  */
 export type Morph = { id: string; look: "menu" | "plus"; by: "head" | "feet"; holds: number; delay?: number; stays?: boolean; parts: { off: Rect | null; on: Rect | null }[] };
 /** Where he ends up when he leaves `box` behind, up on the place it waits: stay there long enough and the game offers the way back. */
-export type Strand = Rect & { id: string; box: string };
+type Strand = Rect & { id: string; box: string };
 /** Something in front that hides a side way and fades while Gufi is behind it. It never blocks. */
 export type Veil = Rect & { id: string };
 

@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Controls } from "./Controls";
+import { MenuTiles } from "./MenuTiles";
 
 type Props = { onContinue: () => void; onBack: () => void; onExit: () => void };
 
@@ -16,7 +17,7 @@ export function PauseMenu({ onContinue, onBack, onExit }: Props) {
   /** null: the controls were never opened. */
   const [controls, setControls] = useState<boolean | null>(null);
   // before it is seen: a key pressed right away must find the button; back from the controls, the one that led there
-  useLayoutEffect(() => root.current?.querySelector<HTMLElement>(controls === false ? "[data-controls]" : "button")?.focus({ preventScroll: true }), [controls]);
+  useLayoutEffect(() => root.current?.querySelector<HTMLElement>(controls === false ? "[data-choice=controls]" : "button")?.focus({ preventScroll: true }), [controls]);
 
   // one step back, not out of the pause, wherever the focus is: the sound button is outside this menu
   useLayoutEffect(() => {
@@ -32,11 +33,13 @@ export function PauseMenu({ onContinue, onBack, onExit }: Props) {
 
   const onKeyDown = (e: KeyboardEvent) => {
     keepKeys(e);
-    const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    const down = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    // the choices are side by side: the arrows across go through them too
+    const by = down || (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0);
     if (!by) return;
     e.preventDefault();
     e.stopPropagation();
-    if (controls) return root.current!.querySelector(".game-controls")!.scrollBy?.({ top: by * 60 });
+    if (controls) return void root.current!.querySelector(".game-controls")!.scrollBy?.({ top: down * 60 });
     const all = [...root.current!.querySelectorAll("button")];
     const at = all.indexOf(document.activeElement as HTMLButtonElement);
     all[at < 0 && by < 0 ? all.length - 1 : (at + by + all.length) % all.length].focus();
@@ -51,11 +54,8 @@ export function PauseMenu({ onContinue, onBack, onExit }: Props) {
     );
   }
   return (
-    <div ref={root} className="game-screen" role="dialog" aria-modal="true" aria-label={t("paused")} tabIndex={-1} onKeyDown={onKeyDown}>
-      <button type="button" className="game-button is-main" onClick={onContinue}>{t("continue")}</button>
-      <button type="button" className="game-button" onClick={onBack}>{t("back")}</button>
-      <button type="button" className="game-button" data-controls onClick={() => setControls(true)}>{t("controls")}</button>
-      <button type="button" className="game-button" onClick={onExit}>{t("leave")}</button>
+    <div ref={root} className="game-screen is-menu" role="dialog" aria-modal="true" aria-label={t("paused")} tabIndex={-1} onKeyDown={onKeyDown}>
+      <MenuTiles onChoose={{ continue: onContinue, back: onBack, controls: () => setControls(true), leave: onExit }} />
     </div>
   );
 }

@@ -56,7 +56,7 @@ export function useTouchTilt(ref: RefObject<HTMLElement | null>, springs: Spring
       listening = false;
       window.removeEventListener("deviceorientation", onOrientation);
     };
-    // iOS: the first touch in the projects section outside links and buttons asks (gyro-permission.ts)
+    // iOS: the first tap in the projects section outside links and buttons asks (gyro-permission.ts)
     armGyroOnTap();
     const stopWaiting = onGyroGranted(listen);
     const rest = () => {

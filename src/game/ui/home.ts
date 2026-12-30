@@ -19,6 +19,9 @@ export function homeward(s: number): { stage: Exclude<Leaving, null | "entering"
   return { stage: flown <= 0 ? "closing" : left > 0 ? "flying" : "lit", left, over: flown >= FLY_S + LIT_S };
 }
 
+/** Bobby is still on his way back: the whole canvas he is drawn in moves with him. */
+export const hoppingHome = () => document.documentElement.dataset.home === "back";
+
 /** Bobby hops back into the page as soon as he shows (opening.css): his scene may still have to load. */
 export function hopHome() {
   const html = document.documentElement;

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { hoppingHome } from "@/game/ui/home";
 import { Eye, MOODS, type EyeShape } from "./Eye";
 import { GufiCoat } from "./GufiCoat";
 import { useOverlay } from "./overlays";
@@ -146,7 +147,9 @@ export function FooterGufi({ still }: { still: boolean }) {
   useOverlay({
     scene,
     camera,
-    rect: () => (visible.current && stage.current ? stage.current.getBoundingClientRect() : null),
+    // back from the game Bobby hops in with this whole canvas (opening.css), and Gufi would jump with
+    // him over his own picture: the picture stays until the canvas is still
+    rect: () => (visible.current && stage.current && !hoppingHome() ? stage.current.getBoundingClientRect() : null),
     prepare: (r, delta, t) => {
       // the turn follows the scroll, eased so it never steps (the frames jumped 5° at a time)
       const max = document.documentElement.scrollHeight - innerHeight;

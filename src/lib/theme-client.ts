@@ -1,7 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { isWebKitEngine } from "./browser";
-import { retintEdges } from "./edge-tint";
 import { play } from "./sound";
 import { THEME_COLOR, THEME_KEY, type Theme } from "./theme";
 
@@ -31,7 +30,6 @@ function applyTheme(theme: Theme) {
   html.classList.add("theme-switching");
   html.dataset.theme = theme;
   syncThemeColor(theme);
-  if (isWebKitEngine(navigator.userAgent)) retintEdges();
   void html.offsetHeight; // commit the new colors while transitions are off
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }));
 }

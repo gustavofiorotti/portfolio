@@ -2,7 +2,6 @@
 import { useEffect, useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
-import { useCoversScreen } from "@/lib/edge-tint";
 import { play } from "@/lib/sound";
 import { resumeFor } from "@/lib/resume";
 import { ButtonLight } from "@/components/ui/ButtonLight";
@@ -29,7 +28,6 @@ export function ResumeDialog({ open, onClose, onClosed }: { open: boolean; onClo
   const t = useTranslations("resume");
   const { url, download, pages } = resumeFor(useLocale() as Locale);
   const ref = useRef<HTMLDialogElement>(null);
-  useCoversScreen(open);
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ended = useRef<((e: AnimationEvent) => void) | null>(null);
   const closed = useRef(onClosed);

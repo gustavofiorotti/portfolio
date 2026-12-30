@@ -4,7 +4,7 @@ import type { Pilot } from "./pilot";
 export const ROUTES: Record<string, (p: Pilot) => unknown> = {
   "under-page": (p) => p.run(12).jump(12.3, 14).jump(15.2, 17).jump(20.5, 24.3).jump(31.6, 35).jump(38.1, 41.7).jump(42.7, 46.3)
       .jump(48.2, 50).jump(51.2, 53).jump(54.2, 56).jump(56.8, 60.5).run(63).jump(67.6, 69.8).run(74)
-      .push("box-first", 80).run(82.3).jump(82.3, 84).run(87),
+      .push("box-first", 80).run(81.1).jump(81.1, 84.4).run(87),
   "card-depot": (p) =>
     p.push("box-step", 15.8).jump(p.x, 16.3).climb(18).run(20.6).jump(24.6, 28.3)
       .jump(29.9, 31.2).jump(31.9, 33).jump(33.4, 35).push("box-shelf", 40).run(42.1).until(() => p.y === 0).stand(42.4).jump(42.1, 40.7).run(39.2).stand(38.4).push("box-shelf", 43.8).jump(p.x, 44.4).climb(46).run(49)

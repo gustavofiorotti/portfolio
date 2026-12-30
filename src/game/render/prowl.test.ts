@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { beside, prowl, PROWL_ARRIVAL } from "./prowl";
+import { beside, glints, prowl, PROWL_ARRIVAL, SPARK_IN, SPITS } from "./prowl";
 
 const from = { x: 60, y: 32, size: 30 };
 const to = { x: 420, y: 520, size: 92 };
@@ -22,4 +22,13 @@ it.each([["the switch, on the right", { x: 1380, y: 400 }], ["the bulb, on a pho
   expect(end.landed).toBe(true);
   expect(end.x).toBeCloseTo(to.x, 3);
   expect(beside(from, light).x).toBeGreaterThan(0);
+});
+
+it("what Bobby broke is seen only by the light Gufi brings and by its own sparks, and goes with the page", () => {
+  const light = { x: 400, y: 300 };
+  const far = { x: 60, y: 32, size: 60 }, close = { x: 330, y: 300, size: 60 };
+  expect(glints(light, far, 1)).toMatchObject({ near: 0, spit: 0, lit: 0, since: -1 });
+  expect(glints(light, close, 2.9).lit).toBeGreaterThan(0.5);
+  expect(glints(light, far, SPITS[0]).spit).toBe(1);
+  expect(glints(light, close, SPARK_IN).lit).toBe(0);
 });

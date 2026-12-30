@@ -41,6 +41,17 @@ describe("switch and phantoms", () => {
     step(sim, NO_INPUT);
     expect(sim.view.switches[0].on).toBe(true);
   });
+  it("one that sets its circuit always leaves it the same way", () => {
+    const sim = createSim({ ...level, switches: [{ ...level.switches[0], sets: false }] });
+    for (const before of [true, false]) {
+      Object.assign(sim.view.gufi, { x: 0 });
+      step(sim, NO_INPUT);
+      if (before) sim.machines.circuits.add("a");
+      Object.assign(sim.view.gufi, { x: 3.2 });
+      step(sim, NO_INPUT);
+      expect(sim.view.switches[0].on).toBe(false);
+    }
+  });
   it("never closes around him", () => {
     const sim = createSim(level);
     Object.assign(sim.view.gufi, { x: 14.2 });
@@ -98,11 +109,51 @@ describe("lifts", () => {
     run(sim, NO_INPUT, 2);
     expect(sim.view.lifts[0].y).toBe(0);
   });
-  it("waits instead of crushing him", () => {
-    const sim = createSim(flat({ lifts: [{ id: "l", x: -1, y: 3, w: 2, h: 0.3, toX: -1, toY: 0, seconds: 1 }] }));
+  const falls = { id: "l", x: -1, y: 3, w: 2, h: 0.3, toX: -1, toY: 0, seconds: 1 };
+  it("coming down on him is the end of him, and it goes on down", () => {
+    const sim = createSim(flat({ lifts: [falls] }));
+    let low = Infinity;
+    for (let i = 0; i < 80; i++) {
+      step(sim, NO_INPUT);
+      low = Math.min(low, sim.view.lifts[0].y);
+    }
+    expect(sim.view.gufi).toMatchObject({ y: 0, dead: true, fate: "box" });
+    expect(low).toBeCloseTo(0);
+  });
+  it("only its edge over him shoves him aside", () => {
+    for (const x of [-1.2, 1.2]) {
+      const sim = createSim(flat({ lifts: [falls], start: { x, y: 0 } }));
+      run(sim, NO_INPUT, 1.1);
+      expect(sim.view.gufi.dead).toBe(false);
+      expect(Math.abs(sim.view.gufi.x)).toBeCloseTo(1.4);
+      expect(sim.view.lifts[0].y).toBeCloseTo(0, 1);
+    }
+  });
+  it("met in the air takes him down with it, and only the floor under him ends it", () => {
+    const sim = createSim(flat({ lifts: [{ ...falls, y: 4, toY: 1.5 }] }));
+    let dead = false;
+    for (let i = 0; i < 90; i++) {
+      step(sim, { ...NO_INPUT, jump: i % 40 < 30 });
+      dead ||= sim.view.gufi.dead;
+      expect(sim.view.gufi.y + 0.9).toBeLessThan(sim.view.lifts[0].y + 0.001);
+    }
+    expect(dead).toBe(false);
+  });
+  it("still waits for a box under it", () => {
+    const sim = createSim(flat({ lifts: [falls], start: { x: 9, y: 0 }, boxes: [{ id: "b", x: -0.6, y: 0, w: 1.2, h: 1.2 }] }));
     run(sim, NO_INPUT, 2);
-    expect(sim.view.gufi).toMatchObject({ y: 0, dead: false });
-    expect(sim.view.lifts[0].y).toBeGreaterThanOrEqual(0.9);
+    expect(sim.view.lifts[0].y).toBeGreaterThanOrEqual(1.2 - 1e-6);
+  });
+  it("takes him up against a ceiling: the end of him in the middle, out of the way at its edge", () => {
+    const up = { id: "l", x: -2, y: -0.3, w: 4, h: 0.3, toX: -2, toY: 3, seconds: 1, rest: 0.1 };
+    const roof = (x: number) => flat({ lifts: [up], solids: [{ x: -50, y: -6, w: 200, h: 5.5, kind: "ground" }, { x, y: 3, w: 6, h: 0.3, kind: "ledge" }] });
+    const under = createSim(roof(-3));
+    run(under, NO_INPUT, 1.2);
+    expect(under.view.gufi.dead).toBe(true);
+    const beside = createSim(roof(0.1));
+    run(beside, NO_INPUT, 1.05);
+    expect(beside.view.gufi.dead).toBe(false);
+    expect(beside.view.gufi.x).toBeCloseTo(-0.3);
   });
 });
 

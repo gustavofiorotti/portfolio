@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { chooseSound, onSoundChoice, soundChoice } from "./choice";
 import type { Engine } from "./engine";
 import type { Sound } from "./recipes";
+import { speakers } from "./speakers";
 
 /** One choice for the site and the game. Without one, the site is silent; the game and the 404 are not. */
 export { soundChosen } from "./choice";
@@ -33,7 +34,7 @@ let byDefault = false; // for who never chose, on the page that is open. Never s
 const listeners = new Set<() => void>();
 let ctx: AudioContext | null = null;
 let engine: Engine | null = null;
-let create: ((ctx: BaseAudioContext) => Engine) | null = null;
+let create: ((ctx: BaseAudioContext, output: AudioNode) => Engine) | null = null;
 let loading: Promise<void> | null = null;
 let idle: ReturnType<typeof setTimeout> | undefined;
 let waiting: Wanted[] = [];
@@ -71,7 +72,7 @@ function flush() {
 }
 
 function build() {
-  if (!engine && ctx && create) engine = create(ctx);
+  if (!engine && ctx && create) engine = create(ctx, speakers(ctx));
   flush();
 }
 

@@ -17,8 +17,8 @@ import { CLOSE_S, homeward, type Leaving } from "./home";
 import { readProgress, writeProgress, type Progress } from "./progress";
 
 const MAX_DPR = 1.5;
-/** The light is back but for a trace. */
-const LIT = 0.97;
+/** The first of the light: about a second after he lands, he is seen, and so is what moves him. The rest takes many more. */
+const LIT = 0.08;
 const CONTEXT_MAX_MS = 5000;
 
 type Options = {
@@ -33,7 +33,7 @@ type Options = {
   /** The canvas has drawn its first frame. */
   onPlace: () => void;
   /** Where the light was: the opening goes and sees it first. */
-  light: { x: number; y: number } | null;
+  light: { x: number; y: number; glass?: boolean } | null;
   /** The opening: where he is on the screen now. */
   onMove: (gufi: Spot, seconds: number) => void;
   onLand: () => void;
@@ -45,7 +45,7 @@ type Options = {
 };
 
 /** `moved`: he has left the place where he started. */
-export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hints: Hint[]; paused: boolean; checkpoint: number; leaving: Leaving; /** The dark has opened all the way. */ lit: boolean; /** Bobby calls from far away. */ calling: boolean };
+export type GameStatus = { moved: boolean; tokens: number; ended: boolean; hints: Hint[]; paused: boolean; /** He left behind a box he cannot do without. */ stranded: boolean; checkpoint: number; leaving: Leaving; /** There is enough light to see the buttons by. */ lit: boolean; /** Bobby calls from far away. */ calling: boolean };
 
 export type GameControls = {
   /** Back to the last checkpoint, on purpose. */
@@ -281,9 +281,9 @@ export function useGame(canvas: RefObject<HTMLCanvasElement | null>, options: Op
       const moved = sim.checkpoint > 0 || Math.abs(next.gufi.x - JOURNEY.start.x) > 1;
       const status: GameStatus = {
         moved, tokens: tokensTaken(sim), ended: sim.endingFor !== null && sim.endingFor >= reunionOf(tokensTaken(sim)).end,
-        // which way to walk is only said over a picture that is all there; a jump he needs, always
+        // which way to walk is said as soon as he can be seen; a jump he needs, always
         hints: next.light >= LIT ? hints : hints.filter((h) => h === "jump"),
-        paused, checkpoint: sim.checkpoint, leaving: trip?.stage ?? (again ? (again.swapped ? "entering" : "closing") : null), lit: next.light >= LIT, calling: call.speaking,
+        paused, stranded: next.stranded, checkpoint: sim.checkpoint, leaving: trip?.stage ?? (again ? (again.swapped ? "entering" : "closing") : null), lit: next.light >= LIT, calling: call.speaking,
       };
       const key = JSON.stringify(status);
       if (key !== told) {

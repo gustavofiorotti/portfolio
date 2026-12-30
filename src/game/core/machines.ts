@@ -1,4 +1,4 @@
-import { createLifts, liftRect, stepLifts, type LiftState, type Ride } from "./lifts";
+import { createLifts, liftRect, stepLifts, type ComeDown, type LiftState, type Ride } from "./lifts";
 import { EPS, overlaps } from "./physics";
 import { createShapes, publishShapes, shapeSolids, type Shapes } from "./shapes";
 import * as T from "./tuning";
@@ -24,12 +24,10 @@ export type Machines = {
   shapes: Shapes;
   /** The dark that a door shut out: it stays behind it. */
   siege: Siege | null;
-  /** Where he was put down: a chase already on around there waits until he sets off. */
-  from: number;
   /** Seconds each roller has been running; null: nobody is in its way, so it waits inside its pipe. */
   rollers: (number | null)[];
-  /** The dark is behind him where he came back, and waits for him to set off. */
-  waits: boolean;
+  /** Chases that have begun once: they are after him from the start when he comes back to before their trigger. */
+  woken: Set<number>;
   /** Chases already outrun. */
   outrun: Set<number>;
   /** Doors that came down behind him. */
@@ -38,7 +36,7 @@ export type Machines = {
   shattered: Set<number>;
 };
 
-export const createMachines = (level: LevelData, circuits: Iterable<string> = [], shattered = new Set<number>()): Machines => {
+export const createMachines = (level: LevelData, circuits: Iterable<string> = [], shattered = new Set<number>(), woken = new Set<number>()): Machines => {
   const on = new Set(circuits);
   return {
   crumbles: level.crumbles.map((c) => ({ since: null, y: c.y, vy: 0, butted: false })),
@@ -52,9 +50,8 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
   shapes: createShapes(level),
   chase: null,
   siege: null,
-  from: -Infinity,
   rollers: level.rollers.map(() => null),
-  waits: false,
+  woken,
   outrun: new Set(),
   shut: new Set(),
   shattered,
@@ -63,7 +60,6 @@ export const createMachines = (level: LevelData, circuits: Iterable<string> = []
 
 /** Puts the machines in the state they are in for whoever starts at `at`: what is behind him stays behind him. */
 export function startFrom(level: LevelData, m: Machines, at: { x: number; y: number }) {
-  m.from = at.x;
   level.doors.forEach((d, i) => { if (d.shutsPast !== undefined && at.x > d.shutsPast) { m.shut.add(i); m.doors[i] = 0; } });
   level.chases.forEach((c, i) => {
     if (!beyondChase(c, at)) return;
@@ -72,11 +68,11 @@ export function startFrom(level: LevelData, m: Machines, at: { x: number; y: num
     const door = shutOut(level, m, chaseDir(c), at.x, c.endX);
     if (door) m.siege = { x: door.x, dir: chaseDir(c), lasts: 0, over: true };
   });
-  // halfway through one: it is there already, and follows as soon as he moves
-  const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && hunts(c, at.x, at.y));
+  // halfway through one, or right before one he has already met: it is on its way, whether he moves or not
+  const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && (hunts(c, at.x, at.y) || (m.woken.has(i) && nears(c, at.x, at.y))));
   if (index < 0) return;
-  m.chase = { index, x: behind(level.chases[index], at.x) };
-  m.waits = true;
+  m.chase = { index, x: at.x - chaseDir(level.chases[index]) * T.DARK_RETURNS };
+  m.woken.add(index);
 }
 
 const doorRect = (d: Door, open: number): Rect => ({ x: d.x, y: d.y + open * (d.sinks ? -d.h : d.h), w: d.w, h: d.h });
@@ -105,9 +101,9 @@ const standsOn = (r: Rect, top: number, x: number, w: number, margin: number) =>
 
 /**
  * One step. `movers`: Gufi first, then the boxes: whoever can weigh on a plate or be under a door.
- * Returns how far each lift moved, for whoever rides it.
+ * `onHim`: what happens when a door or a lift comes down on Gufi. Returns how far each lift moved, for whoever rides it.
  */
-export function stepMachines(level: LevelData, m: Machines, movers: readonly Rect[]): Ride[] {
+export function stepMachines(level: LevelData, m: Machines, movers: readonly Rect[], onHim: ComeDown): Ride[] {
   level.crumbles.forEach((c, i) => {
     const s = m.crumbles[i];
     if (m.shattered.has(i)) return;
@@ -137,8 +133,12 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
     if (d.shutsPast !== undefined && movers[0].x > d.shutsPast) m.shut.add(i);
     const held = (d.shutsPast !== undefined && !m.shut.has(i)) || m.waited[i] >= T.HELP_TIME || level.plates.some((p, k) => p.door === d.id && m.plates[k] > 0);
     const next = Math.max(0, Math.min(1, m.doors[i] + ((held ? 1 : -1) * T.STEP) / (d.shutsPast !== undefined && !held ? T.SLAM_TIME : T.DOOR_TIME)));
-    // coming down, it waits for whoever is under it
-    if (next < m.doors[i] && movers.some((r) => overlaps(r, doorRect(d, next)))) return;
+    if (next < m.doors[i]) {
+      // it waits for a box under it, and one that comes up from the ground for him too; one that falls does not
+      const shut = doorRect(d, next);
+      if (movers.some((r, k) => k > 0 && overlaps(r, shut))) return;
+      if (overlaps(movers[0], shut) && (d.sinks || !onHim(shut, shut.y - doorRect(d, m.doors[i]).y))) return;
+    }
     m.doors[i] = next;
   });
 
@@ -150,7 +150,10 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
 
   level.switches.forEach((w, i) => {
     const touching = overlaps(movers[0], w);
-    if (touching && !m.touched[i] && !m.circuits.delete(w.circuit)) m.circuits.add(w.circuit);
+    if (touching && !m.touched[i]) {
+      if (w.sets ?? !m.circuits.has(w.circuit)) m.circuits.add(w.circuit);
+      else m.circuits.delete(w.circuit);
+    }
     m.touched[i] = touching;
   });
   level.phantoms.forEach((p, i) => {
@@ -160,7 +163,17 @@ export function stepMachines(level: LevelData, m: Machines, movers: readonly Rec
     m.phantoms[i] = wanted;
   });
 
-  return stepLifts(level, m.lifts, (id) => pressed(level, m, id), movers);
+  return stepLifts(level, m.lifts, (id) => pressed(level, m, id), movers, onHim);
+}
+
+/** What came down on him goes on down, over him: only what is still on its way, and still not through a box. */
+export function pressOn(level: LevelData, m: Machines, boxes: readonly Rect[]): Ride[] {
+  const nobody: Rect = { x: 0, y: Infinity, w: 0, h: 0 };
+  // the rollers go on by themselves (`rollOn`)
+  const rollers = [...m.rollers];
+  const rides = stepMachines(level, m, [nobody, ...boxes], () => true);
+  m.rollers = rollers;
+  return rides;
 }
 
 export const fanOn = (f: Fan, time: number) =>
@@ -220,10 +233,9 @@ export function stepChase(level: LevelData, m: Machines, x: number, y: number): 
   if (!m.chase) {
     const index = level.chases.findIndex((c, i) => !m.outrun.has(i) && hunts(c, x, y));
     if (index < 0) return false;
-    m.chase = { index, x: behind(level.chases[index], x) };
+    m.chase = { index, x: level.chases[index].startX };
+    m.woken.add(index);
   }
-  m.waits &&= Math.abs(x - m.from) < T.SET_OFF;
-  if (m.waits) return false;
   const c = level.chases[m.chase.index];
   const dir = chaseDir(c);
   const gap = (x - m.chase.x) * dir;
@@ -246,11 +258,8 @@ const shutOut = (level: LevelData, m: Machines, dir: number, x: number, front: n
 const chaseDir = (c: Chase): 1 | -1 => (c.endX < c.triggerX ? -1 : 1);
 /** Whether whoever is there is on its way. */
 const hunts = (c: Chase, x: number, y: number) => onFloor(c, y) && (x - c.triggerX) * chaseDir(c) >= 0 && (c.endX - x) * chaseDir(c) > 0;
-/** Where its front starts: from halfway, as far behind him as it does at the trigger. */
-const behind = (c: Chase, x: number) => {
-  const dir = chaseDir(c);
-  return dir * Math.max(c.startX * dir, (x - (c.triggerX - c.startX)) * dir);
-};
+/** Whether whoever is there is about to set it off. */
+const nears = (c: Chase, x: number, y: number) => onFloor(c, y) && Math.abs(c.triggerX - x) < T.DARK_RETURNS;
 const onFloor = (c: Chase, y: number) => y >= (c.fromY ?? -Infinity) && y <= (c.toY ?? Infinity);
 /** Whoever starts here has already left this chase behind. */
 export const beyondChase = (c: Chase, at: { x: number; y: number }) => onFloor(c, at.y) && (at.x - c.endX) * chaseDir(c) >= 0;

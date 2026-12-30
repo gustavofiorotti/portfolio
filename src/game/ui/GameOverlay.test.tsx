@@ -63,6 +63,10 @@ describe("GameOverlay", () => {
     expect(button(pt.game.jump)).toBeNull();
     fireEvent.keyDown(go, { key: "ArrowDown" });
     expect(document.activeElement).toBe(button(pt.game.back));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(button(pt.game.controls));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(button(pt.game.back));
     fireEvent.click(go);
     await waitFor(() => expect(button(pt.game.continue)).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole("dialog"));

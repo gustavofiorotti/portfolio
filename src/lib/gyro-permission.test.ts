@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canListenToGyro, gyroAccess, onGyroGranted, requestGyro, resetGyroAccess } from "./gyro-permission";
+import { armGyroOnTap, canListenToGyro, gyroAccess, onGyroGranted, requestGyro, resetGyroAccess } from "./gyro-permission";
 
 const g = globalThis as unknown as { DeviceOrientationEvent?: unknown };
 const original = g.DeviceOrientationEvent;
@@ -47,7 +47,7 @@ describe("gyro permission", () => {
   });
 
   it("iOS: denied or failed prompt keeps scroll-only tilt", async () => {
-    fakeDOE(() => Promise.reject(new Error("not a gesture")));
+    fakeDOE(() => Promise.reject(new Error("no sensor")));
     expect(await requestGyro()).toBe(false);
     expect(gyroAccess()).toBe("denied");
     expect(canListenToGyro()).toBe(false);
@@ -55,27 +55,49 @@ describe("gyro permission", () => {
 });
 
 describe("armGyroOnTap", () => {
-  it("asks on the first tap outside links and buttons, once", async () => {
-    const { armGyroOnTap, isControl } = await import("./gyro-permission");
+  const setup = (requestPermission: () => Promise<string>) => {
+    fakeDOE(requestPermission);
+    document.body.innerHTML = `<section id="topo"><p id="hero">h</p><dialog open><div id="cv">cv</div></dialog></section><section id="sobre"><p id="about">s</p></section>
+      <section id="projetos"><a id="link"><span id="in">x</span></a><button id="btn">b</button><p id="body">t</p></section>`;
+    armGyroOnTap();
+    armGyroOnTap();
+  };
+  const send = async (type: string, id: string) => {
+    document.getElementById(id)!.dispatchEvent(new Event(type, { bubbles: true }));
+    await new Promise((done) => setTimeout(done));
+  };
+
+  it("asks on the first tap among the projects outside links and buttons, once", async () => {
     const ask = vi.fn(() => Promise.resolve("granted"));
-    fakeDOE(ask);
-    document.body.innerHTML = `<a id="link" href="#"><span id="in">x</span></a><button id="btn">b</button><div id="bobby" class="bobby-pad"></div><p id="body">t</p>`;
-    expect(isControl(document.getElementById("in"))).toBe(true);
-    expect(isControl(document.getElementById("btn"))).toBe(true);
-    expect(isControl(document.getElementById("body"))).toBe(false);
-    expect(isControl(document.getElementById("bobby"))).toBe(true);
-    const game = document.createElement("div");
-    game.className = "game";
-    const canvas = game.appendChild(document.createElement("canvas"));
-    expect(isControl(canvas)).toBe(true);
-    armGyroOnTap();
-    armGyroOnTap();
-    const tap = (id: string) => document.getElementById(id)!.dispatchEvent(new Event("touchend", { bubbles: true }));
-    tap("in");
-    tap("btn");
+    setup(ask);
+    for (const id of ["in", "btn", "hero", "cv", "about"]) await send("click", id);
     expect(ask).not.toHaveBeenCalled();
-    tap("body");
-    tap("body");
+    await send("click", "body");
+    await send("click", "body");
     expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("the end of a scroll asks nothing, and the tap after it does", async () => {
+    const ask = vi.fn(() => Promise.resolve("denied"));
+    setup(ask);
+    await send("touchend", "body");
+    expect(ask).not.toHaveBeenCalled();
+    await send("click", "body");
+    await send("click", "body");
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(gyroAccess()).toBe("denied");
+  });
+
+  it("refused by Safari without the prompt: not an answer, the next tap asks again", async () => {
+    const ask = vi.fn(() => Promise.resolve("granted")).mockRejectedValueOnce(new DOMException("needs a gesture", "NotAllowedError"));
+    setup(ask);
+    const card = vi.fn();
+    onGyroGranted(card);
+    await send("click", "body");
+    expect(gyroAccess()).toBe("ask");
+    expect(card).not.toHaveBeenCalled();
+    await send("click", "body");
+    expect(gyroAccess()).toBe("granted");
+    expect(card).toHaveBeenCalledTimes(1);
   });
 });

@@ -48,7 +48,7 @@ const THIN = 0.07;
 const BITE = 0.75;
 
 /** What the roller has done to him so far. */
-export type Press = { floor: number; low: number; free: number; held: number };
+export type Press = { floor: number; low: number; free: number; held: number; /** The lifts that were under him when it began, by their place in the level: those hold him, and never weigh on him. */ under?: number[] };
 export const newPress = (y: number): Press => ({ floor: y, low: 1, free: 0, held: 0 });
 
 /** Follows the roller over him: flatter as it comes, and `free` counts from when it has gone by. */
@@ -67,10 +67,22 @@ export function press(p: Press, view: GameView, radius: number, dt: number) {
 const UNDER = 0.4;
 const OUT = 1.45;
 
-/** The same, by the box that came down on him: as low as its underside, and then nothing for a moment. */
+/** The undersides of all that can have come down on him. */
+function weights(view: GameView, level: LevelData, under: readonly number[]) {
+  return [
+    ...view.boxes.map((b, i) => ({ x: b.x, y: b.y, w: level.boxes[i].w })),
+    ...view.lifts.flatMap((l, i) => (under.includes(i) ? [] : [{ x: l.x, y: l.y, w: level.lifts[i].w }])),
+    ...level.doors.flatMap((d, i) => (d.sinks ? [] : [{ x: d.x, y: d.y + view.doors[i].open * d.h, w: d.w }])),
+  ];
+}
+/** A lift stops with its top level with the floor: its underside ends this far under it. */
+const FLUSH = 0.35;
+
+/** The same, by the box, the door or the lift that came down on him: as low as its underside, and then nothing for a moment. */
 export function pressBox(p: Press, view: GameView, level: LevelData, dt: number) {
   const { x } = view.gufi;
-  const over = view.boxes.filter((b, i) => x > b.x - 0.3 && x < b.x + level.boxes[i].w + 0.3 && b.y > p.floor - 0.05).sort((a, b) => a.y - b.y)[0];
+  p.under ??= view.lifts.flatMap((l, i) => (l.y < p.floor ? [i] : []));
+  const over = weights(view, level, p.under).filter((b) => x > b.x - 0.3 && x < b.x + b.w + 0.3 && b.y > p.floor - FLUSH && b.y < p.floor + 1.2).sort((a, b) => a.y - b.y)[0];
   p.low = Math.max(THIN, Math.min(p.low, over ? over.y - p.floor : 1, p.low));
   if (!over || over.y - p.floor < 0.1 || p.held > 0) p.held += dt;
   if (p.held > UNDER) p.free += dt;

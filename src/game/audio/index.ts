@@ -1,3 +1,4 @@
+import { speakers } from "@/lib/sound/speakers";
 import type { GameView, LevelData } from "../core/types";
 import type { Engine } from "./engine";
 import { isMuted, onMuted } from "./muted";
@@ -67,7 +68,7 @@ function createGameAudio() {
 
   function build() {
     if (engine || !ctx || !create) return;
-    engine = create(ctx);
+    engine = create(ctx, speakers(ctx));
     if (isMuted() || paused) engine.master.to(0, ctx.currentTime);
     if (level) engine.start(level);
     for (const { name, lasts, at } of early) engine.cue(name, lasts, (performance.now() - at) / 1000);

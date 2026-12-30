@@ -32,8 +32,9 @@ export function canListenToGyro(): boolean {
 
 /**
  * Ask for the permission (iOS). Must be called synchronously from a tap/click handler: the
- * browser only shows the prompt inside a user gesture. Asks at most once; later calls share the
- * answer. Resolves whether the gyroscope can be used.
+ * browser only shows the prompt inside a user gesture. Answered once, later calls share the answer;
+ * refused by Safari for not coming from a gesture (NotAllowedError), nobody has seen the prompt, and
+ * the next call asks again. Resolves whether the gyroscope can be used.
  */
 export function requestGyro(): Promise<boolean> {
   const a = gyroAccess();
@@ -42,8 +43,12 @@ export function requestGyro(): Promise<boolean> {
   const DOE = DeviceOrientationEvent as unknown as DOEWithPermission;
   pending = DOE.requestPermission!()
     .then((r) => r === "granted")
-    .catch(() => false)
+    .catch((e: unknown) => (e as Error | undefined)?.name === "NotAllowedError" ? null : false)
     .then((ok) => {
+      if (ok === null) {
+        pending = null;
+        return false;
+      }
       access = ok ? "granted" : "denied";
       if (ok) for (const fn of waiting) fn();
       waiting.clear();
@@ -52,41 +57,37 @@ export function requestGyro(): Promise<boolean> {
   return pending;
 }
 
-/** Runs `fn` when the permission is granted (by a tap on the page). Returns an unsubscribe. */
+/** Runs `fn` when the permission is granted (by a tap among the projects). Returns an unsubscribe. */
 export function onGyroGranted(fn: () => void): () => void {
   waiting.add(fn);
   return () => waiting.delete(fn);
 }
 
-/** Whether a tap landed on a link or button (or inside one), on Bobby, who takes touches too, or on the game: its
- * dark opening and its whole screen (the prompt would cover it in the middle of a jump). */
-export function isControl(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("a, button, .bobby-pad, .game, .game-blackout") !== null;
-}
-
-let armed = false;
+let armedOn: Element | null = null;
 
 /**
- * iOS: ask on the first tap anywhere on the page that is not a link or button (the project cards
- * are links from edge to edge, and their tap opens a new tab: the prompt must not race it).
- * touchend is a user gesture for Safari; a touch that scrolled is not, and then nothing happens
- * until a real tap. Safe to call many times: one listener, gone once answered.
+ * iOS: ask on a tap among the projects, whose cards are what follows the phone (anywhere else, as over
+ * the CV, the prompt comes out of nowhere), but not on a link or button: the cards are links from edge
+ * to edge, and their tap opens a new tab, which the prompt must not race. A click, not touchend: the
+ * end of a scroll is no gesture for Safari. On the section itself: iOS may not send the document a
+ * click on plain text. Safe to call many times: one listener, gone once answered.
  */
 export function armGyroOnTap(): void {
-  if (armed || gyroAccess() !== "ask") return;
-  armed = true;
-  const onTap = (e: Event) => {
-    if (isControl(e.target)) return;
-    document.removeEventListener("touchend", onTap);
-    void requestGyro();
+  const projects = document.getElementById("projetos");
+  if (!projects || armedOn === projects || gyroAccess() !== "ask") return;
+  armedOn = projects;
+  const onTap = async (e: Event) => {
+    if (e.target instanceof Element && e.target.closest("a, button")) return;
+    await requestGyro();
+    if (gyroAccess() !== "ask") projects.removeEventListener("click", onTap);
   };
-  document.addEventListener("touchend", onTap, { passive: true });
+  projects.addEventListener("click", onTap);
 }
 
 /** Tests only: forget the detected state. */
 export function resetGyroAccess(): void {
   access = null;
   pending = null;
-  armed = false;
+  armedOn = null;
   waiting.clear();
 }

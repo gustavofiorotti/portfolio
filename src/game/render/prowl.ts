@@ -75,3 +75,19 @@ export function prowl(from: Spot, to: Spot, light: { x: number; y: number }, s: 
     landed: false,
   };
 }
+
+const fade = (from: number, lasts: number, s: number) => (s < from ? 0 : Math.max(0, 1 - (s - from) / lasts));
+
+/**
+ * The light there is on what Bobby broke, `s` seconds into the opening: his own bit of it as he comes
+ * `near`, and the sparks. `since`: seconds since it last spat, or -1.
+ */
+export function glints(at: { x: number; y: number }, gufi: Spot, s: number) {
+  const away = Math.hypot(gufi.x - at.x, gufi.y - at.y) - gufi.size;
+  // out with him: the spark falls into the game and the page is gone
+  const near = s < SPARK_IN ? Math.max(0, 1 - Math.max(0, away) / (gufi.size * 3)) : 0;
+  // a spit is two or three flashes, never the same strength
+  const spit = s < SPARK_IN ? Math.max(...SPITS.flatMap((t) => [fade(t, 0.09, s), fade(t + 0.13, 0.07, s) * 0.55, fade(t + 0.24, 0.28, s) * 0.85])) : 0;
+  const last = SPITS.findLast((t) => s >= t);
+  return { near, spit, since: last === undefined ? -1 : s - last, lit: Math.min(1, near * 0.6 + spit) };
+}

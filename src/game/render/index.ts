@@ -5,6 +5,7 @@ import { RELIGHT_TIME } from "../core/tuning";
 import type { CreateRenderer, GameView, GufiView, Spot } from "../core/types";
 import { LAMPS, airUniforms } from "./air";
 import { ARRIVAL, flight, flightHome, LOGO_FACE } from "./arrival";
+import { BrokenLight } from "./broken-light";
 import { bobbyAt, cheer, RESTS_AT } from "./bobby";
 import { Cable } from "./cable";
 import { lightReturns } from "./ending";
@@ -123,8 +124,8 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const keepsakes = new Keepsakes(level, air);
   const ember = new Ember(air);
   const drawing = new Chalk(air);
-  const farBobby = new FarBobby(level, bobby, air);
   const hands = [bobby.hand(q.hand, 13), bobby.hand(q.hand, 11)];
+  const farBobby = new FarBobby(level, bobby, hands, air);
   scene.add(scenery.group, scenery.outlines, boxes.group, tokens.group, meal.group, rebuild.group, farBobby.group, keepsakes.group, ember.group, ...(gate ? [gate.group] : []), drawing.mesh, sparks.group, crumbles.group, doors.group, rollers.group, fans.group, lifts.group, circuits.group, sign.group, docks.group, neon.group, morphs.group, veils.group, cable.group, pageSwitch.group, cursors.group, drafts.group, gufi.group, bobby.group, wall, dust, puffs.points, front);
 
   const mood = newMood();
@@ -147,7 +148,9 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
   const dark = new DarkFront();
   const front3 = new THREE.Vector3();
   /** The opening: set by `arrive` right before each `draw`, and the thud he lands with. */
-  let arriving: { from: Spot; seconds: number; left?: number; light?: { x: number; y: number } } | null = null;
+  let arriving: { from: Spot; seconds: number; left?: number; light?: { x: number; y: number; glass?: boolean } } | null = null;
+  /** What is left of the light, while the opening shows it. */
+  let broken: BrokenLight | null = null;
   let touchdown = false;
   const hung = new THREE.Vector3();
   const aura = new Aura();
@@ -355,6 +358,10 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
       arriving = over ? null : { from, seconds, light };
       // before the first frame there is no camera yet, and he is still on the logo anyway
       const to = respawns >= 0 ? onScreen(camera, g.x, g.y, GUFI_SIZE, size.width, size.height) : from;
+      if (over) {
+        broken?.dispose();
+        broken = null;
+      } else if (light?.glass !== undefined) broken ??= new BrokenLight(renderer, light.glass);
       const { x, y, size: across } = over ? { ...to } : light ? prowl(from, to, light, seconds, size.height) : flight(from, to, seconds);
       return { x, y, size: across, landed: over };
     },
@@ -569,6 +576,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
 
       shadow.draw(renderer, scene, view.x, view.y + 1, mood.dir, air.uShadowMat.value);
       renderer.render(scene, camera);
+      if (broken && arriving?.light) broken.draw(arriving.light, prowl(arriving.from, arriving.from, arriving.light, arriving.seconds, size.height), arriving.seconds, size.width, size.height);
     },
     resize(width, height, dpr) {
       Object.assign(size, { width, height, dpr });
@@ -580,6 +588,7 @@ export const createRenderer: CreateRenderer = (canvas, level, { quality, reduced
     },
     dispose() {
       over = true;
+      broken?.dispose();
       for (const thing of [crumbles, doors, rollers, fans, lifts, circuits, sign, docks, neon, morphs, veils, cable, pageSwitch, aura, curtain, cursors, drafts, scenery, boxes, tokens, meal, rebuild, farBobby, keepsakes, ember, ...(gate ? [gate] : []), drawing, puffs, sparks, gufi, bobby, shadow, cookie, noise, world, chalk]) thing.dispose();
       for (const mesh of [wall, dust, front, jolt, ...(eyes ? [eyes] : [])]) {
         mesh.geometry.dispose();

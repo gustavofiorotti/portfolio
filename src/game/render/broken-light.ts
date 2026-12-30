@@ -8,6 +8,8 @@ import { brokenSwitch } from "./broken-switch";
 const DIST = 700;
 const SPARKS = 16;
 const GRAVITY = 520; // px/s²
+/** How far in front of the wall Gufi passes: clear of the wires and the key. */
+const FRONT = 60;
 
 /** What is left of a light, in px, y up, around where the light was. */
 export type Broken = {
@@ -36,6 +38,8 @@ export class BrokenLight {
   private readonly arc = new THREE.PointLight("#a9ccff", 0, 0, 0);
   private readonly rim = new THREE.DirectionalLight("#ffe2c0", 0);
   private readonly bits: THREE.Mesh[];
+  /** Gufi himself is in the game's picture, under this one: his outline cuts the wall behind him out of it. */
+  private readonly outline = new THREE.Mesh(new THREE.CircleGeometry(0.47, 40), new THREE.MeshBasicMaterial({ colorWrite: false }));
 
   constructor(private readonly renderer: THREE.WebGLRenderer, glass: boolean) {
     this.broken = glass ? brokenBulb() : brokenSwitch();
@@ -44,7 +48,8 @@ export class BrokenLight {
     this.bits = Array.from({ length: SPARKS }, () => new THREE.Mesh(bit, hot));
     for (const b of this.bits) b.visible = false;
     this.rim.position.set(-0.6, 1, 0.35);
-    this.scene.add(this.broken.root, this.his, this.arc, this.rim, ...this.bits);
+    this.outline.renderOrder = -1;
+    this.scene.add(this.outline, this.broken.root, this.his, this.arc, this.rim, ...this.bits);
     // in the dark of the first second, or it would be a hitch as he gets there
     renderer.compileAsync(this.scene, this.camera).catch(() => {});
   }
@@ -56,6 +61,9 @@ export class BrokenLight {
     const { camera, broken } = this;
     broken.sway(s, spit);
     this.his.position.set(gufi.x - at.x, at.y - gufi.y + gufi.size * 0.35, gufi.size * 0.9);
+    const k = 1 - FRONT / DIST; // nearer the lens, the same place and size on the page
+    this.outline.position.set((gufi.x - at.x) * k, (at.y - gufi.y) * k, FRONT);
+    this.outline.scale.setScalar(gufi.size * k);
     this.his.intensity = near * 2.6;
     this.rim.intensity = near * 0.7;
     this.arc.position.copy(broken.tip).add(new THREE.Vector3(0, 4, 26));

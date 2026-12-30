@@ -28,7 +28,7 @@ describe("text lit by the scroll", () => {
     vi.useFakeTimers();
     vi.stubGlobal("innerHeight", 800);
     top = 800;
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top, height: 400 }) as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top, bottom: top + 400, height: 400 }) as DOMRect);
   });
   afterEach(() => {
     cleanup();
@@ -40,6 +40,7 @@ describe("text lit by the scroll", () => {
   it("lights word by word, in order, and dims again on the way back", () => {
     const words = setup();
     expect(levels(words).every((o) => o === DIM)).toBe(true);
+    act(() => void window.dispatchEvent(new Event("wheel"))); // from here on the scroll is the visitor's
     scrollTo(376);
     const half = levels(words);
     expect(half[0]).toBe(1);
@@ -49,6 +50,18 @@ describe("text lit by the scroll", () => {
     expect(levels(words).every((o) => o === 1)).toBe(true);
     scrollTo(800);
     expect(levels(words).every((o) => o === DIM)).toBe(true);
+  });
+
+  it("is all lit for who arrives with it on the screen, until it leaves by the bottom", () => {
+    top = 600;
+    const words = setup();
+    expect(levels(words).every((o) => o === 1)).toBe(true);
+    act(() => void window.dispatchEvent(new Event("wheel")));
+    scrollTo(700);
+    expect(levels(words).every((o) => o === 1)).toBe(true);
+    scrollTo(800);
+    scrollTo(600);
+    expect(levels(words).at(-1)).toBe(DIM);
   });
 
   it("is all lit with reduced motion", () => {

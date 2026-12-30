@@ -1,16 +1,19 @@
 "use client";
 import { useEffect } from "react";
 import { jumpToEdge, keyIsForPage, settleHashAtEnd, smoothScrollTo } from "@/lib/motion-utils";
+import { startReveals } from "@/lib/arrival";
 import { startSmoothWheel, stopSmoothWheel, wantsSmoothWheel } from "@/lib/smooth-wheel";
 
 /**
  * Long in-page jumps glide like the header topics (motion-utils): Home/End, and links to an
  * anchor on this page that do not handle the click themselves. Also turns the wheel and
- * trackpad smoothing on and off with the visitor's motion setting. Renders nothing.
+ * trackpad smoothing on and off with the visitor's motion setting, and starts the rise of the
+ * sections (arrival.ts). Renders nothing.
  */
 export function ScrollJumps() {
   useEffect(() => {
     settleHashAtEnd();
+    const stopReveals = startReveals();
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== "Home" && e.key !== "End") || !keyIsForPage(e)) return;
       e.preventDefault();
@@ -34,6 +37,7 @@ export function ScrollJumps() {
     return () => {
       motion.removeEventListener("change", syncWheel);
       stopSmoothWheel();
+      stopReveals();
       removeEventListener("keydown", onKey);
       removeEventListener("click", onClick);
     };

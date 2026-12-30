@@ -245,7 +245,7 @@ export type GameRenderer = {
    * drawn by the page, over the canvas, at the place returned here (his center and diameter now).
    * Once `landed`, it is not called again.
    */
-  arrive(from: Spot, seconds: number, light?: { x: number; y: number }): Spot & { landed: boolean };
+  arrive(from: Spot, seconds: number, light?: { x: number; y: number; /** What it was: a bulb, or a wall switch. Not said: nothing of it is left to see. */ glass?: boolean }): Spot & { landed: boolean };
   /** The call from the dark, before each draw while it lasts: where he looks and how he answers. */
   hear?(call: Call): void;
   /** The way back: he is `left` of the flight away from `to` (1 on the floor, 0 there). Before each draw, like `arrive`. */

@@ -22,7 +22,7 @@ type Props = {
   checkpoint: number;
   from: Spot | null;
   /** The opening: where the light was, for him to go and see. */
-  light: { x: number; y: number } | null;
+  light: { x: number; y: number; glass?: boolean } | null;
   /** False: getting ready behind the page, unseen. */
   running: boolean;
   /** The opening is over: the keys work. */

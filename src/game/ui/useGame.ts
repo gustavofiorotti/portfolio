@@ -33,7 +33,7 @@ type Options = {
   /** The canvas has drawn its first frame. */
   onPlace: () => void;
   /** Where the light was: the opening goes and sees it first. */
-  light: { x: number; y: number } | null;
+  light: { x: number; y: number; glass?: boolean } | null;
   /** The opening: where he is on the screen now. */
   onMove: (gufi: Spot, seconds: number) => void;
   onLand: () => void;

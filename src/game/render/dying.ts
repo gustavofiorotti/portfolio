@@ -67,10 +67,21 @@ export function press(p: Press, view: GameView, radius: number, dt: number) {
 const UNDER = 0.4;
 const OUT = 1.45;
 
-/** The same, by the box that came down on him: as low as its underside, and then nothing for a moment. */
+/** The undersides of all that can have come down on him. */
+function weights(view: GameView, level: LevelData) {
+  return [
+    ...view.boxes.map((b, i) => ({ x: b.x, y: b.y, w: level.boxes[i].w })),
+    ...view.lifts.map((l, i) => ({ x: l.x, y: l.y, w: level.lifts[i].w })),
+    ...level.doors.flatMap((d, i) => (d.sinks ? [] : [{ x: d.x, y: d.y + view.doors[i].open * d.h, w: d.w }])),
+  ];
+}
+/** A lift stops with its top level with the floor: its underside ends this far under it. */
+const FLUSH = 0.35;
+
+/** The same, by the box, the door or the lift that came down on him: as low as its underside, and then nothing for a moment. */
 export function pressBox(p: Press, view: GameView, level: LevelData, dt: number) {
   const { x } = view.gufi;
-  const over = view.boxes.filter((b, i) => x > b.x - 0.3 && x < b.x + level.boxes[i].w + 0.3 && b.y > p.floor - 0.05).sort((a, b) => a.y - b.y)[0];
+  const over = weights(view, level).filter((b) => x > b.x - 0.3 && x < b.x + b.w + 0.3 && b.y > p.floor - FLUSH && b.y < p.floor + 1.2).sort((a, b) => a.y - b.y)[0];
   p.low = Math.max(THIN, Math.min(p.low, over ? over.y - p.floor : 1, p.low));
   if (!over || over.y - p.floor < 0.1 || p.held > 0) p.held += dt;
   if (p.held > UNDER) p.free += dt;

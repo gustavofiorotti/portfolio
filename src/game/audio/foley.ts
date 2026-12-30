@@ -167,6 +167,16 @@ export function plate(s: Stage, out: AudioNode, at: number, down: boolean) {
   }
 }
 
+/** The big button on the other side goes down under a small weight: the knock, its latch, and two notes that say "done". */
+export function helped(s: Stage, out: AudioNode, at: number) {
+  tone(s, out, { at, freq: 240, to: 96, glide: 0.05, gain: 0.6, attack: 0.001, decay: 0.18 });
+  tone(s, out, { at, type: "triangle", freq: 560, to: 320, glide: 0.05, gain: 0.35, attack: 0.001, decay: 0.1 });
+  hiss(s, out, { at, freq: 1500, q: 1.2, gain: 0.7, attack: 0.001, decay: 0.05 });
+  hiss(s, out, { at: at + 0.07, freq: 2500, q: 1.8, gain: 0.5, attack: 0.001, decay: 0.03 });
+  bell(s, out, at + 0.13, hz(74), 0.16, 0.4, METAL);
+  bell(s, out, at + 0.26, hz(81), 0.18, 0.8, METAL);
+}
+
 /** Heavy cloth moved aside. */
 export function veil(s: Stage, out: AudioNode, at: number, open: boolean) {
   hiss(s, out, { at, color: "pink", freq: open ? 700 : 1100, to: open ? 1500 : 500, q: 0.6, gain: 0.16, attack: 0.12, decay: 0.3 });

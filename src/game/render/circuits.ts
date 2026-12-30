@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { GameView, LevelData, Phantom } from "../core/types";
+import type { GameView, LevelData, Phantom, Switch } from "../core/types";
 import { AIR, type AirUniforms } from "./air";
 import { Builder } from "./builder";
 import { halo } from "./props";
@@ -61,6 +61,7 @@ export class Circuits {
 
   constructor(level: LevelData, world: THREE.Material, air: AirUniforms) {
     this.switches = level.switches.map((s) => {
+      if (s.look === "under") return this.under(s, world, air);
       const x = s.x + s.w / 2;
       const y = s.y + s.h / 2;
       const h = Math.max(s.h, 0.9);
@@ -85,7 +86,7 @@ export class Circuits {
       this.junk.push(base.geometry, key.geometry, led.geometry, led.material, glow.geometry, glow.material);
       const lamp = { position: new THREE.Vector3(x, y, 0.5), power: 0.7, color: new THREE.Color() };
       this.lamps.push(lamp);
-      return { key, led, glow, lamp, x, y, tilt: 0, pop: 0, near: 0, was: false };
+      return { key, led, glow, lamp, x, y, tilt: 0, pop: 0, near: 0, was: false, sets: null as boolean | null };
     });
 
     this.phantoms = level.phantoms.map((p) => {
@@ -115,6 +116,30 @@ export class Circuits {
     });
   }
 
+  /** A round button that hangs from the switch over it, face down, for his head. Lit only while it has something to undo. */
+  private under(s: Switch, world: THREE.Material, air: AirUniforms) {
+    const x = s.x + s.w / 2;
+    const y = s.y;
+    const top = s.y + s.h;
+    const housing = new Builder()
+      // up behind the plate of the switch: the two are one thing
+      .block(x - s.w * 0.3, top - 0.1, -0.62, s.w * 0.6, 0.55, 0.14, { color: "#25282b", shine: 0.4, wear: 0.6 })
+      .cylinder(s.w * 0.5, 0.2, CHINA, { x, y: top - 0.1, z: -0.5 }, s.w * 0.42, 28);
+    const base = new THREE.Mesh(housing.build(), world);
+    base.layers.enable(CASTS);
+    const key = new THREE.Mesh(new Builder().cylinder(s.w * 0.4, 0.26, { color: "#c4472f", glow: 0.35, shine: 0.7, wear: 0.3 }, {}, s.w * 0.4, 28).build(), world);
+    key.position.set(x, y + 0.13, -0.5);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), glowing(air, OFF));
+    led.position.set(x, top - 0.1, -0.5 + s.w * 0.5);
+    const glow = halo(air, "#ffffff", 0.95);
+    glow.position.set(x, y + 0.1, -0.2);
+    this.group.add(base, key, led, glow);
+    this.junk.push(base.geometry, key.geometry, led.geometry, led.material, glow.geometry, glow.material);
+    const lamp = { position: new THREE.Vector3(x, y, 0.5), power: 0.7, color: new THREE.Color() };
+    this.lamps.push(lamp);
+    return { key, led, glow, lamp, x, y: y + 0.13, tilt: 0, pop: 0, near: 0, was: false, sets: s.sets ?? null };
+  }
+
   /**
    * One that is a thick stroke while it is there, and folds into an × when it goes, as the icons of
    * the page do. The × stands behind the way: it is seen, and nobody would try to walk on it.
@@ -142,15 +167,19 @@ export class Circuits {
       s.was = on;
       s.pop = Math.max(0, s.pop - dt * 3);
       s.tilt = ease(s.tilt, on ? -0.3 : 0.3, 26, dt);
-      s.key.rotation.x = s.tilt;
-      const tint = on ? ON : OFF;
+      // the one that hangs goes up into its housing and comes back; it wears the colour of what it brings
+      const waits = s.sets === null || on !== s.sets;
+      if (s.sets === null) s.key.rotation.x = s.tilt;
+      else s.key.position.y = s.y + (s.pop > 0 && !still ? Math.sin(Math.PI * s.pop) * 0.1 : 0);
+      const tint = (s.sets ?? on) ? ON : OFF;
       s.led.material.uniforms.uTint.value.copy(tint);
       s.glow.material.uniforms.uTint.value.copy(tint);
       // like the page's buttons under the pointer: close to it, it lights up
       s.near = ease(s.near, Math.hypot(next.gufi.x - s.x, (next.gufi.y + 0.5 - s.y) * 0.7) < 2.8 ? 1 : 0, 7, dt);
-      s.glow.material.uniforms.uGain.value = 0.8 + s.near * 0.75 + s.pop * 1.6;
+      s.glow.material.uniforms.uGain.value = (waits ? 0.8 + s.near * 0.75 : 0.1) + s.pop * 1.6;
+      s.led.material.uniforms.uThere.value = waits ? 1 : 0.2;
       s.lamp.color.copy(tint);
-      s.lamp.power = 0.7 + s.near * 0.6 + s.pop * 1.5;
+      s.lamp.power = (waits ? 0.7 + s.near * 0.6 : 0) + s.pop * 1.5;
     });
     this.phantoms.forEach((p, i) => {
       const solid = next.phantoms[i]?.solid ?? false;

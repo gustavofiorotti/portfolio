@@ -83,6 +83,23 @@ describe("what the game sounds like", () => {
     expect(of(heard, "tick").length).toBeGreaterThan(5);
   });
 
+  it("hears the one who helps jump on the button, once, before the door is all the way up", () => {
+    const doors = [{ id: "d", x: 8, y: 0, w: 0.5, h: 3, opensNear: 3 }];
+    const extras = [{ id: "e", kind: "draft-help" as const, x: 10, y: 0 }];
+    const heard = listenTo(level({ doors, extras, start: { x: 6.5, y: 0 } }), 4, () => ({}));
+    expect(of(heard, "helped")).toMatchObject([{ x: 10, y: 0 }]);
+    expect(heard.find((e) => e.kind === "helped")!.t).toBeCloseTo(1.5, 1);
+    expect(heard.find((e) => e.kind === "doorStop")!.t).toBeGreaterThan(2);
+  });
+
+  it("a switch that hangs from another is heard once, not twice", () => {
+    const switches = [
+      { id: "low", circuit: "a", x: 0.7, y: 1.9, w: 0.6, h: 0.45, look: "under" as const, sets: true },
+      { id: "high", circuit: "a", x: 0.85, y: 2.65, w: 0.3, h: 4 },
+    ];
+    expect(of(listenTo(level({ switches }), 1, (t) => ({ jump: t < 0.4 })), "switch")).toMatchObject([{ on: true }]);
+  });
+
   it("hears the shortest tap", () => {
     expect(of(listenTo(level(), 2, (t) => ({ jump: t > 0.5 && t < 0.52 })), "jump")).toHaveLength(1);
   });

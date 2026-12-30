@@ -203,6 +203,7 @@ function createRun(desk: Stage, level: LevelData) {
       case "plate": far(e, (o) => foley.plate(s, o, at, e.down), 1, 20); break;
       case "doorStop": far(e, (o) => (e.slams ? foley.slam(s, o, at) : foley.doorStop(s, o, at, e.open)), 1, 20); break;
       case "switch": electric.toggle(s, spot(s, { pan: sideOf(e.x - g.x), gain: 0.85, room: 0.3 }), at, e.on); break;
+      case "helped": far(e, (o) => foley.helped(s, o, at), 1.2, 20); break;
       case "veil": foley.veil(s, his(1, 0.2), at, e.open); break;
       case "dock": far(e, (o) => foley.dock(s, o, at)); break;
       case "icon": foley.icon(s, spot(s, { gain: 0.35 + e.force * 0.5, room: 0.45 }), at, e.n); break;

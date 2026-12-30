@@ -31,6 +31,8 @@ export type GameSound =
   | { kind: "plate"; x: number; y: number; down: boolean }
   | { kind: "doorStop"; x: number; y: number; open: boolean; slams: boolean }
   | { kind: "switch"; x: number; y: number; on: boolean }
+  /** Someone on the other side has jumped on the button that opens the door for him. */
+  | { kind: "helped"; x: number; y: number }
   | { kind: "veil"; open: boolean }
   | { kind: "dock"; x: number; y: number }
   /** He runs onto another icon of the dock: `n`, which one it is in its row; `force`, how awake it is. */
@@ -164,13 +166,20 @@ export function createListener(level: LevelData) {
     });
     level.doors?.forEach((d, i) => {
       const now = view.doors[i]?.open, before = was.doors[i]?.open;
+      if (d.opensNear !== undefined && before === 0 && now! > 0) {
+        const who = level.extras?.find((e) => e.kind === "draft-help" && Math.abs(e.x - d.x) < 8);
+        out.push({ kind: "helped", x: who?.x ?? middle(d), y: who?.y ?? d.y });
+      }
       if (now !== before && (now === 0 || now === 1)) out.push({ kind: "doorStop", x: middle(d), y: d.y, open: now === 1, slams: now === 0 && d.shutsPast !== undefined });
     });
 
+    // one bump flips every switch of the circuit: only the one he touched is heard, also where one hangs from another
+    const heard = new Set<string>();
     level.switches?.forEach((w, i) => {
       const on = view.switches[i]?.on;
-      // one bump flips every switch of the circuit: only the one he touched is heard
-      if (on !== was.switches[i]?.on && Math.abs(middle(w) - g.x) < w.w / 2 + 1.2 && Math.abs(w.y - g.y) < 3) out.push({ kind: "switch", x: middle(w), y: w.y, on: !!on });
+      if (on === was.switches[i]?.on || heard.has(w.circuit) || Math.abs(middle(w) - g.x) >= w.w / 2 + 1.2 || Math.abs(w.y - g.y) >= 3) return;
+      heard.add(w.circuit);
+      out.push({ kind: "switch", x: middle(w), y: w.y, on: !!on });
     });
     if (view.veils?.some((v, i) => v.open && !was.veils[i]?.open)) out.push({ kind: "veil", open: true });
     else if (was.veils?.some((v, i) => v.open && !view.veils[i]?.open)) out.push({ kind: "veil", open: false });

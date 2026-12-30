@@ -53,6 +53,12 @@ it("leaving the tab pauses the game", async () => {
   await waitFor(() => expect(now().paused).toBe(true));
 });
 
+it("the keys are shown right after the landing, long before all the light is back", async () => {
+  const { now, seen } = await playing(true);
+  expect(seen[0].hints).toEqual([]);
+  await waitFor(() => expect(now()).toMatchObject({ hints: ["left", "right"], lit: true }), { timeout: 1600 });
+});
+
 it("Bobby calls once after the landing: he can walk meanwhile, and going back does not bring it again", async () => {
   const { controls, seen, now } = await playing(true);
   await waitFor(() => expect(now().calling).toBe(true), { timeout: 3000 });

@@ -18,7 +18,7 @@ function Arrow({ turn }: { turn: number }) {
  * On-screen buttons, only for touch: directions under the left thumb, jump under the right one. Each
  * thumb has a whole corner of the screen, much bigger than the drawing: nobody looks at the buttons.
  */
-export function TouchPad({ presses, hints, lit = true }: { presses: RefObject<Presses>; hints: Hint[]; /** The picture is all there. */ lit?: boolean }) {
+export function TouchPad({ presses, hints, lit = true }: { presses: RefObject<Presses>; hints: Hint[]; /** There is light enough to draw them over. */ lit?: boolean }) {
   const t = useTranslations("game");
   const arrows = useRef<HTMLDivElement>(null);
   const [steer] = useState(createSteer);

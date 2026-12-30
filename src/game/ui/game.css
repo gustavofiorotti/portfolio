@@ -103,6 +103,10 @@ html:has(.game:not([data-waiting], [data-leaving="lit"])), html:has(.game:not([d
   .game-button:hover { background: rgb(19 18 17 / 0.86); translate: 0 -1px; }
   .game-button.is-main:hover { background: #fafaf9; }
 }
+/* the key that does the same, for who has one */
+.game-button.is-back { display: flex; align-items: center; gap: 10px; }
+.game-button.is-back kbd { padding: 5px 8px; border-radius: 7px; background: rgb(236 236 238 / 0.14); font: 600 13px/1 var(--font-sans, inherit); }
+@media (pointer: coarse) { .game-button.is-back kbd { display: none; } }
 /* the first screen's lesson: the keys, and what they do */
 .game-keys { position: absolute; left: 50%; bottom: 13%; translate: -50% 0; display: flex; gap: 44px; color: #ececee; pointer-events: none; }
 .game-lesson { display: grid; justify-items: center; gap: 10px; opacity: 0; transition: opacity 0.5s ease; }
@@ -135,7 +139,7 @@ html:has(.game:not([data-waiting], [data-leaving="lit"])), html:has(.game:not([d
   touch-action: none;
 }
 .game-thumb.is-right { justify-content: flex-end; margin-left: auto; }
-/* until the dark has opened all the way they work, but nothing is drawn over it */
+/* in the first black they work, but nothing is drawn over it */
 .game-key { opacity: 1; }
 .game-pad[data-lit="false"] .game-key:not([data-hint]) { opacity: 0; }
 .game-arrows { display: flex; gap: 10px; }

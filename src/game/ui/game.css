@@ -43,6 +43,44 @@ html:has(.game:not([data-waiting], [data-leaving="lit"])), html:has(.game:not([d
 .game-screen p { margin: 6px 0 14px; font-size: 16px; text-align: center; }
 .game-screen:focus { outline: none; }
 .game-screen h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+/* the pause's choices: a tile with its symbol for each, all in one row; two by two on a phone held upright */
+.game-screen.is-menu { background: rgb(8 8 9 / 0.76); }
+.game-tiles { --tile: 150px; --symbol: 48px; display: grid; grid-template-columns: repeat(4, minmax(0, var(--tile))); justify-content: center; gap: 12px; width: 100%; font-size: 15px; }
+.game-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  height: var(--tile);
+  padding: 12px;
+  border: 1px solid rgb(236 236 238 / 0.16);
+  border-radius: 24px;
+  background: rgb(44 42 40 / 0.78);
+  color: #ececee;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.3s ease, translate 0.3s ease, scale 0.15s ease;
+}
+.game-tile svg { flex: none; width: var(--symbol); height: var(--symbol); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* two lines for every name, so the symbols stay level */
+.game-tile span { display: grid; place-items: center; min-height: 2.5em; }
+.game-tile[data-choice="continue"] { border-color: #ececee; background: #ececee; color: #18181b; }
+.game-tile:active { scale: 0.98; }
+.game-tile:focus-visible { outline: 2px solid #ececee; outline-offset: 3px; }
+@media (hover: hover) {
+  .game-tile:hover { background: rgb(64 61 58 / 0.86); translate: 0 -1px; }
+  .game-tile[data-choice="continue"]:hover { background: #fafaf9; }
+}
+@media (min-width: 900px) and (min-height: 501px) {
+  .game-tiles { --tile: 188px; --symbol: 60px; gap: 16px; font-size: 17px; }
+  .game-tile { border-radius: 28px; gap: 16px; }
+}
+@media (max-width: 559px) {
+  .game-tiles { grid-template-columns: repeat(2, minmax(0, var(--tile))); }
+}
 /* all he can do: a line for each, in two columns where they fit */
 .game-controls { display: grid; column-gap: clamp(28px, 5vw, 48px); width: min(100%, 420px); min-height: 0; margin: 4px 0 8px; overflow-y: auto; touch-action: pan-y; font-size: 14px; }
 /* there is more below: the last line fades away */

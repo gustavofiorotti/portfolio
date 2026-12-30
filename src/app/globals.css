@@ -193,6 +193,7 @@ html { scroll-behavior: smooth; }
   --glass: rgb(250 250 249 / 0.6);
   --glass-border: rgb(250 250 249 / 0.85);
   --glass-hi: rgb(250 250 249 / 0.95);
+  --glass-over-paper: 1; /* how much of the CV's white page comes through the glass over it */
   --pill: rgb(250 250 249 / 0.75);
   --pill-border: rgb(24 24 27 / 0.06);
   --shadow: rgb(24 24 27 / 0.22);
@@ -209,6 +210,7 @@ html { scroll-behavior: smooth; }
   --glass: rgb(29 27 25 / 0.55);
   --glass-border: rgb(236 236 238 / 0.1);
   --glass-hi: rgb(236 236 238 / 0.12);
+  --glass-over-paper: 0.65; /* or the light title is lost over it */
   --pill: rgb(236 236 238 / 0.1);
   --pill-border: rgb(236 236 238 / 0.12);
   --shadow: rgb(9 8 7 / 0.5);

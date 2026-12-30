@@ -13,7 +13,7 @@ export const KEYBOARD: Control[] = [
   { does: "back", keys: ["KeyR"] },
   { does: "doPause", keys: ["KeyP", "Escape"] },
   { does: "doSound", keys: ["KeyM"] },
-  { does: "doChoose", keys: ["ArrowUp", "ArrowDown"] },
+  { does: "doChoose", keys: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] },
   { does: "doConfirm", keys: ["Enter", "Space"] },
   { does: "leave", keys: ["Escape"], how: "howLeave" },
 ];
